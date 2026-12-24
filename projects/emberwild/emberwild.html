@@ -1408,7 +1408,7 @@ function $m3draw(s) {
   gl.bindVertexArray(null);
   pen.drawImage(big, 0, 0, w, h, 0, 0, w, h);
 }
-// app "Cubicraft" "icon.png": people can put the page on their phone or desktop like any other app
+// app "My shop" "icon.png": people can put the page on their phone or desktop like any other app
 function $appSetup(p) {
   if (!/^https?:$/.test(location.protocol) || document.querySelector("link[rel=manifest]")) return;
   const add = (tag, o) => document.head.appendChild(Object.assign(document.createElement(tag), o));
