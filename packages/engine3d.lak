@@ -1,0 +1,649 @@
+# A 3D engine written in Lakerek: camera, sky, sun shadows, water, boxes and noise (browser only)
+
+eng_shared = """
+uniform vec3 sunDir; uniform vec3 horizon; uniform vec3 zenith; uniform vec3 sunTint; uniform float time;
+vec3 skyAt(vec3 d) {
+  float h = clamp(d.y, 0.0, 1.0);
+  vec3 c = mix(horizon, zenith, 1.0 - exp(-4.2 * h * h / (h + 0.16)));
+  float s = max(dot(d, sunDir), 0.0);
+  float low = 1.0 - smoothstep(0.0, 0.5, abs(sunDir.y));
+  c += sunTint * (pow(s, 6.0) * (0.10 + 0.28 * low) + pow(s, 48.0) * 0.22);
+  return c;
+}
+"""
+
+eng_corner_code = """
+layout(location=0) in vec4 q;
+uniform mat4 view; uniform mat4 shade; uniform vec3 at; uniform vec3 camWrap; uniform float time;
+out vec3 uvl; out vec3 rel; out vec2 lit; out float ao; out vec3 sh; flat out vec3 n; flat out int kind;
+const vec3 N[8] = vec3[8](vec3(1,0,0), vec3(-1,0,0), vec3(0,1,0), vec3(0,-1,0), vec3(0,0,1), vec3(0,0,-1), vec3(0,1,0), vec3(0,1,0));
+void main() {
+  int a = int(q.x), b = int(q.y), c = int(q.z), d = int(q.w);
+  vec3 p = vec3(float(a & 511), float(b & 2047), float(a >> 9)) / 16.0;
+  int ni = (b >> 11) & 7;
+  ao = float((b >> 14) & 3) / 3.0;
+  kind = (b >> 16) & 3;
+  uvl = vec3(float((c >> 9) & 31) / 16.0, float((c >> 14) & 31) / 16.0, float(c & 511));
+  lit = vec2(float(d & 63), float((d >> 6) & 63)) / 60.0;
+  rel = p + at;
+  vec3 w = rel + camWrap;
+  if (kind == 1) rel.xz += (1.0 - uvl.y) * 0.09 * vec2(sin(time * 1.7 + w.x * 0.9 + w.z * 0.5), cos(time * 1.4 + w.z * 0.8));
+  if (kind == 2) rel += 0.028 * vec3(sin(time * 1.3 + w.y * 1.4 + w.z), 0.0, cos(time * 1.1 + w.x + w.y * 1.2));
+  if (kind == 3) rel.y += 0.035 * (sin(time * 1.3 + w.x * 0.8) + cos(time * 1.0 + w.z * 0.7)) - 0.04;
+  n = N[ni];
+  sh = (shade * vec4(rel + n * 0.06, 1.0)).xyz * 0.5 + 0.5;
+  gl_Position = view * vec4(rel, 1.0);
+}
+"""
+
+eng_light_code = """
+uniform sampler2DShadow shadeMap; uniform float sunPower; uniform vec3 skyLight; uniform vec2 fog; uniform float wet; uniform float shadows; uniform vec3 hand;
+float shadeAt(vec3 s, vec3 rel) {
+  float far = length(rel.xz);
+  if (shadows < 0.5 || far > 62.0 || s.x < 0.0 || s.y < 0.0 || s.x > 1.0 || s.y > 1.0 || s.z > 1.0) return 1.0;
+  float t = 0.0, e = 1.0 / 2048.0;
+  t += texture(shadeMap, vec3(s.xy + vec2(-0.6, -0.9) * e, s.z)); t += texture(shadeMap, vec3(s.xy + vec2(0.9, -0.6) * e, s.z));
+  t += texture(shadeMap, vec3(s.xy + vec2(-0.9, 0.6) * e, s.z)); t += texture(shadeMap, vec3(s.xy + vec2(0.6, 0.9) * e, s.z));
+  return mix(t * 0.25, 1.0, smoothstep(48.0, 62.0, far));
+}
+vec3 lightUp(vec3 base, vec3 n, vec2 lit, float ao, vec3 s, vec3 rel, float soft) {
+  float open = clamp(lit.x, 0.0, 1.0), lamp = clamp(lit.y, 0.0, 1.0);
+  float near = max(0.0, 1.0 - length(rel) / 11.0);
+  lamp = max(lamp, hand.x * near * near);
+  float sun = mix(max(dot(n, sunDir), 0.0), 0.6, soft) * smoothstep(0.55, 0.95, open) * shadeAt(s, rel);
+  float side = 0.78 + 0.22 * n.y - 0.07 * abs(n.x);
+  vec3 l = skyLight * pow(open, 1.7) * side + sunTint * sun * sunPower;
+  l += vec3(1.25, 0.70, 0.34) * (pow(lamp, 2.4) * 1.25 + lamp * 0.10);
+  l += vec3(0.020, 0.022, 0.034);
+  vec3 c = base * base * l * mix(0.42, 1.0, ao);
+  c = c * (1.0 + c * 0.12) / (1.0 + c * 0.62);
+  return sqrt(c);
+}
+vec3 fade(vec3 c, vec3 rel) {
+  float d = length(rel);
+  if (wet > 0.5) return mix(c * vec3(0.55, 0.85, 0.95), vec3(0.05, 0.24, 0.30) * (0.25 + skyLight.g), 1.0 - exp(-d * 0.085));
+  vec3 v = rel / max(d, 0.001);
+  float f = smoothstep(fog.x, fog.y, length(rel.xz));
+  float haze = (1.0 - exp(-d * 0.0035)) * 0.55;
+  return mix(c, skyAt(normalize(vec3(v.x, max(v.y, 0.015), v.z))), max(f, haze));
+}
+"""
+
+eng_block_colour = """
+uniform sampler2DArray pics;
+in vec3 uvl; in vec3 rel; in vec2 lit; in float ao; in vec3 sh; flat in vec3 n; flat in int kind; out vec4 o;
+void main() {
+  vec4 t = texture(pics, uvl);
+  if (t.a < 0.42) discard;
+  o = vec4(fade(lightUp(t.rgb, n, lit, ao, sh, rel, kind == 0 ? 0.0 : 0.55), rel), 1.0);
+}
+"""
+
+eng_water_colour = """
+uniform sampler2DArray pics; uniform vec3 camWrap;
+in vec3 uvl; in vec3 rel; in vec2 lit; in float ao; in vec3 sh; flat in vec3 n; flat in int kind; out vec4 o;
+float bump(vec2 p) { return sin(p.x * 1.7 + time * 1.2) * 0.5 + sin(p.y * 2.3 - time * 0.9 + p.x * 0.6) * 0.35 + sin((p.x + p.y) * 4.1 + time * 2.1) * 0.15; }
+void main() {
+  vec4 t = texture(pics, uvl);
+  if (t.a > 0.9) { o = vec4(fade(lightUp(t.rgb, n, lit, 1.0, sh, rel, 0.5), rel), 1.0); return; }
+  vec2 w = rel.xz + camWrap.xz;
+  vec3 m = n;
+  if (n.y > 0.5) { float e = 0.08; m = normalize(vec3(bump(w) - bump(w + vec2(e, 0.0)), 1.6, bump(w) - bump(w + vec2(0.0, e)))); }
+  vec3 v = normalize(rel), r = reflect(v, m);
+  float face = pow(1.0 - clamp(abs(dot(v, m)), 0.0, 1.0), 4.0);
+  float open = clamp(lit.x, 0.0, 1.0);
+  vec3 deep = lightUp(t.rgb, n, lit, 1.0, sh, rel, 0.5);
+  vec3 shine = skyAt(normalize(vec3(r.x, abs(r.y) + 0.02, r.z))) * open;
+  float spark = pow(max(dot(r, sunDir), 0.0), 220.0) * sunPower * open * shadeAt(sh, rel);
+  vec3 c = mix(deep, shine, wet > 0.5 ? 0.25 : 0.12 + 0.75 * face) + sunTint * spark * 1.6;
+  o = vec4(fade(c, rel), mix(t.a, 0.97, face));
+}
+"""
+
+eng_shade_corner = """
+layout(location=0) in vec4 q; uniform mat4 shade; uniform vec3 at; out vec3 uvl;
+void main() {
+  int a = int(q.x), b = int(q.y), c = int(q.z);
+  vec3 p = vec3(float(a & 511), float(b & 2047), float(a >> 9)) / 16.0;
+  uvl = vec3(float((c >> 9) & 31) / 16.0, float((c >> 14) & 31) / 16.0, float(c & 511));
+  gl_Position = shade * vec4(p + at, 1.0);
+}
+"""
+eng_shade_colour = 'uniform sampler2DArray pics; in vec3 uvl; void main() { if (texture(pics, uvl).a < 0.42) discard; }'
+
+# boxes: place 3, direction 3, colour + glow 4, picture spot + layer 3 (layer -1 = plain colour), light 2
+eng_box_corner = """
+layout(location=0) in vec3 p; layout(location=1) in vec3 d; layout(location=2) in vec4 c; layout(location=3) in vec3 u; layout(location=4) in vec2 l;
+uniform mat4 view; uniform mat4 shade; out vec3 rel; out vec3 n; out vec4 col; out vec3 uvl; out vec2 lit; out vec3 sh;
+void main() { rel = p; n = d; col = c; uvl = u; lit = l; sh = (shade * vec4(p + d * 0.05, 1.0)).xyz * 0.5 + 0.5; gl_Position = view * vec4(p, 1.0); }
+"""
+eng_box_colour = """
+uniform sampler2DArray pics; uniform float solidness;
+in vec3 rel; in vec3 n; in vec4 col; in vec3 uvl; in vec2 lit; in vec3 sh; out vec4 o;
+void main() {
+  vec3 base = col.rgb;
+  if (uvl.z > -0.5) { vec4 t = texture(pics, uvl); if (t.a < 0.42) discard; base *= t.rgb; }
+  vec3 c = lightUp(base, normalize(n), lit, 1.0, sh, rel, 0.15);
+  o = vec4(fade(mix(c, col.rgb, col.a), rel), solidness);
+}
+"""
+eng_box_shade = """
+layout(location=0) in vec3 p; layout(location=3) in vec3 u; uniform mat4 shade; out vec3 uvl;
+void main() { uvl = u; gl_Position = shade * vec4(p, 1.0); }
+"""
+eng_box_shade_colour = """
+uniform sampler2DArray pics; in vec3 uvl; void main() { if (uvl.z > -0.5 && texture(pics, uvl).a < 0.42) discard; }
+"""
+
+eng_sky_corner = """
+layout(location=0) in vec2 p; uniform vec3 right; uniform vec3 up; uniform vec3 ahead; uniform vec2 lens; out vec3 dir;
+void main() { dir = ahead + right * p.x * lens.x + up * p.y * lens.y; gl_Position = vec4(p, 0.9999, 1.0); }
+"""
+eng_sky_colour = """
+uniform float night; uniform vec3 moonDir; uniform vec2 drift; uniform float wet; uniform vec3 skyLight; in vec3 dir; out vec4 o;
+float h2(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+float puff(vec2 p) { return vn(p) * 0.5 + vn(p * 2.1 + 7.3) * 0.27 + vn(p * 4.3 + 1.7) * 0.15 + vn(p * 9.1) * 0.08; }
+void main() {
+  vec3 d = normalize(dir);
+  if (wet > 0.5) { o = vec4(vec3(0.05, 0.24, 0.30) * (0.25 + skyLight.g), 1.0); return; }
+  vec3 c = skyAt(vec3(d.x, max(d.y, 0.0), d.z));
+  float up = smoothstep(0.0, 0.18, d.y);
+  // stars
+  vec3 a = abs(d); vec2 f = a.y > max(a.x, a.z) ? d.xz / a.y : (a.x > a.z ? d.yz / a.x + 3.0 : d.xy / a.z + 7.0);
+  vec2 g = f * 70.0, id = floor(g); float r = h2(id);
+  if (r > 0.965) { vec2 e = fract(g) - 0.5 - (vec2(h2(id + 3.1), h2(id + 9.7)) - 0.5) * 0.6; c += night * up * smoothstep(0.16, 0.0, length(e)) * (0.6 + 0.4 * sin(time * 2.0 + r * 900.0)) * mix(vec3(1.0, 0.8, 0.6), vec3(0.7, 0.9, 1.0), h2(id + 5.0)); }
+  // ribbons of green light on some nights
+  float band = sin(d.x * 5.0 + vn(vec2(d.x * 4.0 + time * 0.05, 2.0)) * 4.0) * 0.5 + 0.5;
+  c += night * vec3(0.10, 0.55, 0.42) * band * smoothstep(0.1, 0.35, d.y) * smoothstep(0.8, 0.35, d.y) * smoothstep(-0.2, 0.7, d.z) * 0.38 * (0.6 + 0.4 * vn(vec2(d.x * 30.0, time * 0.3)));
+  // the sun: a soft disc with a pale rim
+  float s = dot(d, sunDir);
+  if (night < 0.95) c = mix(c, vec3(1.0, 0.95, 0.80), smoothstep(0.99905, 0.99935, s) * (1.0 - night)) + sunTint * 0.35 * smoothstep(0.996, 0.9993, s) * (1.0 - night);
+  // the ringed neighbour world, seen all the time but faint in the day
+  vec3 mx = normalize(cross(moonDir, vec3(0.25, 1.0, 0.1))), my = cross(mx, moonDir);
+  vec2 q = vec2(dot(d, mx), dot(d, my)) / 0.105;
+  if (dot(d, moonDir) > 0.0) {
+    float ball = smoothstep(1.0, 0.97, length(q)); float see = mix(0.30, 1.0, night);
+    vec3 ground = mix(vec3(0.93, 0.62, 0.52), vec3(0.98, 0.84, 0.66), smoothstep(-0.2, 0.2, sin(q.y * 9.0 + sin(q.x * 3.0) * 0.6)));
+    float lit = clamp(0.25 + 0.85 * (q.x * 0.55 + q.y * 0.35 + 0.35), 0.10, 1.0);
+    vec2 k = vec2(q.x, (q.y - q.x * 0.10) * 4.2); float ring = length(k);
+    float band2 = smoothstep(1.32, 1.36, ring) * smoothstep(2.05, 2.0, ring) * (0.55 + 0.45 * sin(ring * 34.0)) * (abs(ring - 1.68) < 0.04 ? 0.15 : 1.0);
+    bool front = q.y < q.x * 0.10;
+    if (!front) c = mix(c, vec3(0.95, 0.85, 0.78), band2 * 0.75 * see);
+    c = mix(c, ground * lit, ball * see);
+    if (front) c = mix(c, vec3(0.95, 0.85, 0.78), band2 * 0.8 * see);
+  }
+  // brushed clouds
+  if (d.y > 0.02) {
+    vec2 p = d.xz / (d.y + 0.08) * 1.5 + drift;
+    float m = puff(p), thick = smoothstep(0.50, 0.78, m), light = clamp((puff(p + sunDir.xz * 0.18) - m) * -2.4 + 0.62, 0.0, 1.0);
+    vec3 cl = mix(mix(horizon, zenith, 0.35) * 0.92, vec3(1.0, 0.98, 0.95) * (0.10 + skyLight * 0.95) + sunTint * 0.12, light);
+    c = mix(c, cl, thick * 0.88 * smoothstep(0.02, 0.2, d.y));
+  }
+  o = vec4(c, 1.0);
+}
+"""
+
+eng_px = 0
+eng_py = 0
+eng_pz = 0
+eng_right = [1, 0, 0]
+eng_up = [0, 1, 0]
+eng_ahead = [0, 0, 1]
+eng_lensx = 1
+eng_lensy = 1
+eng_view = fill(16, 0)
+eng_shade = fill(16, 0)
+eng_sun = [0, 1, 0]
+eng_moon = [0, -1, 0]
+eng_horizon = [0.7, 0.9, 0.9]
+eng_zenith = [0.2, 0.5, 0.8]
+eng_tint = [1, 0.95, 0.85]
+eng_skylight = [0.6, 0.7, 0.8]
+eng_power = 1
+eng_night = 0
+eng_time = 0
+eng_fog1 = 60
+eng_fog2 = 100
+eng_wet = 0
+eng_shadows = 1
+eng_hand = 0
+eng_blocks_s = 0
+eng_water_s = 0
+eng_shade_s = 0
+eng_box_s = 0
+eng_boxshade_s = 0
+eng_sky_s = 0
+eng_sky_m = 0
+eng_shade_t = 0
+eng_pics = 0
+eng_boxes = [0]
+eng_box_m = 0
+
+# the origin and the three directions of the part being drawn, so parts can turn
+eng_ox = 0
+eng_oy = 0
+eng_oz = 0
+eng_ax = [1, 0, 0]
+eng_ay = [0, 1, 0]
+eng_az = [0, 0, 1]
+eng_l1 = 1
+eng_l2 = 0
+
+# opens the screen and gets every shader ready
+function engine_start name =
+  bigscreen(name)
+  lit_top = eng_shared + eng_light_code
+  eng_blocks_s = gpu_shader(eng_corner_code, lit_top + eng_block_colour)
+  eng_water_s = gpu_shader(eng_corner_code, lit_top + eng_water_colour)
+  eng_shade_s = gpu_shader(eng_shade_corner, eng_shade_colour)
+  eng_box_s = gpu_shader(eng_box_corner, lit_top + eng_box_colour)
+  eng_boxshade_s = gpu_shader(eng_box_shade, eng_box_shade_colour)
+  eng_sky_s = gpu_shader(eng_sky_corner, eng_shared + eng_sky_colour)
+  eng_sky_m = gpu_mesh([-1, -1, 3, -1, -1, 3], "2")
+  eng_shade_t = gpu_target(2048, 2048, "depth")
+  eng_boxes = []
+  eng_box_m = gpu_quads(eng_boxes, "3 3 4 3 2")
+end function
+
+# where the camera is: place, turn (0 looks forward, 90 right), look (up and down), how wide it sees, how far
+function engine_camera x y z turn look wide far =
+  eng_px = x
+  eng_py = y
+  eng_pz = z
+  st = sin(turn)
+  ct = cos(turn)
+  sl = sin(look)
+  cl = cos(look)
+  eng_right = [ct, 0, 0 - st]
+  eng_ahead = [st * cl, sl, ct * cl]
+  eng_up = [0 - st * sl, cl, 0 - ct * sl]
+  eng_lensy = sin(wide / 2) / cos(wide / 2)
+  eng_lensx = eng_lensy * screenwide() / screentall()
+  fx = 1 / eng_lensx
+  fy = 1 / eng_lensy
+  near = 0.06
+  k = (far + near) / (far - near)
+  r = eng_right
+  u = eng_up
+  a = eng_ahead
+  eng_view = [r[1] * fx, u[1] * fy, a[1] * k, a[1], r[2] * fx, u[2] * fy, a[2] * k, a[2], r[3] * fx, u[3] * fy, a[3] * k, a[3], 0, 0, 0 - 2 * far * near / (far - near), 0]
+end function
+
+# can the camera see a ball of this size here?
+function engine_sees x y z size =
+  dx = x - eng_px
+  dy = y - eng_py
+  dz = z - eng_pz
+  d = dx * eng_ahead[1] + dy * eng_ahead[2] + dz * eng_ahead[3]
+  if d < 0 - size, return no
+  s = abs(dx * eng_right[1] + dy * eng_right[2] + dz * eng_right[3])
+  if s > d * eng_lensx + size * sqrt(1 + eng_lensx * eng_lensx), return no
+  s = abs(dx * eng_up[1] + dy * eng_up[2] + dz * eng_up[3])
+  if s > d * eng_lensy + size * sqrt(1 + eng_lensy * eng_lensy), return no
+  return yes
+end function
+
+function blend3 a b t = [mix(a[1], b[1], t), mix(a[2], b[2], t), mix(a[3], b[3], t)]
+
+# the time of day from 0 to 1: 0 sunrise, 0.25 midday, 0.5 sunset, 0.75 midnight
+function engine_day time =
+  a = time * 360
+  sx = cos(a)
+  sy = sin(a)
+  sz = 0.42
+  long = sqrt(sx * sx + sy * sy + sz * sz)
+  eng_sun = [sx / long, sy / long, sz / long]
+  eng_moon = [0 - sx * 0.80, clamp(0.45 - sy * 0.55, 0.12, 0.98), 0.52]
+  ml = sqrt(eng_moon[1] * eng_moon[1] + eng_moon[2] * eng_moon[2] + eng_moon[3] * eng_moon[3])
+  eng_moon = [eng_moon[1] / ml, eng_moon[2] / ml, eng_moon[3] / ml]
+  h = sy
+  light = clamp((h + 0.12) / 0.42, 0, 1)
+  eng_night = clamp((0.06 - h) / 0.26, 0, 1)
+  dusk = clamp(1 - abs(h - 0.02) / 0.30, 0, 1)
+  eng_horizon = blend3([0.055, 0.085, 0.15], [0.76, 0.90, 0.88], light)
+  eng_zenith = blend3([0.018, 0.022, 0.07], [0.20, 0.50, 0.74], light)
+  eng_horizon = blend3(eng_horizon, [0.98, 0.58, 0.42], dusk * 0.75)
+  eng_zenith = blend3(eng_zenith, [0.36, 0.28, 0.55], dusk * 0.55)
+  eng_skylight = blend3([0.045, 0.062, 0.115], [0.56, 0.66, 0.74], light)
+  if h > 0.0
+    eng_tint = blend3([1.0, 0.55, 0.30], [1.0, 0.94, 0.82], clamp(h / 0.45, 0, 1))
+    eng_power = 1.25 * clamp(h / 0.12, 0, 1)
+  else
+    eng_tint = [0.45, 0.62, 0.95]
+    eng_power = 0.0
+    eng_tint = blend3([1.0, 0.5, 0.3], eng_tint, clamp((0 - h) / 0.15, 0, 1))
+  end if
+end function
+
+# the sun's own camera, for shadows. It moves in whole dots so shadows don't shimmer.
+function engine_shadow_camera wide =
+  s = eng_sun
+  l = sqrt(s[1] * s[1] + s[3] * s[3])
+  if l < 0.01, l = 0.01
+  rx = s[3] / l
+  rz = 0 - s[1] / l
+  ux = s[2] * rz
+  uy = s[3] * rx - s[1] * rz
+  uz = 0 - s[2] * rx
+  dots = 2048 / (wide * 2)
+  a = eng_px * rx + eng_pz * rz
+  b = eng_px * ux + eng_py * uy + eng_pz * uz
+  a = (a * dots - floor(a * dots)) / dots
+  b = (b * dots - floor(b * dots)) / dots
+  k = 1 / wide
+  z = 0 - 1 / 150
+  eng_shade = [rx * k, ux * k, s[1] * z, 0, 0, uy * k, s[2] * z, 0, rz * k, uz * k, s[3] * z, 0, a * k, b * k, 0, 1]
+end function
+
+function engine_lights shader =
+  gpu_use(shader)
+  gpu_matrix("view", eng_view)
+  gpu_matrix("shade", eng_shade)
+  s = eng_sun
+  gpu_give("sunDir", s[1], s[2], s[3])
+  s = eng_horizon
+  gpu_give("horizon", s[1], s[2], s[3])
+  s = eng_zenith
+  gpu_give("zenith", s[1], s[2], s[3])
+  s = eng_tint
+  gpu_give("sunTint", s[1], s[2], s[3])
+  s = eng_skylight
+  gpu_give("skyLight", s[1], s[2], s[3])
+  gpu_give("sunPower", eng_power)
+  gpu_give("fog", eng_fog1, eng_fog2)
+  gpu_give("wet", eng_wet)
+  gpu_give("time", eng_time)
+  gpu_give("shadows", eng_shadows)
+  gpu_give("hand", eng_hand, 0, 0)
+  gpu_give("camWrap", eng_px % 1024, eng_py, eng_pz % 1024)
+  gpu_show("pics", eng_pics, 0)
+  gpu_show("shadeMap", eng_shade_t, 1)
+end function
+
+function engine_sky =
+  gpu_use(eng_sky_s)
+  gpu_mode("flat")
+  s = eng_sun
+  gpu_give("sunDir", s[1], s[2], s[3])
+  s = eng_moon
+  gpu_give("moonDir", s[1], s[2], s[3])
+  s = eng_horizon
+  gpu_give("horizon", s[1], s[2], s[3])
+  s = eng_zenith
+  gpu_give("zenith", s[1], s[2], s[3])
+  s = eng_tint
+  gpu_give("sunTint", s[1], s[2], s[3])
+  s = eng_skylight
+  gpu_give("skyLight", s[1], s[2], s[3])
+  s = eng_right
+  gpu_give("right", s[1], s[2], s[3])
+  s = eng_up
+  gpu_give("up", s[1], s[2], s[3])
+  s = eng_ahead
+  gpu_give("ahead", s[1], s[2], s[3])
+  gpu_give("lens", eng_lensx, eng_lensy)
+  gpu_give("night", eng_night)
+  gpu_give("time", eng_time)
+  gpu_give("wet", eng_wet)
+  gpu_give("drift", eng_time * 0.004 + eng_px * 0.0006, eng_pz * 0.0006)
+  gpu_draw(eng_sky_m)
+end function
+
+# ---- boxes that can turn, for creatures, items and sparks ----
+function boxes_clear =
+  eng_boxes = []
+end function
+function boxes_light a b =
+  eng_l1 = a
+  eng_l2 = b
+end function
+# stand at this place in the world, turned this way
+function part_at x y z turn =
+  eng_ox = x - eng_px
+  eng_oy = y - eng_py
+  eng_oz = z - eng_pz
+  c = cos(turn)
+  s = sin(turn)
+  eng_ax = [c, 0, 0 - s]
+  eng_ay = [0, 1, 0]
+  eng_az = [s, 0, c]
+end function
+# hang on to a spot on this part, then swing (forward and back), and lean (side to side)
+function part_joint x y z swing lean =
+  a = eng_ax
+  b = eng_ay
+  d = eng_az
+  eng_ox = eng_ox + a[1] * x + b[1] * y + d[1] * z
+  eng_oy = eng_oy + a[2] * x + b[2] * y + d[2] * z
+  eng_oz = eng_oz + a[3] * x + b[3] * y + d[3] * z
+  if swing != 0
+    c = cos(swing)
+    s = sin(swing)
+    eng_ay = [b[1] * c + d[1] * s, b[2] * c + d[2] * s, b[3] * c + d[3] * s]
+    eng_az = [d[1] * c - b[1] * s, d[2] * c - b[2] * s, d[3] * c - b[3] * s]
+    b = eng_ay
+  end if
+  if lean != 0
+    c = cos(lean)
+    s = sin(lean)
+    eng_ax = [a[1] * c + b[1] * s, a[2] * c + b[2] * s, a[3] * c + b[3] * s]
+    eng_ay = [b[1] * c - a[1] * s, b[2] * c - a[2] * s, b[3] * c - a[3] * s]
+  end if
+end function
+function part_turn turn =
+  a = eng_ax
+  d = eng_az
+  c = cos(turn)
+  s = sin(turn)
+  eng_ax = [a[1] * c - d[1] * s, a[2] * c - d[2] * s, a[3] * c - d[3] * s]
+  eng_az = [d[1] * c + a[1] * s, d[2] * c + a[2] * s, d[3] * c + a[3] * s]
+end function
+# remember this place, and come back to it
+thing eng_spot has x, y, z, ax, ay, az
+function part_keep = eng_spot(eng_ox, eng_oy, eng_oz, eng_ax, eng_ay, eng_az)
+function part_back p =
+  eng_ox = p.x
+  eng_oy = p.y
+  eng_oz = p.z
+  eng_ax = p.ax
+  eng_ay = p.ay
+  eng_az = p.az
+end function
+
+function eng_point x y z n r g b glow u v layer =
+  a = eng_ax
+  c = eng_ay
+  d = eng_az
+  o = eng_boxes
+  add eng_ox + a[1] * x + c[1] * y + d[1] * z to o
+  add eng_oy + a[2] * x + c[2] * y + d[2] * z to o
+  add eng_oz + a[3] * x + c[3] * y + d[3] * z to o
+  add n[1] to o
+  add n[2] to o
+  add n[3] to o
+  add r to o
+  add g to o
+  add b to o
+  add glow to o
+  add u to o
+  add v to o
+  add layer to o
+  add eng_l1 to o
+  add eng_l2 to o
+end function
+
+# a box from its lowest corner, in the part's own directions. t1, t2, t3: pictures for top, sides, bottom (-1 = plain)
+function part_box x y z w h d r g b glow t1 t2 t3 =
+  x2 = x + w
+  y2 = y + h
+  z2 = z + d
+  a = eng_ax
+  eng_point(x2, y, z, a, r, g, b, glow, 0, 1, t2)
+  eng_point(x2, y, z2, a, r, g, b, glow, 1, 1, t2)
+  eng_point(x2, y2, z2, a, r, g, b, glow, 1, 0, t2)
+  eng_point(x2, y2, z, a, r, g, b, glow, 0, 0, t2)
+  a = [0 - a[1], 0 - a[2], 0 - a[3]]
+  eng_point(x, y, z2, a, r, g, b, glow, 0, 1, t2)
+  eng_point(x, y, z, a, r, g, b, glow, 1, 1, t2)
+  eng_point(x, y2, z, a, r, g, b, glow, 1, 0, t2)
+  eng_point(x, y2, z2, a, r, g, b, glow, 0, 0, t2)
+  a = eng_ay
+  eng_point(x, y2, z, a, r, g, b, glow, 0, 1, t1)
+  eng_point(x2, y2, z, a, r, g, b, glow, 1, 1, t1)
+  eng_point(x2, y2, z2, a, r, g, b, glow, 1, 0, t1)
+  eng_point(x, y2, z2, a, r, g, b, glow, 0, 0, t1)
+  a = [0 - a[1], 0 - a[2], 0 - a[3]]
+  eng_point(x, y, z2, a, r, g, b, glow, 0, 1, t3)
+  eng_point(x2, y, z2, a, r, g, b, glow, 1, 1, t3)
+  eng_point(x2, y, z, a, r, g, b, glow, 1, 0, t3)
+  eng_point(x, y, z, a, r, g, b, glow, 0, 0, t3)
+  a = eng_az
+  eng_point(x2, y, z2, a, r, g, b, glow, 0, 1, t2)
+  eng_point(x, y, z2, a, r, g, b, glow, 1, 1, t2)
+  eng_point(x, y2, z2, a, r, g, b, glow, 1, 0, t2)
+  eng_point(x2, y2, z2, a, r, g, b, glow, 0, 0, t2)
+  a = [0 - a[1], 0 - a[2], 0 - a[3]]
+  eng_point(x, y, z, a, r, g, b, glow, 0, 1, t2)
+  eng_point(x2, y, z, a, r, g, b, glow, 1, 1, t2)
+  eng_point(x2, y2, z, a, r, g, b, glow, 1, 0, t2)
+  eng_point(x, y2, z, a, r, g, b, glow, 0, 0, t2)
+end function
+# a plain box around its middle
+function part_block x y z w h d r g b glow = part_box(x - w / 2, y - h / 2, z - d / 2, w, h, d, r, g, b, glow, -1, -1, -1)
+# a flat picture you can see from both sides
+function part_card size layer glow =
+  s = size / 2
+  a = eng_az
+  eng_point(0 - s, 0 - s, 0, a, 1, 1, 1, glow, 0, 1, layer)
+  eng_point(s, 0 - s, 0, a, 1, 1, 1, glow, 1, 1, layer)
+  eng_point(s, s, 0, a, 1, 1, 1, glow, 1, 0, layer)
+  eng_point(0 - s, s, 0, a, 1, 1, 1, glow, 0, 0, layer)
+end function
+function boxes_send =
+  gpu_remesh(eng_box_m, eng_boxes)
+end function
+function boxes_draw solidness =
+  engine_lights(eng_box_s)
+  gpu_give("solidness", solidness)
+  gpu_draw(eng_box_m)
+end function
+
+# ---- noise: smooth random hills that are always the same for the same seed ----
+eng_perm = fill(1026, 0)
+eng_seed = 1
+function next_random =
+  eng_seed = (eng_seed * 16807) % 2147483647
+  return eng_seed / 2147483647
+end function
+function noise_seed n =
+  eng_seed = floor(abs(n)) % 2147483000 + 1
+  loop 10
+    r = next_random()
+  end loop
+  p = fill(256, 0)
+  loop 256
+    p[count] = count - 1
+  end loop
+  loop 255
+    i = 257 - count
+    j = floor(next_random() * i) + 1
+    t = p[i]
+    p[i] = p[j]
+    p[j] = t
+  end loop
+  loop 1026
+    eng_perm[count] = p[(count - 1) % 256 + 1]
+  end loop
+end function
+function eng_slope2 h x y =
+  k = h % 8
+  if k = 0, return x + y
+  if k = 1, return x - y
+  if k = 2, return y - x
+  if k = 3, return 0 - x - y
+  if k = 4, return x * 1.4142
+  if k = 5, return x * -1.4142
+  if k = 6, return y * 1.4142
+  return y * -1.4142
+end function
+# hills between about -1 and 1
+function noise2 x y =
+  xi = floor(x)
+  yi = floor(y)
+  xf = x - xi
+  yf = y - yi
+  xi = xi % 256
+  if xi < 0, xi += 256
+  yi = yi % 256
+  if yi < 0, yi += 256
+  u = xf * xf * xf * (xf * (xf * 6 - 15) + 10)
+  v = yf * yf * yf * (yf * (yf * 6 - 15) + 10)
+  a = eng_perm[xi + 1] + yi
+  b = eng_perm[xi + 2] + yi
+  n1 = eng_slope2(eng_perm[a + 1], xf, yf)
+  n2 = eng_slope2(eng_perm[b + 1], xf - 1, yf)
+  n3 = eng_slope2(eng_perm[a + 2], xf, yf - 1)
+  n4 = eng_slope2(eng_perm[b + 2], xf - 1, yf - 1)
+  m = n1 + (n2 - n1) * u
+  return m + (n3 + (n4 - n3) * u - m) * v
+end function
+function eng_slope3 h x y z =
+  k = h % 12
+  if k = 0, return x + y
+  if k = 1, return y - x
+  if k = 2, return x - y
+  if k = 3, return 0 - x - y
+  if k = 4, return x + z
+  if k = 5, return z - x
+  if k = 6, return x - z
+  if k = 7, return 0 - x - z
+  if k = 8, return y + z
+  if k = 9, return z - y
+  if k = 10, return y - z
+  return 0 - y - z
+end function
+function noise3 x y z =
+  xi = floor(x)
+  yi = floor(y)
+  zi = floor(z)
+  xf = x - xi
+  yf = y - yi
+  zf = z - zi
+  xi = xi % 256
+  if xi < 0, xi += 256
+  yi = yi % 256
+  if yi < 0, yi += 256
+  zi = zi % 256
+  if zi < 0, zi += 256
+  u = xf * xf * (3 - 2 * xf)
+  v = yf * yf * (3 - 2 * yf)
+  w = zf * zf * (3 - 2 * zf)
+  a = eng_perm[xi + 1] + yi
+  b = eng_perm[xi + 2] + yi
+  aa = eng_perm[a + 1] + zi
+  ab = eng_perm[a + 2] + zi
+  ba = eng_perm[b + 1] + zi
+  bb = eng_perm[b + 2] + zi
+  n1 = eng_slope3(eng_perm[aa + 1], xf, yf, zf)
+  n1 = n1 + (eng_slope3(eng_perm[ba + 1], xf - 1, yf, zf) - n1) * u
+  n2 = eng_slope3(eng_perm[ab + 1], xf, yf - 1, zf)
+  n2 = n2 + (eng_slope3(eng_perm[bb + 1], xf - 1, yf - 1, zf) - n2) * u
+  n3 = eng_slope3(eng_perm[aa + 2], xf, yf, zf - 1)
+  n3 = n3 + (eng_slope3(eng_perm[ba + 2], xf - 1, yf, zf - 1) - n3) * u
+  n4 = eng_slope3(eng_perm[ab + 2], xf, yf - 1, zf - 1)
+  n4 = n4 + (eng_slope3(eng_perm[bb + 2], xf - 1, yf - 1, zf - 1) - n4) * u
+  n1 = n1 + (n2 - n1) * v
+  n3 = n3 + (n4 - n3) * v
+  return n1 + (n3 - n1) * w
+end function
+# a steady random number from 0 to 1 for a place in the world
+function place_random x z salt =
+  a = x % 256
+  if a < 0, a += 256
+  b = z % 256
+  if b < 0, b += 256
+  h = eng_perm[(eng_perm[(eng_perm[a + 1] + b) % 256 + 1] + salt) % 256 + 1]
+  k = eng_perm[(h + floor(abs(x) / 256) + floor(abs(z) / 256) * 7 + a) % 256 + 1]
+  return (h * 256 + k) / 65536
+end function

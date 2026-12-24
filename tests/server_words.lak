@@ -1,0 +1,75 @@
+# The words a real server needs: signing, locked passwords, cookies and limits.
+#   lakerek test tests/server_words.lak
+
+password = ""
+
+when post "/join" text word
+  password = lock(word)
+  return "ok"
+end when
+when post "/login" text word
+  if not unlocks(word, password), refuse 401 "Wrong password"
+  give_cookie "visit", "Sam & Jo; 1=1", 30
+  return "hello"
+end when
+when get "/me"
+  if cookie("visit") = "", refuse 401 "Log in first"
+  return cookie("visit")
+end when
+when post "/logout"
+  give_cookie "visit", "", 0
+end when
+when get "/knock"
+  limit 3, 60
+  return "come in"
+end when
+when get "/find" text who
+  limit 1, 60, who
+  return who
+end when
+
+test "sign makes a mark that only the key can make"
+  mark = seal("what do ya want for nothing?", "Jefe")
+  expect mark = "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"
+  expect sealed("what do ya want for nothing?", "Jefe", mark)
+  expect sealed("what do ya want for nothing?", "Jefe", upper(mark))
+  expect not sealed("what do ya want for nothing!", "Jefe", mark)
+  expect not sealed("what do ya want for nothing?", "jefe", mark)
+  expect not sealed("a", "b", "")
+  long = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  expect seal("a key longer than a block", long) = "4b05cd8699df2151c93aae1b02af6b3c9309d36d04922689d1f4d525cf11c07f"
+end test
+
+test "a locked password opens only with the right word"
+  one = lock("correct horse")
+  expect unlocks("correct horse", one)
+  expect not unlocks("correct horsE", one)
+  expect not unlocks("", one)
+  expect not one has "correct"
+  expect lock("correct horse") != one
+  expect not unlocks("x", "")
+  expect not unlocks("x", "lock1.1.a")
+  # made by Python's hashlib
+  expect unlocks("pencil", "lock1.600000.SaltFromPython.a934620de9c350290f2f2d766fef36dd517e99cf81e113ffc231dcf28e66cc39")
+end test
+
+test "logging in with a cookie"
+  expect dig(visit("/me"), "problem") = "Log in first"
+  expect visit("/join", dictionary("word", "tiger")) = "ok"
+  expect dig(visit("/login", dictionary("word", "lion")), "problem") = "Wrong password"
+  expect dig(visit("/me"), "problem") = "Log in first"
+  expect visit("/login", dictionary("word", "tiger")) = "hello"
+  expect visit("/me") = "Sam & Jo; 1=1"
+  bye = visit("POST /logout")
+  expect dig(visit("/me"), "problem") = "Log in first"
+end test
+
+test "limit"
+  loop 3
+    expect visit("/knock") = "come in"
+  end loop
+  expect visit("/knock") has "Slow down. Try again in 60 seconds."
+  expect visit("/find?who=sam") = "sam"
+  expect visit("/find?who=jo") = "jo"
+  expect visit("/find?who=sam") has "Slow down"
+end test

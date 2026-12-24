@@ -1,0 +1,7 @@
+# Lakerek packages. One per line:  name | where to get it | what it does
+# To add yours: put your package in a git repository, then add a line here.
+maths | built in | Maths helpers: clamp, between, mix, distance, total, average, biggest, smallest, power, factorial, is_prime
+game | built in | Game helpers: touching, inside, wrap, chance, move_toward
+engine3d | built in | A 3D engine for browser games: camera, sky, sun shadows, water, boxes and noise
+words | built in | Text helpers: count_words, starts_with, ends_with, backwards, stars, has_word
+proof | built in | Proves your code is right for every input: needs, promise, always, prove, shrinks, sorted, counting, all_whole

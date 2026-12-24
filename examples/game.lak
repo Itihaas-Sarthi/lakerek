@@ -1,0 +1,26 @@
+# catch the falling dot! use the left and right arrow keys
+window 400 500 "Catch!"
+
+x = 200
+dotx = random(20, 380)
+doty = 0
+score = 0
+
+loop
+  circle dotx doty 12 yellow
+  box x - 40 470 80 15 cyan
+  write 10 10 "score: " + text(score) white
+
+  if pressed left, x = x - 8
+  if pressed right, x = x + 8
+
+  doty = doty + 5
+  if doty > 470
+    if dotx > x - 40 and dotx < x + 40
+      score = score + 1
+      beep()
+    end if
+    doty = 0
+    dotx = random(20, 380)
+  end if
+end loop

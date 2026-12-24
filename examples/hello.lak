@@ -1,0 +1,24 @@
+# my first Lakerek program
+age = 16
+name = "Sam"
+
+print("hello " + name)
+
+if age < 12, print("ur a kid")
+
+if age < 13
+  print("ur a kid")
+else if age < 20
+  print("ur a teen")
+else
+  print("ur a grown up")
+end if
+
+loop 3
+  print("hi number", count)
+end loop
+
+function greet person = print("hey " + person)
+
+greet "Alex"
+greet name

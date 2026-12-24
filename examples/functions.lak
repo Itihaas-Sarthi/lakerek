@@ -1,0 +1,19 @@
+function double x = x * 2
+
+function welcome person =
+  print("hey " + person)
+  print("welcome to my game")
+end function
+
+function hello = print("hello!")
+
+hello
+welcome "Sam"
+print("double 21 is", double 21)
+
+function fact n =
+  if n <= 1, return 1
+  return n * fact(n - 1)
+end function
+
+print("5! =", fact 5)

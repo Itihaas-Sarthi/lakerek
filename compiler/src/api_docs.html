@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API docs</title>
+<style>
+:root{color-scheme:light dark;--bg:#fbfaf8;--card:#fff;--text:#1d1b19;--soft:#6b655f;--line:#e2ddd6;--accent:#b4430f}
+@media(prefers-color-scheme:dark){:root{--bg:#161412;--card:#201d1a;--text:#f2ede7;--soft:#a69e95;--line:#383330;--accent:#ff9a5c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:40px 20px 80px}
+h1{font-size:28px;margin:0 0 4px}
+p{margin:0 0 24px;color:var(--soft)}
+details{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:0 0 10px}
+summary{cursor:pointer;padding:14px 16px;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+summary b{font:600 14px ui-monospace,Consolas,monospace;color:var(--accent);min-width:56px}
+summary code{font:15px ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+summary span{color:var(--soft);font-size:15px}
+form{padding:4px 16px 16px;border-top:1px solid var(--line)}
+label{display:block;margin:12px 0 0;font-size:15px}
+label small{color:var(--soft);font-size:14px}
+input,textarea{display:block;width:100%;margin-top:4px;padding:10px 12px;font:16px ui-monospace,Consolas,monospace;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px}
+textarea{min-height:110px;resize:vertical}
+button{margin-top:14px;min-height:44px;padding:0 20px;font:600 16px system-ui,sans-serif;background:var(--accent);color:var(--bg);border:0;border-radius:8px;cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+pre{margin:14px 0 0;padding:12px;background:var(--bg);border:1px solid var(--line);border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 ui-monospace,Consolas,monospace}
+</style>
+</head>
+<body>
+<main>
+<h1>API docs</h1>
+<p>Open one, fill it in and press Send to try it for real.</p>
+<div id="list"></div>
+</main>
+<script>
+const el = (tag, text) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; return e; };
+const pretty = t => { try { return JSON.stringify(JSON.parse(t), null, 2); } catch { return t; } };
+fetch("/openapi.json").then(r => r.json()).then(spec => {
+  const list = document.getElementById("list");
+  for (const [path, ways] of Object.entries(spec.paths)) for (const [way, r] of Object.entries(ways)) {
+    const box = el("details"), top = el("summary"), form = el("form");
+    top.append(el("b", way.toUpperCase()), el("code", path), el("span", r.summary || ""));
+    const boxes = [];
+    for (const p of r.parameters || []) {
+      const l = el("label", p.name + " "), i = el("input");
+      l.append(el("small", p.schema.description || ""), i);
+      form.append(l); boxes.push([p, i]);
+    }
+    let body = null;
+    if (r.requestBody) {
+      const c = r.requestBody.content["application/json"], l = el("label", "What to send "), t = el("textarea");
+      l.append(el("small", "JSON"), t);
+      t.value = JSON.stringify(c.example, null, 2); body = t; form.append(l);
+    }
+    form.append(el("button", "Send"));
+    const out = el("pre"); out.hidden = true; out.setAttribute("aria-live", "polite"); form.append(out);
+    form.addEventListener("submit", async ev => {
+      ev.preventDefault();
+      let url = path; const q = new URLSearchParams();
+      for (const [p, i] of boxes) if (p.in === "path") url = url.replace("{" + p.name + "}", encodeURIComponent(i.value)); else if (i.value !== "") q.set(p.name, i.value);
+      if ([...q].length) url += "?" + q;
+      out.hidden = false; out.textContent = "...";
+      try {
+        const res = await fetch(url, { method: way.toUpperCase(), headers: body ? { "Content-Type": "application/json" } : {}, body: body ? body.value : undefined });
+        out.textContent = res.status + "\n" + pretty(await res.text());
+      } catch (e) { out.textContent = "No answer. Is the server still running?"; }
+    });
+    box.append(top, form); list.append(box);
+  }
+  if (!list.children.length) list.append(el("p", "There are no routes yet."));
+});
+</script>
+</body>
+</html>

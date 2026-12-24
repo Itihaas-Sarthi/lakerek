@@ -1,0 +1,13 @@
+# A button made in a loop has to remember its own round, not the last one.
+#   checked by running it in a browser:  lakerek web tests/buttons.lak
+picked = 0
+function row_of_buttons =
+  loop 3
+    mine = count * 10
+    button "Pick {mine}", picked = mine
+  end loop
+end function
+page "Buttons"
+  row_of_buttons()
+  text "picked {picked}"
+end page

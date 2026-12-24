@@ -1,0 +1,10 @@
+{
+  "comments": { "lineComment": "#" },
+  "brackets": [["(", ")"], ["[", "]"]],
+  "autoClosingPairs": [{ "open": "(", "close": ")" }, { "open": "[", "close": "]" }, { "open": "\"", "close": "\"", "notIn": ["string"] }],
+  "surroundingPairs": [["(", ")"], ["[", "]"], ["\"", "\""]],
+  "indentationRules": {
+    "increaseIndentPattern": "^\\s*((if|button)\\b(?!.*,)|else\\b(?!.*,)|loop\\b(?!.*,\\s*[a-z_.]+\\s*(\\(|[-+*/]?=))|every\\b.*\\bseconds?\\s*$|try\\s*$|if it fails\\s*$|(when|test|page)\\s+\"|(page|row|column|card)\\s*$|function\\b.*=\\s*$)",
+    "decreaseIndentPattern": "^\\s*(end\\b|else\\b|if it fails\\s*$)"
+  }
+}

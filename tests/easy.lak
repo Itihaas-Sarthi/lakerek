@@ -1,0 +1,216 @@
+# tests for the easy words and loops that came with 1.1.  lakerek test tests/easy.lak
+
+test "loop while and until"
+  n = 0
+  loop while n < 5
+    n += 1
+  end loop
+  expect n = 5
+  loop until n = 0
+    n -= 1
+  end loop
+  expect n = 0
+  loop while no
+    n = 99
+  end loop
+  expect n = 0
+end test
+
+test "count, one loop inside another"
+  t = ""
+  loop 2
+    x = count
+    loop 2
+      t = t + x + count + " "
+    end loop
+  end loop
+  expect t = "11 12 21 22 "
+end test
+
+test "loop name in names"
+  t = ""
+  loop who in ["Sam", "Jo"]
+    loop letter in split(who, "")
+      t = t + who[1] + letter + " "
+    end loop
+  end loop
+  expect t = "SS Sa Sm JJ Jo "
+  ages = dictionary("Sam", 12, "Jo", 15)
+  total = 0
+  loop who in ages
+    total += ages[who]
+  end loop
+  expect total = 27
+end test
+
+test "loops on one line"
+  t = ""
+  loop 3, t = t + "x"
+  expect t = "xxx"
+  loop who in ["Sam", "Jo"], t = t + who
+  expect t = "xxxSamJo"
+  n = 0
+  loop while n < 25, n += 10
+  expect n = 30
+  loop 9, n += count
+  expect n = 75
+  loop part [1, 2, 3, 4], 2, 3
+    n += item
+  end loop
+  expect n = 80
+end test
+
+test "skip"
+  t = ""
+  loop 9
+    skip if count % 2 = 0
+    if count = 5
+      skip
+    end if
+    t = t + count
+  end loop
+  expect t = "1379"
+  n = 0
+  seen = 0
+  loop
+    n += 1
+    loopend if n > 6
+    skip if n < 4
+    seen += 1
+  end loop
+  expect seen = 3
+end test
+
+test "swap"
+  a = 1
+  b = 2
+  swap a, b
+  expect a = 2 and b = 1
+  l = ["x", "y", "z"]
+  swap l[1], l[3]
+  expect l == ["z", "y", "x"]
+end test
+
+test "every"
+  ticks = 0
+  stop = seconds() + 0.35
+  loop until seconds() > stop
+    every 0.1 seconds
+      ticks += 1
+    end every
+    wait 0.005
+  end loop
+  expect ticks between 2 and 3
+end test
+
+test "if then else on one line"
+  big = yes
+  size = if big then 10 else 5
+  expect size = 10
+  name = "Jo"
+  expect (if length(name) > 3 then "long" else if length(name) > 1 then "short" else "tiny") = "short"
+  # only the side that's needed is worked out
+  none = split("a", "")
+  remove "a" from none
+  first = if length(none) > 0 then none[1] else "0"
+  expect first = "0"
+end test
+
+test "between"
+  age = 15
+  expect age between 13 and 19
+  expect not (age between 1 and 14)
+  expect age between 15 and 15 and age > 3
+  hit = no
+  if age * 2 between 29 and 31, hit = yes
+  expect hit
+end test
+
+test "cutting up text"
+  expect before("sam@home", "@") = "sam"
+  expect before("sam", "@") = "sam"
+  expect after("sam@home@x", "@") = "home@x"
+  expect after("sam", "@") = ""
+  expect after("sam@", "@") = ""
+  expect inside("<b>hi</b>", "<b>", "</b>") = "hi"
+  expect inside("<b>hi", "<b>", "</b>") = ""
+  expect words("  the big   race ") == ["the", "big", "race"]
+  expect backwards("hello") = "olleh"
+  expect wrap("a long line of words", 8) = "a long" + newline + "line of" + newline + "words"
+end test
+
+test "dressing up text"
+  expect repeat("ha", 3) = "hahaha"
+  expect repeat("ha", 0) = ""
+  expect pad(7, 3) = "007" and pad("1234", 3) = "1234"
+  expect fit("Sam", 5) = "Sam  " and fit("Samantha", 3) = "Sam"
+  expect middle("Sam", 7) = "  Sam  " and middle("ab", 5) = " ab  "
+  expect capital("hello there") = "Hello there" and capital("") = ""
+  expect titlecase("the BIG race") = "The Big Race"
+  expect plural(1, "apple") = "1 apple" and plural(3, "apple") = "3 apples"
+  expect plural(2, "box") = "2 boxes" and plural(2, "berry") = "2 berries" and plural(0, "day") = "0 days"
+  pet = "mouse"
+  expect "you have {plural(2, pet)}" = "you have 2 mice" and plural(3, "Child") = "3 Children" and plural(2, "sheep") = "2 sheep"
+  expect plural(9, "life") = "9 lives" and plural(2, "toy") = "2 toys"
+end test
+
+test "money and big numbers"
+  expect commas(1234567) = "1,234,567" and commas(12) = "12" and commas(-1234.5) = "-1,234.5"
+  expect rupees(150000) = "₹1,50,000" and rupees(12345678.5) = "₹1,23,45,678.50" and rupees(99) = "₹99"
+  expect dollars(1999.99) = "$1,999.99" and dollars(-5) = "-$5" and dollars(0.999) = "$1"
+  expect pounds(3.05) = "£3.05" and euros(1000) = "€1,000"
+  expect round(3.14159, 2) = 3.14 and round(1234, -2) = 1200 and round(2.5) = 3
+end test
+
+test "number words"
+  expect percent(45, 60) = 75 and percent(1, 0) = 0
+  expect sign(-4) = -1 and sign(0) = 0 and sign(9) = 1
+  expect iseven(4) and isodd(5) and isodd(-3) and not iseven(7)
+  found = ""
+  loop 20
+    if isprime(count), found = found + count + " "
+  end loop
+  expect found = "2 3 5 7 11 13 17 19 "
+  expect factorial(5) = 120 and factorial(0) = 1
+  expect distance(0, 0, 3, 4) = 5
+  expect touching(0, 0, 3, 0, 5, 2) and not touching(0, 0, 3, 0, 6, 2)
+  expect approach(1, 10, 4) = 5 and approach(8, 10, 4) = 10 and approach(5, 0, 2) = 3
+  expect smooth(0) = 0 and smooth(0.5) = 0.5 and smooth(7) = 1
+  expect binary(10) = "1010" and hex(255) = "FF" and hex(0) = "0"
+  expect frombinary("1010") = 10 and fromhex("ff") = 255
+end test
+
+test "luck"
+  lucky = 0
+  loop 4000
+    if chance(25), lucky += 1
+    expect dice(6) between 1 and 6
+  end loop
+  expect lucky between 800 and 1200
+  expect not chance(0) and chance(100)
+  side = coin()
+  expect side = "heads" or side = "tails"
+end test
+
+test "days"
+  expect weekday("2026-12-23") = "Wednesday" and weekday("2000-01-01") = "Saturday"
+  expect days_between("2026-12-25", "2027-01-01") = 7 and days_between("2024-02-28", "2024-03-01") = 2
+  expect add_days("2026-12-25", 7) = "2027-01-01" and add_days("2024-03-01", -1) = "2024-02-29"
+  expect nicedate("2026-12-05") = "5 December 2026"
+  day = "1999-12-25"
+  loop 900
+    next = add_days(day, 1)
+    expect days_between(day, next) = 1
+    day = next
+  end loop
+  expect day = "2002-06-12"
+  expect length(today()) = 10 and days_between("2026-01-01", today()) > 300
+  expect length(timenow()) = 5 and part(timenow(), 3, 3) = ":"
+end test
+
+test "secret and hash"
+  expect length(secret(12)) = 12 and secret(12) != secret(12) and secret(0) = ""
+  expect hash("") = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  expect hash("abc") = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+  expect hash("₹" + repeat("a", 200)) != hash("₹" + repeat("a", 201))
+end test

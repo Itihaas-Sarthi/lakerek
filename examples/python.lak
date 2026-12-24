@@ -1,0 +1,23 @@
+# Python libraries work with import
+import math
+import random
+import datetime
+import numpy as np
+
+print("pi is", math.pi)
+print("square root of 2:", math.sqrt(2))
+
+dice = random.randint(1, 6)
+print("u rolled a", dice)
+if dice > 3, print("big roll!")
+
+today = datetime.datetime.now()
+print("the year is", today.year)
+
+numbers = np.arange(1, 11)
+print("numbers:", numbers)
+print("their average:", numbers.mean())
+print("doubled:", numbers * 2)
+
+name = "lakerek"
+print(name.upper())

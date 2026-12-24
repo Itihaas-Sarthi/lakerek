@@ -1,0 +1,14 @@
+# guess the number game
+secret = random(1, 100)
+tries = 0
+print("I'm thinking of a number from 1 to 100")
+
+loop
+  guess = number(ask("ur guess? "))
+  tries = tries + 1
+  if guess < secret, print("higher!")
+  if guess > secret, print("lower!")
+  loopend if guess = secret
+end loop
+
+print("u got it in", tries, "tries!")

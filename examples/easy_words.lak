@@ -1,0 +1,25 @@
+# A little page that shows off the easy words from Lakerek 1.1
+#   lakerek web examples/easy_words.lak
+
+fixed months = ["Jan", "Feb", "Mar", "Apr", "May"]
+sales = [12000, 18500, 9000, 24250, 31000]
+goal = 100000
+pocket = dictionary("Snacks", 120, "Games", 340, "Books", 90)
+
+page "My little shop"
+  title "My little shop"
+  text "{nicedate(today())}, a {weekday(today())}" small
+  card
+    chart sales months "Sales this year"
+    text "{rupees(sum(sales))} so far, best month {rupees(biggest(sales))}"
+    progress sum(sales) goal "{round(percent(sum(sales), goal))}% of the way to {rupees(goal)}"
+  end card
+  row
+    button "Sell one more", sales[5] += 1500
+    button "Mix them up", shuffle(sales)
+  end row
+  card
+    chart pocket "Pocket money" green
+  end card
+  text plural(length(sales), "month") + if sum(sales) >= goal then ", goal reached!" else ", keep going"
+end page

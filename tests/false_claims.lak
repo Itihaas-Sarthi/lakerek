@@ -1,0 +1,178 @@
+# Every promise in this file is WRONG on purpose. Lakerek must refuse all of them.
+import "proof"
+
+function f1 a b =
+  promise result >= a and result >= b
+  if a > b
+    return b
+  end if
+  return b
+end function
+
+function f2 n =
+  needs counting n
+  promise result = n * n / 2
+  total = 0
+  loop n
+    total += count
+  end loop
+  return total
+end function
+
+# an empty list has no first thing
+function f3 nums =
+  promise every nums, item <= result
+  best = nums 1
+  loop nums
+    if item > best
+      best = item
+    end if
+  end loop
+  return best
+end function
+
+# off by one: skips the last
+function f4 nums =
+  needs length(nums) > 0
+  promise every nums, item <= result
+  best = nums 1
+  loop length(nums) - 1
+    if nums[count] > best
+      best = nums[count]
+    end if
+  end loop
+  return best
+end function
+
+function f5 a b =
+  promise result * b = a
+  return a / b
+end function
+
+# never stops
+function f6 n =
+  promise result = 0
+  loop
+    loopend if n = 0
+    n = n - 1
+  end loop
+  return n
+end function
+
+function f7 x =
+  promise result > x
+  return x * 2
+end function
+
+function f8 x =
+  promise result = 0
+  if x > 0.5
+    return 0
+  end if
+  return f8(x - 1)
+end function
+
+function f9 nums x =
+  needs length(nums) > 0
+  promise nums[result] = x
+  return 1
+end function
+
+function f10 x =
+  promise result > 0
+  return x * x
+end function
+
+function f11 a b =
+  needs whole(a) and whole(b)
+  promise result = 0 or result = 1
+  return (a + b) % 3
+end function
+
+function f12 x =
+  promise result = x
+  return floor(x)
+end function
+
+function f13 a b =
+  promise result = a + b
+  return round(a) + round(b)
+end function
+
+# changes the list it was given
+function f14 nums =
+  needs length(nums) > 0
+  promise length(nums) = before(length(nums))
+  add 1 to nums
+  return 0
+end function
+
+thing shop has money, stock
+function shop.sell n price =
+  promise me.stock >= 0
+  me.stock -= n
+  me.money += n * price
+end function
+
+function f15 a b =
+  needs a.money >= 0
+  promise a.money = before(a.money)
+  b.money += 1
+  return 0
+end function
+
+function f16 x =
+  promise result * result = x
+  return sqrt(x)
+end function
+
+function f17 nums =
+  promise some nums, item = result
+  total = 0
+  loop nums
+    total += item
+  end loop
+  return total
+end function
+
+function f18 a =
+  promise result != "hello"
+  return a + "o"
+end function
+
+function f19 nums =
+  promise sorted result
+  return nums
+end function
+
+function f20 n =
+  needs counting n
+  promise result < 1000
+  if n = 0
+    return 0
+  end if
+  return f20(n - 1) + 1
+end function
+
+function f21 a b c =
+  needs a > b
+  promise result > 0
+  return a * c - b * c
+end function
+
+function f22 n =
+  needs counting n
+  promise result = n / 2 or result = (n - 1) / 2
+  return round(n / 2)
+end function
+
+function f23 x =
+  promise result = x or result = 0 - x
+  return power(x, 2)
+end function
+
+x = shop(1, 1)
+print f15(x, x)
+print f14([1, 2])
+print f18("hell")
+print length(f19([2, 1]))

@@ -1,0 +1,20 @@
+# 3D shapes, drawn by your graphics card in the browser. Try both:
+#   lakerek web examples/shapes3d.lak      lakerek run examples/shapes3d.lak
+window(900, 600, "Shapes")
+loop
+  t = seconds()
+  camera sin(t * 20) * 7, 3, 0 - cos(t * 20) * 7, 0 - t * 20, -20
+  light 4, 8, -4
+  fog 25 60
+
+  spin 0 0
+  block 0 -1.6 0 9 0.2 9 gray
+  spin t * 60, 25
+  block -1.6 0 0 1.4 1.4 1.4 orange
+  spin 0 0
+  ball 0 abs(sin(t * 180)) - 0.6 0 0.8 red
+  cone 1.7 -0.5 0 0.7 2 green
+  tube 0 -0.5 2.2 0.6 2 yellow
+  write 20 20 "Shapes in Lakerek" white
+  if pressed escape, loopend
+end

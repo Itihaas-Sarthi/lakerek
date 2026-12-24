@@ -1,0 +1,77 @@
+# Maths helpers: clamp, between, mix, distance, total, average, biggest, smallest, power, factorial, is_prime
+
+# keeps n between low and high
+function clamp n, low, high =
+  if n < low, return low
+  if n > high, return high
+  return n
+end function
+
+# true if n is from low to high
+function between n, low, high = n >= low and n <= high
+
+# goes part of the way from a to b: mix(0, 10, 0.5) is 5
+function mix a, b, amount = a + (b - a) * amount
+
+# how far apart two points are
+function distance x1, y1, x2, y2 = sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1))
+
+# all the numbers in a list added up
+function total nums =
+  sum = 0
+  loop nums
+    sum = sum + item
+  end loop
+  return sum
+end function
+
+# the middle value of a list of numbers
+function average nums = total(nums) / length(nums)
+
+# the largest number in a list
+function biggest nums =
+  best = nums 1
+  loop nums
+    if item > best, best = item
+  end loop
+  return best
+end function
+
+# the smallest number in a list
+function smallest nums =
+  low = nums 1
+  loop nums
+    if item < low, low = item
+  end loop
+  return low
+end function
+
+# n times itself, times times: power(2, 3) is 8
+function power n, times =
+  result = 1
+  loop times
+    result = result * n
+  end loop
+  return result
+end function
+
+# 1 x 2 x 3 ... x n
+function factorial n =
+  result = 1
+  loop n
+    result = result * count
+  end loop
+  return result
+end function
+
+# true if n can only be divided by 1 and itself
+function is_prime n =
+  if n < 2, return false
+  d = 2
+  loop
+    loopend if d * d > n
+    if n - floor(n / d) * d = 0, return false
+    d = d + 1
+  end loop
+  return true
+end function

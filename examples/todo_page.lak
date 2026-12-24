@@ -1,0 +1,63 @@
+# a to-do list page. Try it:  lakerek run examples/todo_page.lak
+# the page redraws by itself whenever a variable changes
+
+thing Job has name, done, stars
+
+jobs = []
+new_job = ""
+stars = 1
+show_done = true
+
+function add_job() =
+  if trim(new_job) == "", return
+  j = Job(trim(new_job), false, stars)
+  add j to jobs
+  new_job = ""
+end
+
+function left() =
+  n = 0
+  loop jobs
+    if not item.done, n += 1
+  end
+  return n
+end
+
+# a function can be a piece of the page
+function job_row j =
+  row
+    if j.done
+      text "Done: {j.name}" gray
+    else
+      text "{j.name}" bold
+    end
+    text "{j.stars} stars" small
+    button "Switch", j.done = not j.done
+    button "Remove" red
+      remove j from jobs
+    end
+  end
+end
+
+page "My jobs"
+  title "My jobs"
+  text "{left()} left to do" big
+
+  card
+    input new_job "What do you need to do?"
+    slider stars 1 5 "Stars: {stars}"
+    button "Add" green
+      add_job()
+    end
+  end
+
+  checkbox show_done "Show finished jobs"
+  loop jobs
+    if show_done or not item.done
+      job_row(item)
+    end
+  end
+  if length(jobs) == 0
+    text "Nothing here yet. Add your first job!" center
+  end
+end page

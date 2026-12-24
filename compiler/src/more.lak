@@ -1,0 +1,469 @@
+# More easy words, written in Lakerek itself. A program gets only the ones it uses, and a
+# program's own function, thing or variable with the same name always wins.
+#   #like shows how to use the word.  lt_ inputs take numbers too: they're turned into text first.
+
+#like before("sam@home", "@")
+function before lt_a lw_mark =
+  lw_at = find(lt_a, lw_mark)
+  if lw_at = 0
+    return lt_a
+  end if
+  return part(lt_a, 1, lw_at - 1)
+end function
+
+#like after("sam@home", "@")
+function after lt_a lw_mark =
+  lw_at = find(lt_a, lw_mark)
+  if lw_at = 0
+    return ""
+  end if
+  return part(lt_a, lw_at + length(lw_mark), length(lt_a))
+end function
+
+#like inside("<b>hi</b>", "<b>", "</b>")
+function inside lt_a lw_open lw_close =
+  lw_at = find(lt_a, lw_open)
+  if lw_at = 0
+    return ""
+  end if
+  lw_rest = part(lt_a, lw_at + length(lw_open), length(lt_a))
+  lw_stop = find(lw_rest, lw_close)
+  if lw_stop = 0
+    return ""
+  end if
+  return part(lw_rest, 1, lw_stop - 1)
+end function
+
+#like repeat("ha", 3)
+function repeat lt_a lw_times =
+  lw_out = ""
+  loop lw_times
+    lw_out = lw_out + lt_a
+  end loop
+  return lw_out
+end function
+
+#like pad(7, 3)
+function pad lt_a lw_wide =
+  lw_out = lt_a
+  loop while length(lw_out) < lw_wide
+    lw_out = "0" + lw_out
+  end loop
+  return lw_out
+end function
+
+#like fit("Sam", 10)
+function fit lt_a lw_wide =
+  if length(lt_a) > lw_wide
+    return part(lt_a, 1, lw_wide)
+  end if
+  lw_out = lt_a
+  loop while length(lw_out) < lw_wide
+    lw_out = lw_out + " "
+  end loop
+  return lw_out
+end function
+
+#like middle("Sam", 20)
+function middle lt_a lw_wide =
+  lw_out = lt_a
+  loop while length(lw_out) < lw_wide
+    if length(lw_out) % 2 = length(lt_a) % 2
+      lw_out = lw_out + " "
+    else
+      lw_out = " " + lw_out
+    end if
+  end loop
+  return lw_out
+end function
+
+#like capital("hello there")
+function capital lt_a =
+  if lt_a = ""
+    return ""
+  end if
+  return upper(part(lt_a, 1, 1)) + part(lt_a, 2, length(lt_a))
+end function
+
+#like titlecase("the big race")
+function titlecase lt_a =
+  lw_out = ""
+  loop lw_word in split(lt_a, " ")
+    if lw_out != "" or count > 1
+      lw_out = lw_out + " "
+    end if
+    lw_out = lw_out + capital(lower(lw_word))
+  end loop
+  return lw_out
+end function
+
+#like words("the big race")
+function words lt_a =
+  lw_out = []
+  loop lw_word in split(replace(lt_a, newline, " "), " ")
+    if lw_word != ""
+      add lw_word to lw_out
+    end if
+  end loop
+  return lw_out
+end function
+
+#like backwards("hello")
+function backwards lt_a =
+  lw_out = ""
+  loop lw_word in split(lt_a, "")
+    lw_out = lw_word + lw_out
+  end loop
+  return lw_out
+end function
+
+#like wrap("a long line of words", 20)
+function wrap lt_a lw_wide =
+  lw_out = ""
+  lw_row = ""
+  loop lw_word in split(lt_a, " ")
+    if lw_row != "" and length(lw_row) + 1 + length(lw_word) > lw_wide
+      lw_out = lw_out + lw_row + newline
+      lw_row = lw_word
+    else
+      if lw_row = ""
+        lw_row = lw_word
+      else
+        lw_row = lw_row + " " + lw_word
+      end if
+    end if
+  end loop
+  return lw_out + lw_row
+end function
+
+#like plural(3, "apple")
+function plural lw_n lw_word =
+  if lw_n = 1
+    return "1 " + lw_word
+  end if
+  lw_odd = ["man", "men", "woman", "women", "child", "children", "person", "people", "mouse", "mice", "foot", "feet", "tooth", "teeth", "goose", "geese", "life", "lives", "knife", "knives", "wolf", "wolves", "leaf", "leaves", "half", "halves", "hero", "heroes", "potato", "potatoes", "tomato", "tomatoes", "sheep", "sheep", "fish", "fish", "deer", "deer"]
+  loop length(lw_odd) / 2
+    lw_at = count * 2 - 1
+    if lower(lw_word) = lw_odd[lw_at]
+      return text(lw_n) + " " + part(lw_word, 1, 1) + part(lw_odd[lw_at + 1], 2, 99)
+    end if
+  end loop
+  lw_end = lower(part(lw_word, length(lw_word), length(lw_word)))
+  lw_two = lower(part(lw_word, length(lw_word) - 1, length(lw_word)))
+  lw_out = lw_word + "s"
+  if lw_end = "s" or lw_end = "x" or lw_end = "z" or lw_two = "ch" or lw_two = "sh"
+    lw_out = lw_word + "es"
+  end if
+  if lw_end = "y" and find("aeiou", part(lw_two, 1, 1)) = 0
+    lw_out = part(lw_word, 1, length(lw_word) - 1) + "ies"
+  end if
+  return text(lw_n) + " " + lw_out
+end function
+
+# 1234567.891 -> 1234567 and 89, as text, with commas put in by the words below
+function lw_group lw_n lw_first lw_then =
+  lw_whole = text(floor(abs(lw_n)))
+  lw_out = ""
+  lw_take = lw_first
+  loop while length(lw_whole) > lw_take
+    lw_out = "," + part(lw_whole, length(lw_whole) - lw_take + 1, length(lw_whole)) + lw_out
+    lw_whole = part(lw_whole, 1, length(lw_whole) - lw_take)
+    lw_take = lw_then
+  end loop
+  return lw_whole + lw_out
+end function
+
+function lw_money lw_n lw_mark lw_then =
+  lw_paise = round(abs(lw_n) * 100)
+  lw_out = lw_mark + lw_group(floor(lw_paise / 100), 3, lw_then)
+  if lw_paise % 100 != 0
+    lw_out = lw_out + "." + pad(lw_paise % 100, 2)
+  end if
+  if lw_n < 0 and lw_paise > 0
+    lw_out = "-" + lw_out
+  end if
+  return lw_out
+end function
+
+#like commas(1234567)
+function commas lw_n =
+  lw_out = lw_group(lw_n, 3, 3)
+  lw_rest = after(abs(lw_n), ".")
+  if lw_rest != ""
+    lw_out = lw_out + "." + lw_rest
+  end if
+  if lw_n < 0
+    lw_out = "-" + lw_out
+  end if
+  return lw_out
+end function
+
+#like rupees(150000)
+function rupees lw_n =
+  return lw_money(lw_n, "₹", 2)
+end function
+
+#like dollars(19.5)
+function dollars lw_n =
+  return lw_money(lw_n, "$", 3)
+end function
+
+#like pounds(19.5)
+function pounds lw_n =
+  return lw_money(lw_n, "£", 3)
+end function
+
+#like euros(19.5)
+function euros lw_n =
+  return lw_money(lw_n, "€", 3)
+end function
+
+#like percent(45, 60)
+function percent lw_n lw_of =
+  if lw_of = 0
+    return 0
+  end if
+  return lw_n / lw_of * 100
+end function
+
+#like sign(-4)
+function sign lw_n =
+  if lw_n > 0
+    return 1
+  end if
+  if lw_n < 0
+    return 0 - 1
+  end if
+  return 0
+end function
+
+#like iseven(4)
+function iseven lw_n =
+  return lw_n % 2 = 0
+end function
+
+#like isodd(5)
+function isodd lw_n =
+  return abs(lw_n) % 2 = 1
+end function
+
+#like isprime(7)
+function isprime lw_n =
+  if lw_n < 2 or lw_n != floor(lw_n)
+    return no
+  end if
+  lw_by = 2
+  loop while lw_by * lw_by <= lw_n
+    if lw_n % lw_by = 0
+      return no
+    end if
+    lw_by += 1
+  end loop
+  return yes
+end function
+
+#like factorial(5)
+function factorial lw_n =
+  lw_out = 1
+  loop lw_n
+    lw_out = lw_out * count
+  end loop
+  return lw_out
+end function
+
+#like between(age, 13, 19)
+function between lw_n lw_low lw_high =
+  return lw_n >= lw_low and lw_n <= lw_high
+end function
+
+#like distance(0, 0, 3, 4)
+function distance lw_x lw_y lw_x2 lw_y2 =
+  return sqrt((lw_x - lw_x2) * (lw_x - lw_x2) + (lw_y - lw_y2) * (lw_y - lw_y2))
+end function
+
+#like touching(x, y, 20, enemyx, enemyy, 15)
+function touching lw_x lw_y lw_r lw_x2 lw_y2 lw_r2 =
+  return distance(lw_x, lw_y, lw_x2, lw_y2) <= lw_r + lw_r2
+end function
+
+#like approach(x, 100, 5)
+function approach lw_n lw_goal lw_step =
+  if abs(lw_goal - lw_n) <= lw_step
+    return lw_goal
+  end if
+  if lw_goal > lw_n
+    return lw_n + lw_step
+  end if
+  return lw_n - lw_step
+end function
+
+#like smooth(0.3)
+function smooth lw_n =
+  if lw_n <= 0
+    return 0
+  end if
+  if lw_n >= 1
+    return 1
+  end if
+  return lw_n * lw_n * (3 - 2 * lw_n)
+end function
+
+#like chance(30)
+function chance lw_n =
+  return random(1, 1000000) <= lw_n * 10000
+end function
+
+#like dice(6)
+function dice lw_n =
+  return random(1, lw_n)
+end function
+
+#like coin()
+function coin =
+  if random(1, 2) = 1
+    return "heads"
+  end if
+  return "tails"
+end function
+
+function lw_digits lw_n lw_base =
+  if lw_n = 0
+    return "0"
+  end if
+  lw_out = ""
+  lw_left = floor(abs(lw_n))
+  loop while lw_left > 0
+    lw_at = lw_left % lw_base + 1
+    lw_out = part("0123456789ABCDEF", lw_at, lw_at) + lw_out
+    lw_left = floor(lw_left / lw_base)
+  end loop
+  if lw_n < 0
+    lw_out = "-" + lw_out
+  end if
+  return lw_out
+end function
+
+function lw_undigits lw_word lw_base =
+  lw_out = 0
+  loop lw_letter in split(lw_word, "")
+    lw_at = find("0123456789ABCDEF", upper(lw_letter))
+    if lw_at > 0 and lw_at <= lw_base
+      lw_out = lw_out * lw_base + lw_at - 1
+    end if
+  end loop
+  return lw_out
+end function
+
+#like binary(10)
+function binary lw_n =
+  return lw_digits(lw_n, 2)
+end function
+
+#like hex(255)
+function hex lw_n =
+  return lw_digits(lw_n, 16)
+end function
+
+#like frombinary("1010")
+function frombinary lt_a =
+  return lw_undigits(lt_a, 2)
+end function
+
+#like fromhex("FF")
+function fromhex lt_a =
+  return lw_undigits(lt_a, 16)
+end function
+
+#like yesno("Play again?")
+function yesno lw_ask =
+  loop
+    lw_word = lower(trim(ask(lw_ask + " (yes/no) ")))
+    if lw_word = "yes" or lw_word = "y"
+      return yes
+    end if
+    if lw_word = "no" or lw_word = "n"
+      return no
+    end if
+    print("Please type yes or no.")
+  end loop
+end function
+
+#like menu("What now?", ["Play", "Quit"])
+function menu lw_ask lw_list =
+  print(lw_ask)
+  loop lw_word in lw_list
+    print("  {count}. {lw_word}")
+  end loop
+  loop
+    lw_word = trim(ask("> "))
+    if isnumber(lw_word)
+      lw_n = number(lw_word)
+      if lw_n = floor(lw_n) and lw_n >= 1 and lw_n <= length(lw_list)
+        return lw_list[lw_n]
+      end if
+    end if
+    loop lw_one in lw_list
+      if lower(lw_one) = lower(lw_word)
+        return lw_one
+      end if
+    end loop
+    print("Type a number from 1 to {length(lw_list)}.")
+  end loop
+end function
+
+# "2026-12-23" -> days counted from a fixed day long ago, and back again
+function lw_daynumber lt_a =
+  lw_bits = split(part(trim(lt_a), 1, 10), "-")
+  if length(lw_bits) != 3
+    return 0
+  end if
+  if not (isnumber(lw_bits[1]) and isnumber(lw_bits[2]) and isnumber(lw_bits[3]))
+    return 0
+  end if
+  lw_y = number(lw_bits[1])
+  lw_m = number(lw_bits[2])
+  if lw_m <= 2
+    lw_y -= 1
+    lw_m += 12
+  end if
+  return 365 * lw_y + floor(lw_y / 4) - floor(lw_y / 100) + floor(lw_y / 400) + floor((153 * (lw_m - 3) + 2) / 5) + number(lw_bits[3])
+end function
+
+function lw_daytext lw_n =
+  lw_y = floor(lw_n / 365.2425) + 1
+  loop while lw_daynumber("{lw_y}-3-1") > lw_n
+    lw_y -= 1
+  end loop
+  lw_left = lw_n - lw_daynumber("{lw_y}-3-1")
+  lw_m = floor((5 * lw_left + 2) / 153)
+  lw_d = lw_left - floor((153 * lw_m + 2) / 5) + 1
+  lw_m += 3
+  if lw_m > 12
+    lw_m -= 12
+    lw_y += 1
+  end if
+  return pad(lw_y, 4) + "-" + pad(lw_m, 2) + "-" + pad(lw_d, 2)
+end function
+
+#like weekday("2026-12-25")
+function weekday lt_a =
+  lw_names = ["Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "Monday"]
+  return lw_names[lw_daynumber(lt_a) % 7 + 1]
+end function
+
+#like days_between("2026-12-25", "2027-01-01")
+function days_between lt_a lt_b =
+  return lw_daynumber(lt_b) - lw_daynumber(lt_a)
+end function
+
+#like add_days("2026-12-25", 7)
+function add_days lt_a lw_n =
+  return lw_daytext(lw_daynumber(lt_a) + lw_n)
+end function
+
+#like nicedate("2026-12-25")
+function nicedate lt_a =
+  lw_names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+  lw_day = lw_daytext(lw_daynumber(lt_a))
+  return text(number(part(lw_day, 9, 10))) + " " + lw_names[number(part(lw_day, 6, 7))] + " " + part(lw_day, 1, 4)
+end function

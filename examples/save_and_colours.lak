@@ -1,0 +1,18 @@
+# save a high score, and use colours + sounds
+best = load("best.txt")
+if best = "", best = "0"
+print("best score so far:", best)
+
+score = random(1, 100)
+print(yellow("ur score: " + text(score)))
+
+if score > number(best)
+  print(green("NEW HIGH SCORE!"))
+  save("best.txt", score)
+  sound(523, 0.15)
+  sound(659, 0.15)
+  sound(784, 0.3)
+else
+  print(red("no high score this time"))
+  beep()
+end if

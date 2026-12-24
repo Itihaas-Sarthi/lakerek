@@ -1,0 +1,511 @@
+# Learn Lakerek in 18 short lessons
+
+Each lesson has a little program to type, and a challenge at the end.
+Save each program as a `.lak` file and run it with:
+
+```
+lakerek run lesson1.lak
+```
+
+Made a mistake? Lakerek tells you what's wrong in plain English, and usually how to fix it.
+
+---
+
+## Lesson 1: Say hello
+
+```
+print("hello world")
+print("my name is", "Sam")
+```
+
+`print` shows things on the screen. Put text in quotes. Commas put a space between things.
+
+**Challenge:** print your name and your favourite game on two lines.
+
+---
+
+## Lesson 2: Variables
+
+A variable is a name that holds a value.
+
+```
+age = 16
+name = ask("what's ur name? ")
+print("hi", name)
+print("next year u will be", age + 1)
+```
+
+`ask` waits for the user to type something. It always gives back text, so use
+`number(...)` to turn it into a number:
+
+```
+age = number(ask("how old r u? "))
+```
+
+Or use `input` (same as `ask`) and `int.input`, which asks for a whole number and
+keeps asking until they type one:
+
+```
+name = input("name? ")
+age = int.input("how old r u? ")
+```
+
+You can put values straight into text with `{ }`:
+
+```
+print("{name} is {age} years old")
+```
+
+**Challenge:** ask for two numbers and print what they add up to.
+
+---
+
+## Lesson 3: Making choices
+
+```
+age = 15
+if age < 13, print("kid")
+
+if age < 13
+  print("kid")
+else if age < 20
+  print("teen")
+else
+  print("adult")
+end if
+```
+
+Inside a check, `=` means "is equal to": `if name = "Sam"`.
+Join checks with `and` / `or`, flip one with `not`.
+
+When you check one value against lots of answers, `check` is neater:
+
+```
+check day
+is 1, print("monday")
+is 6 or 7, print("weekend")
+otherwise
+  print("a weekday")
+end check
+```
+
+**Challenge:** ask for a score out of 100 and print a grade.
+
+---
+
+## Lesson 4: Loops
+
+```
+loop 3
+  print("hi number", count)
+end loop
+```
+
+`loop 3` runs 3 times. `count` is which time it is: 1, 2, 3.
+
+`loop` on its own runs forever. Leave it with `loopend`:
+
+```
+guess = 0
+loop
+  guess = number(ask("guess my number: "))
+  loopend if guess = 7
+  print("nope!")
+end loop
+print("u got it!")
+```
+
+Go through a list, or keep going while something is true:
+
+```
+loop friend in ["Sam", "Jo", "Max"]
+  skip if friend = "Jo"
+  print("hey " + friend)
+end loop
+
+lives = 3
+loop while lives > 0
+  lives -= 1
+end loop
+```
+
+`skip` goes straight on to the next round.
+
+**Challenge:** print the 7 times table, from 7 to 70.
+
+---
+
+## Lesson 5: Functions
+
+A function is a set of steps with a name.
+
+```
+function greet person =
+  print("hey", person)
+  print("welcome!")
+end function
+
+function double n = n * 2
+
+greet "Sam"
+print(double 21)
+```
+
+Short functions fit on one line. A longer one ends with `end function`.
+Use `return` to give a value back.
+
+Variables made inside a function belong to it, so two functions can both use
+a name like `total` without getting mixed up.
+
+**Challenge:** write `function square n` and print the squares of 1 to 10.
+
+---
+
+## Lesson 6: Lists
+
+```
+names = list("Sam", "Alex")
+add "Jo" to names
+print(names 1)          # the 1st one: Sam
+print(length(names))    # 3
+loop names
+  print(count, item)
+end loop
+sort(names)
+print(join(names, ", "))
+```
+
+`item` is each thing in the list as the loop goes round.
+`part(names, 2, 3)` gives the 2nd to the 3rd.
+
+**Challenge:** make a list of 5 scores and print the biggest one.
+
+---
+
+## Lesson 7: Dictionaries
+
+A dictionary looks things up by a name, like a phone book.
+
+```
+ages = dictionary("Sam", 16, "Alex", 15)
+ages "Jo" = 17
+print(ages "Sam")
+if ages has "Jo", print("Jo is here")
+loop ages
+  print(item, "is", ages item)
+end loop
+```
+
+**Challenge:** keep a dictionary of 3 friends and their favourite colours.
+
+---
+
+## Lesson 8: Things
+
+A thing groups values that belong together, like a player's name and health.
+Things can have their own functions, which use `me` for the thing itself.
+
+```
+thing player has name, health
+
+function player.hit amount =
+  me.health = me.health - amount
+end function
+
+hero = player("Sam", 100)
+hero.hit 30
+print(hero.name, "has", hero.health, "health")
+print(hero)
+```
+
+**Challenge:** add `function player.heal amount` and use it.
+
+---
+
+## Lesson 9: A game window
+
+```
+window 400 300 "Catch"
+x = 200
+loop
+  if pressed left, x = x - 5
+  if pressed right, x = x + 5
+  box x 260 60 15 green
+  circle 200 100 20 yellow
+  write 10 10 "use the arrow keys" white
+end loop
+```
+
+The forever loop draws the picture again 60 times a second.
+Colours: red, green, darkgreen, blue, sky, yellow, orange, purple, pink, white,
+black, gray, darkgray, cyan, brown, sand, or a code like `"#ff8800"`.
+
+**Challenge:** make the yellow circle fall, and move it back to the top when it reaches the bottom.
+
+---
+
+## Lesson 10: Put it on the web
+
+```
+lakerek web game.lak
+```
+
+This makes `game.html`. Open it in any browser, on a phone too, or send it to a friend.
+The same program works as an exe and as a web page.
+
+For 3D, use `camera x y z turn look` and `cube x y z colour`. See `projects/cubiland.lak`.
+
+**Challenge:** turn your lesson 9 game into a web page and open it.
+
+---
+
+## Lesson 11: When things go wrong
+
+`try` catches a mistake so your program keeps going:
+
+```
+try
+  age = number(ask("age? "))
+if it fails
+  print("that wasn't a number:", problem)
+end try
+```
+
+To see what your program is doing, put `pause` on any line. The program stops
+there and shows every variable. Or step through the whole program one line at a time:
+
+```
+lakerek debug game.lak
+```
+
+Press Enter for the next line, `v` to see the variables, `c` to keep running.
+
+To check your functions keep working, write tests:
+
+```
+function double n = n * 2
+
+test "doubling works"
+  expect double(4) = 8
+  expect double(0) = 0
+end test
+```
+
+Run them with `lakerek test file.lak`.
+
+**Challenge:** add a `pause` inside a loop and watch a variable change.
+
+---
+
+## Lesson 12: Bigger programs
+
+Split a big program into files and import them:
+
+```
+# monsters.lak
+thing monster has name, health
+
+# main.lak
+import "monsters.lak"
+goblin = monster("Goblin", 30)
+```
+
+And use any Python library:
+
+```
+import random
+import numpy as np
+print(random.randint(1, 6))
+print(np.arange(1, 6) * 2)
+```
+
+If a library isn't installed yet, Lakerek offers to install it for you.
+
+Lakerek comes with some packages too. See them with `lakerek packages`:
+
+```
+import "maths"
+print(average(list(4, 8, 6)))
+print(is_prime(13))
+```
+
+Want two things to happen at the same time? `start` runs a function in the background:
+
+```
+function countdown n =
+  loop n
+    print(n - count + 1)
+    wait 1
+  end loop
+end function
+
+start countdown 3
+print("the countdown is running")
+wait for all
+print("go!")
+```
+
+**Challenge:** move your functions into their own file and import it.
+
+---
+
+Next: read `README.md` for every word Lakerek knows, and look in `projects/` for full games.
+
+---
+
+## Lesson 13: Prove your code is right
+
+A test tries a few inputs. A proof covers every input there is.
+
+```
+import "proof"
+
+function share_sweets sweets, kids =
+  needs kids > 0
+  promise result * kids <= sweets
+  return floor(sweets / kids)
+end function
+
+print(share_sweets(10, 3))
+```
+
+`needs` is what must be true before. `promise` is what's always true after. Now run:
+
+```
+lakerek prove file.lak
+```
+
+Take out the `needs` line and try again: Lakerek finds the input that breaks it (0 kids).
+
+In a loop, `always` says what's true every time round:
+
+```
+import "proof"
+
+function add_up n =
+  needs counting(n)
+  promise result = n * (n + 1) / 2
+  total = 0
+  loop n
+    total += count
+  end loop
+  return total
+end function
+
+print(add_up(100))
+```
+
+This one needs no `always`: Lakerek works it out by itself.
+
+**Challenge:** write a function that gives back the smaller of two numbers, with promises, and prove it.
+
+---
+
+## Lesson 14: Make a page
+
+```
+score = 0
+
+page "Score"
+  text "Score: {score}" big
+  button "Add one", score += 1
+  if score >= 10
+    text "You win!" green
+  end if
+end page
+```
+
+Press F5 and it opens in your browser. The page changes by itself when `score` changes.
+
+**Challenge:** add a `Start again` button and a box for the player's name with `input name "Name"`.
+
+---
+
+## Lesson 15: Make a web API
+
+```
+scores = []
+
+when post "/scores" number points
+  add points to scores
+  return sum(scores)
+end when
+
+when get "/scores"
+  return scores
+end when
+
+serve 8080
+```
+
+Run it, open http://localhost:8080/docs and try both routes there.
+
+**Challenge:** add `when get "/best"` that gives back the biggest score.
+
+---
+
+## Lesson 16: 3D shapes
+
+```
+window 800 480 "Planets"
+loop
+  t = seconds()
+  camera 0 4 -9 0 -20
+  light 0 6 -4
+  ball 0 0 0 1.5 yellow
+  ball sin(t * 60) * 4, 0, cos(t * 60) * 4, 0.6, sky
+end loop
+```
+
+Make it a page with `lakerek web planets.lak`, and your graphics card draws it.
+
+**Challenge:** give the blue planet a small gray moon.
+
+---
+
+## Lesson 17: Easy words
+
+Lakerek has lots of little words that save you work:
+
+```
+print(capital("hello") + ", today is " + weekday(today()))
+print("Only " + plural(days_between(today(), "2027-01-01"), "day") + " to go")
+print("That costs " + rupees(149 * 3))
+
+loop 5
+  print(if chance(50) then "win!" else "lose", "you rolled", dice(6))
+end loop
+
+if yesno("Shall I talk?"), say("hello there")
+```
+
+They're all in the README under "Easy words".
+
+**Challenge:** ask someone for their birthday (like 2012-05-30) and say which weekday they were born on.
+
+---
+
+## Lesson 18: An app for your phone
+
+```
+where = "Play"
+score = 0
+
+# four triangles make a pyramid: 9 numbers for each one
+pyramid = [0,1,0, -1,0,1, 1,0,1,  0,1,0, 1,0,1, 1,0,-1,  0,1,0, 1,0,-1, -1,0,-1,  0,1,0, -1,0,-1, -1,0,1]
+
+page "Pyramid"
+  theme "dark" orange
+  tabs where ["Play", "Score"]
+  if where = "Play"
+    model pyramid "A pyramid" orange
+    button "Add one", score += 1
+  else
+    text "Score: {score}" big
+  end if
+end page
+```
+
+Drag the pyramid to turn it. Open it on something narrow and the tabs move to the bottom, like in a real app.
+
+**Challenge:** put a square picture called `icon.png` next to the file and add `app "Pyramid" "icon.png"`.

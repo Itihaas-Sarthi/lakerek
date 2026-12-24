@@ -1,0 +1,37 @@
+# Text helpers: count_words, starts_with, ends_with, backwards, stars, has_word
+
+# how many words are in the text
+function count_words t = length(split(t, " "))
+
+# true if the text begins with beginning
+function starts_with t, beginning = part(t, 1, length(beginning)) = beginning
+
+# true if the text finishes with ending
+function ends_with t, ending = part(t, length(t) - length(ending) + 1, length(t)) = ending
+
+# the text written back to front
+function backwards t =
+  out = ""
+  loop length(t)
+    out = part(t, count, count) + out
+  end loop
+  return out
+end function
+
+# a line of n stars: stars(3) is "***"
+function stars n =
+  out = ""
+  loop n
+    out = out + "*"
+  end loop
+  return out
+end function
+
+# true if word is one of the words in the text
+function has_word t, word =
+  found = false
+  loop split(t, " ")
+    if item = word, found = true
+  end loop
+  return found
+end function

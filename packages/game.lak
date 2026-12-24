@@ -1,0 +1,25 @@
+# Game helpers: touching, inside, wrap, chance, move_toward
+
+# true if two circles overlap
+function touching x1, y1, r1, x2, y2, r2 = (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1) < (r1 + r2) * (r1 + r2)
+
+# true if the point x, y is inside the box
+function inside x, y, bx, by, bw, bh = x >= bx and x <= bx + bw and y >= by and y <= by + bh
+
+# goes off one side, comes back on the other: wrap(410, 0, 400) is 10
+function wrap n, low, high =
+  size = high - low
+  if n < low, return n + size
+  if n > high, return n - size
+  return n
+end function
+
+# true some of the time: chance(25) is true about 1 time in 4
+function chance odds = random(1, 100) <= odds
+
+# moves n toward goal by at most step
+function move_toward n, goal, step =
+  if abs(goal - n) <= step, return goal
+  if goal > n, return n + step
+  return n - step
+end function

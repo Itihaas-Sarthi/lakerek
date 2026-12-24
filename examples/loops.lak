@@ -1,0 +1,13 @@
+age = 10
+
+loop
+  age = age + 1
+  loopend if age = 15
+end loop
+print("age is now", age)
+
+total = 0
+loop 100
+  total = total + count
+end loop
+print("1 + 2 + ... + 100 =", total)

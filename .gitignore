@@ -1,0 +1,15 @@
+target/
+*.exe
+*.pdb
+.env
+*.key
+*.pem
+data/
+packages/list.txt
+lak_test_file.txt
+best.txt
+star_patrol_best.txt
+cubiland3d_world.txt
+examples/*.html
+projects/*.html
+tests/*.html

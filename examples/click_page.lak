@@ -1,0 +1,8 @@
+# the smallest page: the text changes by itself when clicks changes
+clicks = 0
+
+page "Clicker"
+  title "Clicker"
+  text "You clicked {clicks} times" big
+  button "Click me", clicks += 1
+end page

@@ -1,0 +1,11 @@
+# this file has mistakes on purpose, to show the checker
+age = 16
+prnt("hello")
+if age => 12, print("teen")
+print(hello)
+age = "sixteen"
+lop 3
+  print("hi")
+end loop
+score + 1
+print("bye

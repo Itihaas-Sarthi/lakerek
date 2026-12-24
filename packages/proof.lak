@@ -1,0 +1,10 @@
+# Proves your code is right: needs, promise, always, prove, shrinks, every, some, whole, before
+
+# true if a list goes from smallest to biggest
+function sorted nums = every(length(nums) - 1, nums count <= nums (count + 1))
+
+# true if n is a whole number that isn't negative: 0, 1, 2, 3...
+function counting n = whole(n) and n >= 0
+
+# true if every number in a list is a whole number
+function all_whole nums = every(nums, whole(item))

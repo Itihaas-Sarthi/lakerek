@@ -1,0 +1,64 @@
+# Code that's proven right for EVERY input, not just tested on a few.
+#   lakerek prove examples/proven.lak
+import "proof"
+
+# the bigger of two numbers
+function bigger a, b =
+  promise result >= a and result >= b
+  promise result = a or result = b
+  if a > b, return a
+  return b
+end function
+
+# you can never take out more than there is
+thing account has money
+
+function account.take amount =
+  needs amount >= 0 and amount <= me.money
+  promise me.money >= 0
+  promise me.money = before(me.money) - amount
+  me.money = me.money - amount
+end function
+
+# adds 1 + 2 + 3 + ... + n
+function add_up n =
+  needs counting(n)
+  promise result = n * (n + 1) / 2
+  total = 0
+  i = 0
+  loop
+    always total = i * (i + 1) / 2 and i <= n
+    if i = n, loopend
+    i += 1
+    total += i
+  end loop
+  return total
+end function
+
+# finds a number in a sorted list by halving it, or gives 0
+function where_is nums, x =
+  needs sorted(nums)
+  promise result = 0 or nums[result] = x
+  low = 1
+  high = length(nums)
+  loop
+    always low >= 1 and high <= length(nums) and whole(low) and whole(high)
+    shrinks high - low + 1
+    if low > high, loopend
+    mid = floor((low + high) / 2)
+    if nums[mid] = x, return mid
+    if nums[mid] < x
+      low = mid + 1
+    else
+      high = mid - 1
+    end if
+  end loop
+  return 0
+end function
+
+print bigger(3, 8)
+mine = account(50)
+mine.take 20
+print mine.money
+print add_up(100)
+print where_is([2, 5, 9, 14, 30], 14)

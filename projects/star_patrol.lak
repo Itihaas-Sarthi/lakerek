@@ -1,0 +1,114 @@
+# Star Patrol: blast the falling rocks before they hit your ship
+# left / right arrows to move, space to shoot
+window 480 640 "Star Patrol"
+
+shipx = 240
+shotx = 0
+shoty = -20
+score = 0
+lives = 3
+cooldown = 0
+best = 0
+saved = load("star_patrol_best.txt")
+if isnumber(saved), best = number(saved)
+
+# the rocks: where they are across, down, and how fast they fall
+rockx = list()
+rocky = list()
+rockspeed = list()
+loop 6
+  add random(20, 460) to rockx
+  add random(-700, -40) to rocky
+  add random(2, 5) to rockspeed
+end loop
+
+# the stars in the background
+starx = list()
+stary = list()
+loop 50
+  add random(0, 480) to starx
+  add random(0, 640) to stary
+end loop
+
+function newrock n =
+  rockx n = random(20, 460)
+  rocky n = random(-300, -40)
+  rockspeed n = random(2, 5)
+end function
+
+loop
+  # stars drift down
+  loop 50
+    sx = starx count
+    sy = stary count + 1
+    if sy > 640, sy = 0
+    stary count = sy
+    circle sx sy 1 gray
+  end loop
+
+  if lives > 0
+    # move the ship
+    if pressed left and shipx > 25, shipx = shipx - 7
+    if pressed right and shipx < 455, shipx = shipx + 7
+
+    # shoot
+    cooldown = cooldown - 1
+    if pressed space and cooldown < 0
+      shotx = shipx
+      shoty = 570
+      cooldown = 12
+    end if
+    if shoty > -20
+      shoty = shoty - 14
+      box shotx - 2 shoty 4 14 yellow
+    end if
+
+    # the rocks
+    loop 6
+      rx = rockx count
+      ry = rocky count + rockspeed count + score / 25
+      rocky count = ry
+      circle rx ry 16 brown
+      circle rx - 5 ry - 4 4 darkgray
+
+      if abs(shotx - rx) < 20 and abs(shoty - ry) < 20
+        score = score + 1
+        shoty = -20
+        newrock count
+      else if ry > 570 and abs(rx - shipx) < 30
+        lives = lives - 1
+        newrock count
+        beep()
+      else if ry > 680
+        newrock count
+      end if
+    end loop
+
+    # the ship
+    box shipx - 18 590 36 18 cyan
+    box shipx - 4 572 8 20 white
+    circle shipx - 10 614 4 orange
+    circle shipx + 10 614 4 orange
+
+    if lives = 0 and score > best
+      best = score
+      save("star_patrol_best.txt", text(best))
+    end if
+  else
+    write 165 270 "GAME OVER" red
+    write 110 310 "press enter to play again" white
+    if pressed enter
+      lives = 3
+      score = 0
+      loop 6
+        newrock count
+      end loop
+    end if
+  end if
+
+  write 10 10 "score " + text(score) white
+  write 10 36 "best " + text(best) gray
+  loop lives
+    circle 470 - count * 22 20 8 red
+  end loop
+end loop

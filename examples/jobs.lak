@@ -1,0 +1,24 @@
+# start runs functions at the same time. wait for all waits until they are all done.
+done = 0
+function cook food, secs =
+  print("start cooking", food)
+  wait secs
+  print(food, "is ready")
+  done = done + 1
+end function
+
+function counter =
+  total = 0
+  loop 3000000
+    total = total + 1
+  end loop
+  print("counted to", total)
+  done = done + 1
+end function
+
+start cook "rice", 0.3
+start cook "soup", 0.1
+start counter
+print("cooking...")
+wait for all
+print("all", done, "jobs done")

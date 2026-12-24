@@ -1,0 +1,8 @@
+# draw a picture once: it stays until you close the window
+window 400 300 "Night sky"
+box 0 220 400 80 green
+circle 330 60 30 yellow
+loop 40
+  circle random(0, 400) random(0, 200) 2 white
+end loop
+write 20 260 "my picture" black

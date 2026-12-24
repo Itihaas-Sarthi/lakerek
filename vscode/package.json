@@ -1,0 +1,76 @@
+{
+  "name": "lakerek",
+  "displayName": "Lakerek",
+  "description": "Lakerek language: colours, live mistake checking in plain English, proofs, suggestions, hover info, go to definition, rename, auto-format, and a Run button.",
+  "publisher": "lakerek",
+  "version": "1.1.0",
+  "engines": {
+    "vscode": "^1.60.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguage:lakerek"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "lakerek",
+        "aliases": [
+          "Lakerek"
+        ],
+        "extensions": [
+          ".lak"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "lakerek",
+        "scopeName": "source.lakerek",
+        "path": "./syntaxes/lakerek.tmLanguage.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "lakerek.run",
+        "title": "Run Lakerek program",
+        "icon": "$(play)"
+      },
+      {
+        "command": "lakerek.prove",
+        "title": "Prove this Lakerek program"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "lakerek.run",
+          "when": "editorLangId == lakerek",
+          "group": "navigation"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "lakerek.run",
+        "key": "f5",
+        "when": "editorLangId == lakerek"
+      }
+    ],
+    "configuration": {
+      "title": "Lakerek",
+      "properties": {
+        "lakerek.path": {
+          "type": "string",
+          "default": "lakerek",
+          "description": "Where lakerek.exe is. \"lakerek\" works if its folder is on your PATH."
+        }
+      }
+    }
+  }
+}

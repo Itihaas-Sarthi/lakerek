@@ -1,0 +1,24 @@
+# tests for the words that came with 1.0.  lakerek test tests/new_words.lak
+
+test "a list can use itself"
+  l = [1, 2, 3]
+  l[length(l)] = 9
+  add length(l) to l
+  expect l == [1, 2, 9, 3]
+  l[1] = sum(l) + find(l, 9)
+  expect l[1] = 18
+  expect split("a,b,c", ",")[2] = "b"
+end test
+
+test "newer words"
+  n = [4, 8, 2, 8]
+  expect sum(n) = 22 and average(n) = 5.5 and biggest(n) = 8 and smallest(n) = 2
+  expect unique(n) == [4, 8, 2]
+  shuffle n
+  expect sum(n) = 22
+  expect starts("hello", "he") and ends("a.png", ".png") and not starts("x", "y")
+  expect dig(json(n), "9") = "" and length(dig_all(json(n), "")) = 4
+  expect power(2, 10) = 1024 and min(3, 1) = 1 and max(3, 1) = 3 and ceiling(2.1) = 3
+  n[1] += 1
+  expect sum(n) = 23
+end test

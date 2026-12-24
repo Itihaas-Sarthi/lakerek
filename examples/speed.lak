@@ -1,0 +1,19 @@
+# counts how many primes are below 2,000,000
+found = 0
+n = 2
+loop
+  loopend if n >= 2000000
+  prime = true
+  d = 2
+  loop
+    loopend if d * d > n
+    if n % d = 0
+      prime = false
+      loopend
+    end if
+    d = d + 1
+  end loop
+  if prime, found = found + 1
+  n = n + 1
+end loop
+print("primes below 2 million:", found)

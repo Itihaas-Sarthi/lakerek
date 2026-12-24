@@ -1,0 +1,26 @@
+# lists keep many things in one variable
+names = list("Sam", "Alex")
+add "Jo" to names
+print(names)
+print("how many:", length(names))
+print("first one:", names 1)
+
+loop names
+  print(count, "hi " + item)
+end loop
+
+if names has "Alex", print("Alex is here")
+remove "Alex" from names
+names 1 = "Samuel"
+print(names)
+
+scores = list()
+loop 5
+  add count * 10 to scores
+end loop
+print("scores:", scores)
+print("lucky pick:", pick(scores))
+
+word = "hello"
+print("3rd letter of hello:", word 3)
+if word has "ell", print("hello has ell in it")

@@ -1,0 +1,178 @@
+# Everything in this file is true, and Lakerek proves all of it:  lakerek prove tests/proofs.lak
+import "proof"
+
+function biggest a b =
+  promise result >= a and result >= b
+  promise result = a or result = b
+  if a > b
+    return a
+  end if
+  return b
+end function
+
+function sum_to n =
+  needs counting n
+  promise result = n * (n + 1) / 2
+  total = 0
+  loop n
+    total += count
+  end loop
+  return total
+end function
+
+function largest nums =
+  needs length(nums) > 0
+  promise every nums, item <= result
+  promise some nums, item = result
+  best = nums 1
+  loop nums
+    if item > best
+      best = item
+    end if
+  end loop
+  return best
+end function
+
+function clamp x low high =
+  needs low <= high
+  promise result >= low and result <= high
+  promise x < low or x > high or result = x
+  if x < low
+    return low
+  end if
+  if x > high
+    return high
+  end if
+  return x
+end function
+
+function distance a b =
+  promise result >= 0
+  promise result = a - b or result = b - a
+  return abs(a - b)
+end function
+
+# adding up a list of positive numbers can't go below 0
+function add_up nums =
+  needs every nums, item >= 0
+  promise result >= 0
+  total = 0
+  loop nums
+    total += item
+  end loop
+  return total
+end function
+
+# where x is in the list, or 0
+function where_is nums x =
+  promise result >= 0 and result <= length(nums)
+  promise result = 0 or nums[result] = x
+  promise result > 0 or every(nums, item != x)
+  i = 1
+  loop
+    loopend if i > length(nums)
+    if nums[i] = x
+      return i
+    end if
+    i += 1
+  end loop
+  return 0
+end function
+
+# looking in a sorted list by cutting it in half each time
+function search nums x =
+  needs sorted nums
+  promise result = 0 or nums[result] = x
+  low = 1
+  high = length(nums)
+  loop
+    always low >= 1 and high <= length(nums)
+    always whole(low) and whole(high)
+    shrinks high - low + 1
+    loopend if low > high
+    mid = floor((low + high) / 2)
+    if nums[mid] = x
+      return mid
+    end if
+    if nums[mid] < x
+      low = mid + 1
+    else
+      high = mid - 1
+    end if
+  end loop
+  return 0
+end function
+
+function double_all nums =
+  promise length(result) = length(nums)
+  promise every length(nums), result count = nums count * 2
+  new = list()
+  loop nums
+    add item * 2 to new
+  end loop
+  return new
+end function
+
+# greatest common divisor always finishes and never goes below 1
+function gcd a b =
+  needs counting a and counting b
+  needs a > 0
+  promise result >= 1
+  shrinks b
+  if b = 0
+    return a
+  end if
+  return gcd(b, a % b)
+end function
+
+function factorial n =
+  needs counting n
+  promise result >= 1
+  if n = 0
+    return 1
+  end if
+  return n * factorial(n - 1)
+end function
+
+function square_sum a b =
+  promise result = a * a + 2 * a * b + b * b
+  promise result >= 0
+  return (a + b) * (a + b)
+end function
+
+function is_even n =
+  needs whole n
+  promise result = (n % 2 = 0)
+  return n / 2 = floor(n / 2)
+end function
+
+# selling can never leave less than nothing
+thing shop has money, stock
+function shop.sell n price =
+  needs counting n and price >= 0
+  needs me.stock >= n
+  promise me.stock = before(me.stock) - n
+  promise me.stock >= 0
+  promise me.money >= before(me.money)
+  me.stock -= n
+  me.money += n * price
+end function
+
+function count_big nums limit =
+  promise result >= 0 and result <= length(nums)
+  many = 0
+  loop nums
+    if item > limit
+      many += 1
+    end if
+  end loop
+  return many
+end function
+
+print biggest(3, 9), sum_to(10), largest([4, 8, 2])
+print search([1, 3, 5, 7, 9], 7)
+print gcd(12, 18)
+s = shop(0, 10)
+s.sell(3, 20)
+print s.stock, s.money
+prove 2 + 2 = 4

@@ -1,0 +1,50 @@
+# A small web API. Run it, then open http://localhost:8080/docs to try every route.
+#   lakerek run examples/api.lak
+#   lakerek test examples/api.lak
+
+thing player has name, health
+players = [player("Sam", 100), player("Alex", 80)]
+
+# Says hello to someone
+when get "/hello/{name}"
+  return "Hello {name}!"
+end when
+
+# Every player
+when get "/players"
+  return players
+end when
+
+# One player, by their place in the list
+when get "/players/{id}"
+  if id < 1 or id > length(players), refuse 404 "There's no player number {id}"
+  return players[id]
+end when
+
+# Adds a player
+when post "/players" player p
+  if p.name = "", refuse 400 "A player needs a name"
+  add p to players
+  return p
+end when
+
+# Adds two numbers, like /add?a=2&b=3
+when get "/add" number a, number b
+  return a + b
+end when
+
+when delete "/players/{number id}"
+  if id < 1 or id > length(players), refuse 404 "There's no player number {id}"
+  gone = players[id]
+  remove gone from players
+end when
+
+test "the api"
+  expect visit("/hello/Sam") = "Hello Sam!"
+  expect dig(visit("/players/1"), "name") = "Sam"
+  expect visit("POST /players", player("Jo", 5)) = '{"name":"Jo","health":5}'
+  expect length(dig_all(visit("/players"), "name")) = 3
+  expect dig(visit("/players/9"), "problem") = "There's no player number 9"
+end test
+
+serve 8080

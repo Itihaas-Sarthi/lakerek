@@ -1,0 +1,159 @@
+# Lakerek's own tests. Run them with:  lakerek test tests/core.lak
+import "maths"
+import "words"
+
+thing player has name, health, items
+function player.hit amount =
+  me.health = me.health - amount
+end function
+function player.alive = me.health > 0
+
+function double n = n * 2
+function fib n =
+  if n < 2, return n
+  return fib(n - 1) + fib(n - 2)
+end function
+function evens nums =
+  out = list()
+  loop nums
+    if item - floor(item / 2) * 2 = 0, add item to out
+  end loop
+  return out
+end function
+function square n = n * n
+function shout t = t + "!"
+function kind n =
+  check n
+  is 1, return "one"
+  is 2 or 3, return "a few"
+  otherwise
+    return "lots"
+  end check
+end function
+
+test "numbers"
+  expect 2 + 3 * 4 = 14
+  expect (2 + 3) * 4 = 20
+  expect 7 / 2 = 3.5
+  expect round(2.5) = 3
+  expect abs(-4) = 4
+  expect sqrt(81) = 9
+  expect floor(3.9) = 3
+  expect number("42") + 1 = 43
+end test
+
+test "text"
+  name = "Sam"
+  expect "hi " + name = "hi Sam"
+  expect "{name} is {10 + 6}" = "Sam is 16"
+  expect length("hello") = 5
+  expect text(5) = "5"
+  expect part("lakerek", 1, 4) = "lake"
+  expect replace("a-b-c", "-", "+") = "a+b+c"
+  expect join(split("a b c", " "), ",") = "a,b,c"
+  expect isnumber("12")
+  expect not isnumber("x")
+end test
+
+test "lists"
+  nums = list(5, 3, 9)
+  add 1 to nums
+  expect length(nums) = 4
+  expect nums 1 = 5
+  sort(nums)
+  expect nums 1 = 1
+  reverse(nums)
+  expect nums 1 = 9
+  remove 9 from nums
+  expect length(nums) = 3
+  expect part(list(1, 2, 3, 4), 2, 3) = list(2, 3)
+  sum = 0
+  loop nums
+    sum = sum + item
+  end loop
+  expect sum = 9
+end test
+
+test "lists from your own functions"
+  e = evens(list(1, 2, 3, 4, 6))
+  expect e = list(2, 4, 6)
+  found = 0
+  loop evens(list(2, 4))
+    found = found + item
+  end loop
+  expect found = 6
+end test
+
+test "dictionaries"
+  ages = dictionary("Sam", 16, "Alex", 15)
+  ages "Jo" = 17
+  expect ages "Jo" = 17
+  expect ages has "Sam"
+  expect not (ages has "Bob")
+  expect length(keys(ages)) = 3
+end test
+
+test "things and their functions"
+  hero = player("Sam", 100, list("sword"))
+  hero.hit 30
+  expect hero.health = 70
+  expect hero.alive()
+  hero.hit 70
+  expect not hero.alive()
+  bag = hero.items
+  add "shield" to bag
+  expect length(hero.items) = 2
+end test
+
+test "functions"
+  expect double(21) = 42
+  expect fib(20) = 6765
+  expect shout("hey") = "hey!"
+  expect kind(1) = "one"
+  expect kind(3) = "a few"
+  expect kind(9) = "lots"
+end test
+
+test "loops"
+  n = 0
+  loop 5
+    n = n + count
+  end loop
+  expect n = 15
+  m = 0
+  loop
+    m = m + 1
+    loopend if m = 10
+  end loop
+  expect m = 10
+end test
+
+test "try catches problems"
+  caught = "nothing"
+  try
+    x = number("abc")
+  if it fails
+    caught = problem
+  end try
+  expect ends_with(caught, "is not a number.")
+end test
+
+test "together"
+  sq = together(square, list(1, 2, 3, 4))
+  expect sq = list(1, 4, 9, 16)
+  loud = together(shout, list("a", "b"))
+  expect loud = list("a!", "b!")
+end test
+
+test "packages"
+  expect clamp(50, 0, 10) = 10
+  expect average(list(2, 4, 6)) = 4
+  expect is_prime(97)
+  expect backwards("lake") = "ekal"
+  expect starts_with("lakerek", "lake")
+end test
+
+test "files"
+  save("lak_test_file.txt", "hello")
+  expect load("lak_test_file.txt") = "hello"
+end test

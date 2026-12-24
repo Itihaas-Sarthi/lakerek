@@ -1,0 +1,287 @@
+# Cubiland 3D: a block world you can dig and build in
+# W A S D: walk    arrows: look around    space: jump
+# left click: dig    right click: place    1 to 6: pick a block    P: save
+window 800 480 "Cubiland 3D"
+
+wide = 64
+deep = 64
+tall = 24
+
+# block numbers: 0 air, 1 grass, 2 dirt, 3 stone, 4 wood, 5 leaves, 6 sand, 7 bedrock, 8 gold
+colours = list("#5cbf4e", "#8d5a34", "#8a8d95", "#a8743e", "#2f9a4c", "#e6d396", "#3a3a40", "#e8c440")
+bright = list("#9de092", "#c49a78", "#c4c6cc", "#d8ad7e", "#7fd193", "#f7ecc6", "#7a7a82", "#fff0a0")
+
+world = list()
+loop wide * deep * tall
+  add 0 to world
+end loop
+
+function blockat x y z =
+  if x < 1 or x > wide or z < 1 or z > deep or y < 1, return 7
+  if y > tall, return 0
+  bspot = ((y - 1) * deep + z - 1) * wide + x
+  return world bspot
+end function
+
+function setblock x y z b =
+  if x >= 1 and x <= wide and z >= 1 and z <= deep and y >= 1 and y <= tall
+    sspot = ((y - 1) * deep + z - 1) * wide + x
+    world sspot = b
+  end if
+end function
+
+function solid x y z =
+  return blockat(floor(x), floor(y), floor(z)) > 0
+end function
+
+# is there room for the player (0.6 wide, 1.75 tall) with feet at x, y, z?
+function free x y z =
+  loop 3
+    hy = y
+    if count = 2, hy = y + 0.9
+    if count = 3, hy = y + 1.75
+    if solid(x - 0.3, hy, z - 0.3) or solid(x + 0.3, hy, z - 0.3), return no
+    if solid(x - 0.3, hy, z + 0.3) or solid(x + 0.3, hy, z + 0.3), return no
+  end loop
+  return yes
+end function
+
+# ---- make the land ----
+saved = load("cubiland3d_world.txt")
+if length(saved) > 0
+  parts = split(replace(replace(saved, "[", ""), "]", ""), ", ")
+  if length(parts) = wide * deep * tall
+    loop parts
+      world count = number(item)
+    end loop
+  end if
+end if
+
+if not world has 7
+  p1 = random(0, 360)
+  p2 = random(0, 360)
+  p3 = random(0, 360)
+  gx = 1
+  loop wide
+    gz = 1
+    loop deep
+      h = floor(9 + 3 * sin(gx * 9 + p1) + 2.5 * sin(gz * 12 + p2) + 2 * sin((gx + gz) * 6 + p3))
+      top = 1
+      if h <= 6, top = 6
+      gy = 1
+      loop h
+        if gy = 1
+          setblock(gx, gy, gz, 7)
+        else if gy = h
+          setblock(gx, gy, gz, top)
+        else if gy > h - 3
+          if top = 6, setblock(gx, gy, gz, 6)
+          if top = 1, setblock(gx, gy, gz, 2)
+        else if random(1, 30) = 1
+          setblock(gx, gy, gz, 8)
+        else
+          setblock(gx, gy, gz, 3)
+        end if
+        gy = gy + 1
+      end loop
+      # sometimes a tree
+      if top = 1 and gx > 3 and gx < wide - 3 and gz > 3 and gz < deep - 3 and random(1, 45) = 1
+        loop 4
+          setblock(gx, h + count, gz, 4)
+        end loop
+        ly = h + 4
+        loop 2
+          lx = gx - 2
+          loop 5
+            lz = gz - 2
+            loop 5
+              if blockat(lx, ly, lz) = 0, setblock(lx, ly, lz, 5)
+              lz = lz + 1
+            end loop
+            lx = lx + 1
+          end loop
+          ly = ly + 1
+        end loop
+        setblock(gx, h + 6, gz, 5)
+        setblock(gx + 1, h + 6, gz, 5)
+        setblock(gx - 1, h + 6, gz, 5)
+        setblock(gx, h + 6, gz + 1, 5)
+        setblock(gx, h + 6, gz - 1, 5)
+      end if
+      gz = gz + 1
+    end loop
+    gx = gx + 1
+  end loop
+end if
+
+# ---- the player ----
+px = 32.5
+pz = 32.5
+py = tall
+loop
+  loopend if not free(px, py - 0.05, pz)
+  py = py - 0.05
+end loop
+vy = 0
+onground = no
+turn = 30
+look = -10
+
+slots = list(2, 3, 4, 5, 6, 8)
+have = list(0, 20, 20, 10, 10, 10, 0, 0)
+chosen = 1
+cooldown = 0
+message = 0
+
+loop
+  # look around
+  if pressed left, turn = turn - 3
+  if pressed right, turn = turn + 3
+  if pressed up and look < 85, look = look + 2
+  if pressed down and look > -85, look = look - 2
+
+  # walk
+  fx = sin(turn) * 0.09
+  fz = cos(turn) * 0.09
+  mx = 0
+  mz = 0
+  if pressed w
+    mx = mx + fx
+    mz = mz + fz
+  end if
+  if pressed s
+    mx = mx - fx
+    mz = mz - fz
+  end if
+  if pressed d
+    mx = mx + fz
+    mz = mz - fx
+  end if
+  if pressed a
+    mx = mx - fz
+    mz = mz + fx
+  end if
+  if free(px + mx, py, pz), px = px + mx
+  if free(px, py, pz + mz), pz = pz + mz
+
+  # jump + fall
+  if onground and pressed space, vy = 0.2
+  vy = vy - 0.018
+  if vy < -0.6, vy = -0.6
+  if free(px, py + vy, pz)
+    py = py + vy
+    onground = no
+  else
+    if vy < 0
+      py = floor(py)
+      onground = yes
+    end if
+    vy = 0
+  end if
+
+  # what block are you looking at?
+  ex = px
+  ey = py + 1.6
+  ez = pz
+  dx = cos(look) * sin(turn)
+  dy = sin(look)
+  dz = cos(look) * cos(turn)
+  found = no
+  t = 0
+  lastx = 0
+  lasty = 0
+  lastz = 0
+  loop
+    loopend if t > 5 or found
+    hx = floor(ex + dx * t)
+    hy = floor(ey + dy * t)
+    hz = floor(ez + dz * t)
+    if blockat(hx, hy, hz) > 0
+      found = yes
+    else
+      lastx = hx
+      lasty = hy
+      lastz = hz
+    end if
+    t = t + 0.05
+  end loop
+
+  # draw: sky, then every block near you
+  box 0 0 800 480 sky
+  camera px py + 1.6 pz turn look
+  cx = floor(px)
+  cz = floor(pz)
+  bx = cx - 15
+  loop 31
+    bz = cz - 15
+    loop 31
+      by = 1
+      loop 20
+        b = blockat(bx, by, bz)
+        if b > 0 and b < 7 or b = 8
+          c = colours b
+          if found and bx = hx and by = hy and bz = hz, c = bright b
+          cube(bx, by, bz, c)
+        else if b = 7 and by = 1 and bx >= 1 and bx <= wide and bz >= 1 and bz <= deep
+          cube(bx, by, bz, "#3a3a40")
+        end if
+        by = by + 1
+      end loop
+      bz = bz + 1
+    end loop
+    bx = bx + 1
+  end loop
+
+  # dig + place
+  cooldown = cooldown - 1
+  if found and cooldown < 0
+    target = blockat(hx, hy, hz)
+    if click() and target < 7
+      setblock(hx, hy, hz, 0)
+      got = target
+      if got = 1, got = 2
+      have got = have got + 1
+      cooldown = 10
+    else if rightclick()
+      kind = slots chosen
+      inside = lastx + 1 > px - 0.3 and lastx < px + 0.3 and lastz + 1 > pz - 0.3 and lastz < pz + 0.3 and lasty + 1 > py and lasty < py + 1.8
+      if have kind > 0 and not inside and blockat(lastx, lasty, lastz) = 0
+        setblock(lastx, lasty, lastz, kind)
+        have kind = have kind - 1
+        cooldown = 10
+      end if
+    end if
+  end if
+
+  if pressed 1, chosen = 1
+  if pressed 2, chosen = 2
+  if pressed 3, chosen = 3
+  if pressed 4, chosen = 4
+  if pressed 5, chosen = 5
+  if pressed 6, chosen = 6
+
+  if pressed p and message <= 0
+    save("cubiland3d_world.txt", text(world))
+    message = 120
+  end if
+  if message > 0
+    write 340 20 "world saved!" white
+    message = message - 1
+  end if
+
+  # crosshair
+  box 398 230 4 20 white
+  box 390 238 20 4 white
+
+  # the bar at the bottom
+  loop 6
+    slotx = 256 + (count - 1) * 48
+    if count = chosen, box slotx - 3 419 50 50 yellow
+    box slotx 422 44 44 "#202024"
+    kind = slots count
+    c = colours kind
+    box(slotx + 12, 428, 20, 20, c)
+    amount = have kind
+    write slotx + 4 444 text(amount) white
+  end loop
+end loop
