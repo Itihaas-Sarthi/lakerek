@@ -1,0 +1,234 @@
+# Emberwild: what you carry, trunks, kilns and recipes
+
+thing store has place, kind, ids, ns, wears, heat, heat_full, cook
+# kinds: 1 your bag, 2 trunk, 3 kiln (slot 1 goes in, 2 is fuel, 3 comes out)
+function new_store place kind size = store(place, kind, fill(size, 0), fill(size, 0), fill(size, 0), 0, 0, 0)
+bag = new_store("me", 1, 36)
+stores = [bag]
+hand_id = 0
+hand_n = 0
+hand_wear = 0
+slot_now = 1
+
+function store_add s id n wear first last =
+  ids = s.ids
+  ns = s.ns
+  wears = s.wears
+  most = stack_most(id)
+  if most > 1
+    loop last - first + 1
+      i = first + count - 1
+      if n > 0 and ids[i] = id and ns[i] < most
+        k = min(n, most - ns[i])
+        ns[i] = ns[i] + k
+        n -= k
+      end if
+    end loop
+  end if
+  loop last - first + 1
+    i = first + count - 1
+    if n > 0 and ids[i] = 0
+      k = min(n, most)
+      ids[i] = id
+      ns[i] = k
+      wears[i] = wear
+      n -= k
+    end if
+  end loop
+  return n
+end function
+function bag_add id n wear = store_add(bag, id, n, wear, 1, 36)
+# 1001 means any planks, 1002 any log
+function fits id want =
+  if want = 1001, return id = 10 or id = 13 or id = 16
+  if want = 1002, return id = 8 or id = 11 or id = 14
+  return id = want
+end function
+function bag_count want =
+  ids = bag.ids
+  ns = bag.ns
+  n = 0
+  loop 36
+    if ids[count] > 0
+      if fits(ids[count], want), n += ns[count]
+    end if
+  end loop
+  return n
+end function
+function bag_take want n =
+  ids = bag.ids
+  ns = bag.ns
+  loop 36
+    i = 37 - count
+    if n > 0 and ids[i] > 0
+      if fits(ids[i], want)
+        k = min(n, ns[i])
+        ns[i] = ns[i] - k
+        n -= k
+        if ns[i] = 0, ids[i] = 0
+      end if
+    end if
+  end loop
+end function
+function held_id =
+  ids = bag.ids
+  return ids[slot_now]
+end function
+function use_held =
+  ids = bag.ids
+  ns = bag.ns
+  ns[slot_now] = ns[slot_now] - 1
+  if ns[slot_now] <= 0
+    ns[slot_now] = 0
+    ids[slot_now] = 0
+  end if
+end function
+# tools wear out. Gives back yes when it breaks
+function wear_held n =
+  ids = bag.ids
+  wears = bag.wears
+  id = ids[slot_now]
+  k = thing_kind(id)
+  if k = 0 or k = 5, return no
+  wears[slot_now] = wears[slot_now] + n
+  if wears[slot_now] >= tool_lasts(id)
+    use_held()
+    wears[slot_now] = 0
+    return yes
+  end if
+  return no
+end function
+
+function find_store place =
+  loop stores
+    if item.place = place, return item
+  end loop
+  return bag
+end function
+function lose_store place =
+  keep = [bag]
+  loop stores
+    if item != bag and item.place != place, add item to keep
+  end loop
+  stores = keep
+end function
+
+# ---- recipes ----
+rc_out = [0]
+rc_out = []
+rc_n = [0]
+rc_n = []
+rc_bench = [no]
+rc_bench = []
+rc_need = [""]
+rc_need = []
+function recipe out n bench need =
+  add out to rc_out
+  add n to rc_n
+  add bench to rc_bench
+  add need to rc_need
+end function
+function make_recipes =
+  recipe(10, 4, no, "8:1")
+  recipe(13, 4, no, "11:1")
+  recipe(16, 4, no, "14:1")
+  recipe(101, 4, no, "1001:2")
+  recipe(24, 1, no, "1001:4")
+  recipe(18, 3, no, "102:1 101:1")
+  recipe(31, 1, no, "108:4")
+  stuff = [1001, 4, 105, 106, 107]
+  loop 5
+    recipe(120 + count, 1, yes, stuff[count] + ":3 101:2")
+    recipe(130 + count, 1, yes, stuff[count] + ":3 101:2")
+    recipe(140 + count, 1, yes, stuff[count] + ":1 101:2")
+    recipe(150 + count, 1, yes, stuff[count] + ":2 101:1")
+  end loop
+  recipe(25, 1, yes, "4:8")
+  recipe(26, 1, yes, "1001:8")
+  recipe(46, 1, yes, "108:3 1001:3")
+  recipe(171, 1, yes, "101:3 108:2")
+  recipe(172, 1, yes, "105:3")
+  recipe(115, 1, yes, "114:3")
+  recipe(30, 4, yes, "3:4")
+  recipe(18, 4, yes, "116:1 101:2")
+end function
+function can_make r bench =
+  if rc_bench[r] and not bench, return no
+  loop split(rc_need[r], " ")
+    two = split(item, ":")
+    if bag_count(number(two[1])) < number(two[2]), return no
+  end loop
+  return yes
+end function
+function make_recipe r =
+  loop split(rc_need[r], " ")
+    two = split(item, ":")
+    bag_take(number(two[1]), number(two[2]))
+  end loop
+end function
+function kiln_makes id =
+  if id = 103, return 105
+  if id = 104, return 106
+  if id = 4, return 3
+  if id = 5, return 23
+  if id = 8 or id = 11 or id = 14, return 102
+  if id = 110, return 111
+  if id = 2, return 29
+  return 0
+end function
+# how many seconds it burns
+function burns_for id =
+  if id = 102, return 64
+  if fits(id, 1002) or fits(id, 1001), return 12
+  if id = 101, return 4
+  if id >= 38 and id <= 40, return 4
+  return 0
+end function
+function kilns_step dt =
+  loop stores
+    s = item
+    if s.kind = 3
+      ids = s.ids
+      ns = s.ns
+      out = 0
+      if ids[1] > 0, out = kiln_makes(ids[1])
+      room = out > 0 and (ids[3] = 0 or (ids[3] = out and ns[3] < 64))
+      if s.heat > 0, s.heat = s.heat - dt
+      if room and s.heat <= 0 and ids[2] > 0
+        burn = burns_for(ids[2])
+        if burn > 0
+          s.heat = burn
+          s.heat_full = burn
+          ns[2] = ns[2] - 1
+          if ns[2] = 0, ids[2] = 0
+        end if
+      end if
+      if room and s.heat > 0
+        s.cook = s.cook + dt
+        if s.cook >= 6
+          s.cook = 0
+          ns[1] = ns[1] - 1
+          if ns[1] = 0, ids[1] = 0
+          ids[3] = out
+          ns[3] = ns[3] + 1
+        end if
+      else
+        s.cook = max(0, s.cook - dt * 2)
+      end if
+    end if
+  end loop
+end function
+# what's inside an old trunk
+function fill_old_trunk s =
+  finds = [102, 105, 101, 115, 18, 113, 38, 39, 40, 106, 108, 112, 122, 153, 107]
+  most = [8, 4, 9, 4, 6, 8, 2, 2, 2, 2, 5, 7, 1, 1, 1]
+  loop 5 + random(0, 3)
+    i = random(1, 15)
+    if i = 15 and random(1, 3) > 1, i = 1
+    k = random(1, 27)
+    ids = s.ids
+    ns = s.ns
+    ids[k] = finds[i]
+    ns[k] = random(1, most[i])
+  end loop
+end function

@@ -1,0 +1,20 @@
+# Emberwild: how changed blocks are written down. Both the game and its server use this.
+# One chunk's changes look like  4711:3;4712:0;   (place in the chunk, then the block)
+
+# the last change to each place is the only one that matters
+function tidy_edits t =
+  last = dictionary("", "")
+  loop split(t, ";")
+    if length(item) > 0
+      two = split(item, ":")
+      last[two[1]] = two[2]
+    end if
+  end loop
+  out = [""]
+  loop keys(last)
+    if length(item) > 0, add item + ":" + last[item] to out
+  end loop
+  add "" to out
+  t = join(out, ";")
+  return part(t, 2, length(t))
+end function

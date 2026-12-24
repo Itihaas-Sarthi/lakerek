@@ -1,0 +1,541 @@
+# Emberwild: its creatures, all built from boxes that move
+# 1 Tumbu: a round woolly grazer with curled horns    2 Dapple: long-necked and shy, with leaves for ears
+# 3 Glowmoth: drifts about at night    4 Skitter: a six-legged crystal crab from the caves
+# 5 Hollow: a tall shade carrying a cold lantern. It won't step into warm light, and daylight burns it away
+
+thing beast has kind, x, y, z, vx, vy, vz, turn, want, walk, health, timer, rest, hurt, age, ground, angry
+beasts = [beast(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, no, no)]
+beasts = []
+beast_w = [0.45, 0.35, 0.2, 0.5, 0.32]
+beast_h = [1.05, 1.5, 0.4, 0.7, 2.1]
+beast_hp = [9, 9, 3, 12, 20]
+function new_beast kind x y z =
+  way = random(0, 359)
+  add beast(kind, x, y, z, 0, 0, 0, way, way, 0, beast_hp[kind], random(1, 5), 0, 0, 0, no, no) to beasts
+end function
+function count_beasts foes =
+  n = 0
+  loop beasts
+    if (item.kind > 3) = foes, n += 1
+  end loop
+  return n
+end function
+function foe_near far =
+  loop beasts
+    b = item
+    if b.kind > 3 and abs(b.x - me_x) < far and abs(b.y - me_y) < 6 and abs(b.z - me_z) < far, return yes
+  end loop
+  return no
+end function
+function beast_in x y z =
+  loop beasts
+    b = item
+    w = beast_w[b.kind]
+    if x + 1 > b.x - w and x < b.x + w and z + 1 > b.z - w and z < b.z + w and y + 1 > b.y and y < b.y + beast_h[b.kind], return yes
+  end loop
+  return no
+end function
+
+spawn_wait = 3
+function spawn_step dt =
+  spawn_wait -= dt
+  if spawn_wait > 0, return
+  spawn_wait = 1.2
+  a = random(0, 359)
+  far = random(20, 46)
+  x = floor(me_x + sin(a) * far)
+  z = floor(me_z + cos(a) * far)
+  if step_of(floor(x / 16), floor(z / 16)) != 3, return
+  if count_beasts(no) < 14
+    y = open_ground(x, z)
+    ground = block_at(x, y - 1, z)
+    if (ground = 1 or ground = 51 or ground = 27) and block_at(x, y + 1, z) = 0
+      if eng_night > 0.6
+        if random(1, 3) = 1, new_beast(3, x + 0.5, y + 2, z + 0.5)
+      else if random(1, 3) = 1
+        kind = random(1, 2)
+        loop random(1, 3)
+          px2 = x + random(-2, 2)
+          pz2 = z + random(-2, 2)
+          py2 = open_ground(px2, pz2)
+          if abs(py2 - y) < 3 and not bumps(px2 + 0.5, py2, pz2 + 0.5, 0.45, 1.5), new_beast(kind, px2 + 0.5, py2, pz2 + 0.5)
+        end loop
+      end if
+    end if
+  end if
+  if builder or count_beasts(yes) >= 9, return
+  # on the surface at night, or anywhere dark underground
+  y = open_ground(x, z)
+  kind = 5
+  if eng_night < 0.7 or random(1, 2) = 1
+    y = floor(me_y) + random(-12, 8)
+    kind = 4
+    if random(1, 4) = 1, kind = 5
+    loop 10
+      loopend if is_solid(x, y - 1, z)
+      y -= 1
+    end loop
+    if y < 2, return
+    if sun_at(x, y, z) > 4, return
+  end if
+  if not is_solid(x, y - 1, z) or b_shape[block_at(x, y - 1, z) + 1] = 4, return
+  if lamp_at(x, y, z) > 5 or is_water(block_at(x, y, z)), return
+  if bumps(x + 0.5, y, z + 0.5, 0.45, beast_h[kind]), return
+  new_beast(kind, x + 0.5, y, z + 0.5)
+end function
+
+function beast_dies b =
+  k = b.kind
+  if k = 1
+    drop_thing(b.x, b.y + 0.4, b.z, 110, random(1, 2), 0)
+    drop_thing(b.x, b.y + 0.4, b.z, 108, random(1, 3), 0)
+  end if
+  if k = 2, drop_thing(b.x, b.y + 0.4, b.z, 110, random(1, 3), 0)
+  if k = 4
+    drop_thing(b.x, b.y + 0.4, b.z, 102, random(0, 2), 0)
+    if random(1, 9) = 1, drop_thing(b.x, b.y + 0.4, b.z, 107, 1, 0)
+  end if
+  if k = 5, drop_thing(b.x, b.y + 0.4, b.z, 116, random(1, 2), 0)
+  if k = 5
+    glow_burst(b.x, b.y + 1.2, b.z, 0.7, 0.62, 1, 26, 2)
+  else
+    glow_burst(b.x, b.y + 0.5, b.z, 1, 0.92, 0.8, 14, 1.6)
+  end if
+end function
+function hit_beast b n from_x from_z =
+  if b.hurt > 0.2, return
+  b.health = b.health - n
+  b.hurt = 0.4
+  dx = b.x - from_x
+  dz = b.z - from_z
+  long = max(0.1, sqrt(dx * dx + dz * dz))
+  b.vx = dx / long * 7
+  b.vz = dz / long * 7
+  b.vy = 4.6
+  b.timer = 5
+  b.angry = yes
+  if b.kind < 4, b.want = angle(dz, dx)
+  sound_at(snd_hit, b.x, b.y, b.z, 1, 1)
+end function
+
+function beast_step b dt =
+  k = b.kind
+  w = beast_w[k]
+  h = beast_h[k]
+  b.age = b.age + dt
+  if b.hurt > 0, b.hurt = b.hurt - dt
+  b.timer = b.timer - dt
+  if b.rest > 0, b.rest = b.rest - dt
+  dx = me_x - b.x
+  dy = me_y - b.y
+  dz = me_z - b.z
+  far = sqrt(dx * dx + dy * dy + dz * dz)
+  bx = floor(b.x)
+  by = floor(b.y + 0.3)
+  bz = floor(b.z)
+  speed = 0
+  if k < 3
+    # wander, stop, eat, look round
+    if b.timer < 0
+      b.timer = random(2, 7)
+      b.angry = no
+      b.want = random(0, 359)
+      b.walk = random(0, 1)
+      if random(1, 7) = 1, sound_at(pick([snd_moo, snd_chirp]), b.x, b.y, b.z, 0.5, 0.8 + k * 0.25)
+    end if
+    if b.walk = 1, speed = 1.3
+    if b.angry, speed = 5.2
+    if k = 2 and far < 5 and not b.angry and not pressed("shift")
+      b.angry = yes
+      b.timer = 3
+      b.want = angle(0 - dz, 0 - dx)
+    end if
+  else if k = 3
+    if b.timer < 0
+      b.timer = random(1, 3)
+      b.want = random(0, 359)
+    end if
+    speed = 1.6
+    b.vy = b.vy + (sin(b.age * 140) * 0.9 - b.vy) * min(1, 3 * dt)
+    if is_solid(bx, by - 1, bz), b.vy = 1.4
+    if eng_night < 0.2, b.health = 0 - 1
+  else
+    see = far < 20 and not me_dead and not builder
+    if see
+      b.want = angle(dz, dx)
+      speed = 3.1
+      if k = 4, speed = 3.9
+      if k = 4 and far < 4 and b.ground and b.rest <= 0 and far > 1.4
+        # a skitter leaps
+        b.vy = 6
+        b.vx = dx / far * 7.5
+        b.vz = dz / far * 7.5
+        b.rest = 1.4
+        sound_at(snd_clack, b.x, b.y, b.z, 1, 0.7)
+      end if
+      if far < 1.5 and abs(dy) < 1.8 and b.rest <= 0.6
+        if me_hurt <= 0
+          hurt_me(2 + k - 3, ["A skitter got you", "A hollow got you"][k - 3])
+          me_vx += dx / max(far, 0.2) * 7
+          me_vz += dz / max(far, 0.2) * 7
+          me_vy += 3.4
+        end if
+        b.rest = 1.5
+      end if
+      if random(1, 700) = 1, sound_at([snd_clack, snd_ghost][k - 3], b.x, b.y, b.z, 0.9, 1)
+    else if b.timer < 0
+      b.timer = random(2, 6)
+      b.want = random(0, 359)
+      b.walk = random(0, 1)
+    end if
+    if not see and b.walk = 1, speed = 1.1
+    if k = 5
+      # warm light stops a hollow; it backs away from lanterns
+      ahead_x = floor(b.x + sin(b.want) * 0.9)
+      ahead_z = floor(b.z + cos(b.want) * 0.9)
+      if lamp_at(ahead_x, by + 1, ahead_z) > 8, speed = 0
+      if lamp_at(bx, by + 1, bz) > 8
+        speed = 3.4
+        b.want = b.want + 180
+      end if
+      if eng_night < 0.4 and sun_at(bx, by + 1, bz) > 12
+        b.health = b.health - dt * 7
+        if random(1, 5) = 1, glow_burst(b.x, b.y + random(2, 20) / 10, b.z, 1, 0.6, 0.25, 1, 0.7)
+      end if
+    end if
+  end if
+  # turn towards where it wants to go
+  d = (b.want - b.turn) % 360
+  if d > 180, d -= 360
+  if d < -180, d += 360
+  b.turn = b.turn + d * min(1, 7 * dt)
+  wx = sin(b.turn) * speed
+  wz = cos(b.turn) * speed
+  grip = 9
+  if not b.ground, grip = 1.6
+  if k = 3, grip = 3
+  b.vx = b.vx + (wx - b.vx) * min(1, grip * dt)
+  b.vz = b.vz + (wz - b.vz) * min(1, grip * dt)
+  wet = is_water(block_at(bx, by, bz))
+  if k != 3
+    b.vy = max(-40, b.vy - 25 * dt)
+    if wet, b.vy = b.vy + (1.8 - b.vy) * min(1, 6 * dt)
+  end if
+  stuck = no
+  if bumps(b.x + b.vx * dt, b.y, b.z, w, h)
+    stuck = yes
+    b.vx = 0
+  else
+    b.x = b.x + b.vx * dt
+  end if
+  if bumps(b.x, b.y, b.z + b.vz * dt, w, h)
+    stuck = yes
+    b.vz = 0
+  else
+    b.z = b.z + b.vz * dt
+  end if
+  if stuck and (b.ground or wet) and speed > 0
+    if not bumps(b.x + sin(b.turn) * 0.5, b.y + 1.05, b.z + cos(b.turn) * 0.5, w, h)
+      b.vy = 7.6
+    else if k < 4 or random(1, 40) = 1
+      b.want = b.want + random(90, 200)
+    end if
+  end if
+  b.ground = no
+  if bumps(b.x, b.y + b.vy * dt, b.z, w, h)
+    if b.vy < 0
+      b.ground = yes
+      if not bumps(b.x, ceiling(b.y + b.vy * dt), b.z, w, h) and ceiling(b.y + b.vy * dt) <= b.y + 0.001, b.y = ceiling(b.y + b.vy * dt)
+    end if
+    b.vy = 0
+  else
+    b.y = b.y + b.vy * dt
+  end if
+end function
+function beasts_step dt =
+  keep = [beast(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, no, no)]
+  keep = []
+  loop beasts
+    b = item
+    if step_of(floor(b.x / 16), floor(b.z / 16)) = 3, beast_step(b, dt)
+    far = abs(b.x - me_x) + abs(b.z - me_z)
+    if b.health <= 0
+      beast_dies(b)
+    else if far < 110 and b.y > -10
+      add b to keep
+    end if
+  end loop
+  beasts = keep
+end function
+
+# ---- hitting things ----
+fight_wait = 0
+function beast_ahead reach =
+  # the nearest beast on the line you're looking along
+  best = beast(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, no, no)
+  near = reach
+  if aim_on, near = min(near, aim_far)
+  ex = me_x
+  ey = me_y + eye_high()
+  ez = me_z
+  loop beasts
+    b = item
+    k = b.kind
+    # closest point of the line to the middle of the beast
+    mx = b.x - ex
+    my = b.y + beast_h[k] / 2 - ey
+    mz = b.z - ez
+    t = mx * eng_ahead[1] + my * eng_ahead[2] + mz * eng_ahead[3]
+    if t > 0 and t < near + 0.4
+      hx = abs(mx - eng_ahead[1] * t)
+      hy = abs(my - eng_ahead[2] * t)
+      hz = abs(mz - eng_ahead[3] * t)
+      if hx < beast_w[k] + 0.18 and hz < beast_w[k] + 0.18 and hy < beast_h[k] / 2 + 0.15
+        near = t
+        best = b
+      end if
+    end if
+  end loop
+  return best
+end function
+function fight_step dt =
+  if fight_wait > 0, fight_wait -= dt
+  if not tapped("click") or fight_wait > 0, return no
+  b = beast_ahead(3.6)
+  if b.kind = 0, return no
+  fight_wait = 0.36
+  swing = 1
+  id = held_id()
+  n = 2
+  if thing_kind(id) = 4, n = 4 + thing_power(id)
+  if thing_kind(id) = 2, n = 3 + thing_power(id) * 0.7
+  if me_vy < -1 and not me_wet, n = n * 1.5
+  hit_beast(b, n, me_x, me_z)
+  if thing_kind(id) > 0 and thing_kind(id) < 5
+    if wear_held(1), tell("Your blade broke")
+  end if
+  me_tired += 0.03
+  return yes
+end function
+
+thing shot has x, y, z, vx, vy, vz, life
+shots = [shot(0, 0, 0, 0, 0, 0, 0)]
+shots = []
+function shoot x y z vx vy vz mine =
+  if mine, add shot(x, y, z, vx, vy, vz, 4) to shots
+end function
+function shots_step dt =
+  keep = [shot(0, 0, 0, 0, 0, 0, 0)]
+  keep = []
+  loop shots
+    s = item
+    s.life = s.life - dt
+    s.vy = s.vy - 16 * dt
+    s.x = s.x + s.vx * dt
+    s.y = s.y + s.vy * dt
+    s.z = s.z + s.vz * dt
+    done = s.life <= 0
+    loop beasts
+      b = item
+      w = beast_w[b.kind] + 0.2
+      if not done and abs(s.x - b.x) < w and abs(s.z - b.z) < w and s.y > b.y - 0.1 and s.y < b.y + beast_h[b.kind] + 0.2
+        hit_beast(b, 6, s.x - s.vx, s.z - s.vz)
+        done = yes
+      end if
+    end loop
+    if b_solid[block_at(floor(s.x), floor(s.y), floor(s.z)) + 1] = 1
+      done = yes
+      sound_at(snd_clack, s.x, s.y, s.z, 1, 0.8)
+    end if
+    if done
+      burst(s.x, s.y, s.z, b_side[5], 5, 1.5)
+    else
+      add s to keep
+    end if
+  end loop
+  shots = keep
+end function
+
+# ---- drawing them ----
+function light_here x y z =
+  bx = floor(x)
+  by = floor(y)
+  bz = floor(z)
+  boxes_light(sun_at(bx, by, bz) / 15, lamp_at(bx, by, bz) / 15)
+end function
+function leg x y z long wide swing_by r g b =
+  p = part_keep()
+  part_joint(x, y, z, swing_by, 0)
+  part_block(0, 0 - long / 2, 0, wide, long, wide, r, g, b, 0)
+  part_back(p)
+end function
+function draw_beast b =
+  k = b.kind
+  light_here(b.x, b.y + 0.6, b.z)
+  part_at(b.x, b.y, b.z, b.turn)
+  go = sqrt(b.vx * b.vx + b.vz * b.vz)
+  s = sin(b.age * (260 + go * 95)) * min(34, go * 13)
+  h = 0
+  if b.hurt > 0, h = 0.45
+  if k = 1
+    # tumbu
+    leg(-0.24, 0.36, 0.26, 0.36, 0.17, s, 0.42, 0.30, 0.34)
+    leg(0.24, 0.36, 0.26, 0.36, 0.17, 0 - s, 0.42, 0.30, 0.34)
+    leg(-0.24, 0.36, -0.28, 0.36, 0.17, 0 - s, 0.42, 0.30, 0.34)
+    leg(0.24, 0.36, -0.28, 0.36, 0.17, s, 0.42, 0.30, 0.34)
+    puff = 1 + sin(b.age * 130) * 0.015
+    part_block(0, 0.66, 0, 0.84 * puff, 0.62 * puff, 0.98, 0.94 + h, 0.87, 0.82, h)
+    part_block(0, 0.70, 0, 0.92 * puff, 0.42, 0.78, 0.97, 0.91, 0.86, h)
+    part_block(0, 0.98, -0.04, 0.60, 0.14, 0.66, 0.99, 0.95, 0.90, h)
+    down = 0
+    if go < 0.2 and b.kind = 1, down = clamp(sin(b.age * 24) * 60 - 20, 0, 30)
+    part_joint(0, 0.70, 0.50, 0 - down, 0)
+    part_block(0, 0.02, 0.16, 0.42, 0.40, 0.34, 0.47, 0.34, 0.40, h)
+    part_block(0, -0.07, 0.36, 0.26, 0.20, 0.10, 0.85, 0.62, 0.62, h)
+    part_block(-0.13, 0.08, 0.335, 0.08, 0.10, 0.02, 0.08, 0.06, 0.10, 0)
+    part_block(0.13, 0.08, 0.335, 0.08, 0.10, 0.02, 0.08, 0.06, 0.10, 0)
+    # curled horns
+    part_block(-0.27, 0.16, 0.10, 0.12, 0.13, 0.26, 0.95, 0.80, 0.52, h)
+    part_block(0.27, 0.16, 0.10, 0.12, 0.13, 0.26, 0.95, 0.80, 0.52, h)
+    part_block(-0.31, 0.03, 0.20, 0.10, 0.20, 0.10, 0.90, 0.70, 0.42, h)
+    part_block(0.31, 0.03, 0.20, 0.10, 0.20, 0.10, 0.90, 0.70, 0.42, h)
+  else if k = 2
+    # dapple
+    leg(-0.16, 0.72, 0.24, 0.72, 0.10, s, 0.30, 0.52, 0.52)
+    leg(0.16, 0.72, 0.24, 0.72, 0.10, 0 - s, 0.30, 0.52, 0.52)
+    leg(-0.16, 0.72, -0.26, 0.72, 0.10, 0 - s, 0.30, 0.52, 0.52)
+    leg(0.16, 0.72, -0.26, 0.72, 0.10, s, 0.30, 0.52, 0.52)
+    part_block(0, 0.88, 0, 0.42, 0.40, 0.80, 0.44 + h, 0.70, 0.66, h)
+    part_block(0, 1.085, -0.05, 0.26, 0.03, 0.56, 0.96, 0.90, 0.74, h)
+    part_block(-0.216, 0.92, 0.10, 0.02, 0.12, 0.12, 0.96, 0.90, 0.74, h)
+    part_block(0.216, 0.90, -0.14, 0.02, 0.12, 0.12, 0.96, 0.90, 0.74, h)
+    part_block(0, 0.98, -0.46, 0.08, 0.22, 0.12, 0.96, 0.62, 0.70, h)
+    part_joint(0, 1.0, 0.34, -16 + s * 0.12, 0)
+    part_block(0, 0.24, 0, 0.17, 0.60, 0.18, 0.44 + h, 0.70, 0.66, h)
+    part_joint(0, 0.56, 0.02, 16, 0)
+    part_block(0, 0.04, 0.10, 0.25, 0.23, 0.38, 0.50 + h, 0.76, 0.71, h)
+    part_block(0, -0.01, 0.31, 0.16, 0.12, 0.06, 0.96, 0.72, 0.72, h)
+    part_block(-0.128, 0.08, 0.16, 0.02, 0.08, 0.08, 0.08, 0.06, 0.12, 0)
+    part_block(0.128, 0.08, 0.16, 0.02, 0.08, 0.08, 0.08, 0.06, 0.12, 0)
+    flick = sin(b.age * 200) * 9
+    p = part_keep()
+    part_joint(-0.10, 0.14, 0, 0, 38 + flick)
+    part_block(0, 0.17, 0, 0.12, 0.34, 0.04, 0.95, 0.58, 0.68, h)
+    part_back(p)
+    part_joint(0.10, 0.14, 0, 0, -38 - flick)
+    part_block(0, 0.17, 0, 0.12, 0.34, 0.04, 0.95, 0.58, 0.68, h)
+  else if k = 3
+    # glowmoth
+    f = sin(b.age * 1500) * 48
+    part_block(0, 0.2, 0, 0.09, 0.09, 0.26, 1, 0.86, 0.5, 1)
+    p = part_keep()
+    part_joint(0.04, 0.22, 0, 0, f)
+    part_block(0.16, 0, 0, 0.30, 0.02, 0.26, 0.62, 0.95, 0.86, 0.75)
+    part_back(p)
+    part_joint(-0.04, 0.22, 0, 0, 0 - f)
+    part_block(-0.16, 0, 0, 0.30, 0.02, 0.26, 0.62, 0.95, 0.86, 0.75)
+  else if k = 4
+    # skitter
+    loop 3
+      z = count * 0.28 - 0.56
+      a = s * [1, -1, 1][count]
+      p = part_keep()
+      part_joint(-0.26, 0.32, z, a, -48)
+      part_block(-0.02, -0.16, 0, 0.09, 0.44, 0.09, 0.30, 0.26, 0.44, h)
+      part_back(p)
+      part_joint(0.26, 0.32, z, 0 - a, 48)
+      part_block(0.02, -0.16, 0, 0.09, 0.44, 0.09, 0.30, 0.26, 0.44, h)
+      part_back(p)
+    end loop
+    part_block(0, 0.36, 0, 0.66, 0.28, 0.80, 0.34 + h, 0.30, 0.50, h)
+    part_block(0, 0.40, 0.42, 0.40, 0.18, 0.10, 0.26, 0.22, 0.38, h)
+    part_block(-0.11, 0.43, 0.48, 0.09, 0.07, 0.02, 1, 0.42, 0.35, 1)
+    part_block(0.11, 0.43, 0.48, 0.09, 0.07, 0.02, 1, 0.42, 0.35, 1)
+    # crystals on its back
+    p = part_keep()
+    part_joint(0, 0.48, -0.05, 12, 10)
+    part_block(0, 0.17, 0, 0.16, 0.38, 0.16, 0.58, 0.90, 1, 0.55)
+    part_back(p)
+    part_joint(-0.17, 0.46, -0.20, -20, 26)
+    part_block(0, 0.12, 0, 0.12, 0.26, 0.12, 0.50, 0.80, 0.98, 0.5)
+    part_back(p)
+    part_joint(0.18, 0.46, 0.10, 16, -24)
+    part_block(0, 0.12, 0, 0.12, 0.28, 0.12, 0.66, 0.86, 1, 0.5)
+  else if k = 5
+    # hollow: a floating cloak, with a cold lantern where its face should be
+    up = sin(b.age * 110) * 0.06 + 0.12
+    part_block(0, 0.40 + up, 0, 0.46, 0.55, 0.32, 0.10 + h, 0.09, 0.17, h)
+    part_block(0, 0.95 + up, 0, 0.54, 0.62, 0.36, 0.13 + h, 0.11, 0.21, h)
+    part_block(-0.14, 0.12 + up, 0.02, 0.14, 0.24, 0.26, 0.08, 0.07, 0.14, 0)
+    part_block(0.13, 0.09 + up, -0.03, 0.14, 0.24, 0.22, 0.08, 0.07, 0.14, 0)
+    part_block(0, 1.31 + up, 0, 0.72, 0.13, 0.46, 0.17 + h, 0.14, 0.28, h)
+    reach = -28
+    if b.angry or go > 2.4, reach = -78
+    p = part_keep()
+    part_joint(-0.34, 1.27 + up, 0, reach + s * 0.3, 0)
+    part_block(0, -0.36, 0, 0.13, 0.74, 0.15, 0.13, 0.11, 0.21, h)
+    part_back(p)
+    part_joint(0.34, 1.27 + up, 0, reach - s * 0.3, 0)
+    part_block(0, -0.36, 0, 0.13, 0.74, 0.15, 0.13, 0.11, 0.21, h)
+    part_back(p)
+    part_joint(0, 1.40 + up, 0, 0, sin(b.age * 70) * 7)
+    part_block(0, 0.22, 0, 0.27, 0.33, 0.27, 0.66, 0.60, 1, 1)
+    part_block(0, 0.41, 0, 0.42, 0.07, 0.42, 0.20, 0.17, 0.30, 0)
+    part_block(0, 0.04, 0, 0.36, 0.06, 0.36, 0.20, 0.17, 0.30, 0)
+    part_block(0.155, 0.22, 0.155, 0.05, 0.33, 0.05, 0.20, 0.17, 0.30, 0)
+    part_block(-0.155, 0.22, 0.155, 0.05, 0.33, 0.05, 0.20, 0.17, 0.30, 0)
+    part_block(0.155, 0.22, -0.155, 0.05, 0.33, 0.05, 0.20, 0.17, 0.30, 0)
+    part_block(-0.155, 0.22, -0.155, 0.05, 0.33, 0.05, 0.20, 0.17, 0.30, 0)
+  end if
+end function
+# a small block or a thick little picture
+function draw_thing id size =
+  if id < 100 and b_shape[id + 1] != 2
+    s = size / 2
+    h = size
+    if b_shape[id + 1] = 7, h = size * 0.5
+    part_box(0 - s, 0 - s, 0 - s, size, h, size, 1, 1, 1, 0, b_top[id + 1], b_side[id + 1], b_under[id + 1])
+  else
+    layer = thing_art(id)
+    loop 7
+      p = part_keep()
+      part_joint(0, 0, (count - 4) * size * 0.013, 0, 0)
+      part_card(size * 1.35, layer, 0)
+      part_back(p)
+    end loop
+  end if
+end function
+function thing_art id =
+  if id >= 100, return i_art[id - 99]
+  return b_side[id + 1]
+end function
+function draw_things =
+  loop beasts
+    b = item
+    if engine_sees(b.x, b.y + 1, b.z, 2), draw_beast(b)
+  end loop
+  if net_on, draw_pals()
+  loop drops
+    d = item
+    if engine_sees(d.x, d.y, d.z, 0.5)
+      light_here(d.x, d.y + 0.2, d.z)
+      part_at(d.x, d.y + 0.22 + sin(d.age * 130) * 0.05, d.z, d.age * 75)
+      draw_thing(d.id, 0.26)
+    end if
+  end loop
+  loop shots
+    s = item
+    light_here(s.x, s.y, s.z)
+    part_at(s.x, s.y, s.z, s.life * 700)
+    part_block(0, 0, 0, 0.14, 0.14, 0.14, 0.5, 0.54, 0.6, 0)
+  end loop
+  loop sparks
+    p = item
+    light_here(p.x, p.y, p.z)
+    part_at(p.x, p.y, p.z, me_turn)
+    glow = 0
+    if p.heavy < 5, glow = 1
+    bit_size = p.size * min(1, p.life * 3)
+    part_block(0, 0, 0, bit_size, bit_size, bit_size, p.r, p.g, p.b, glow)
+  end loop
+end function

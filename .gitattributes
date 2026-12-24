@@ -1,3 +1,4 @@
 * text=auto eol=lf
 *.vsix binary
 *.png binary
+projects/emberwild/emberwild.html linguist-generated=true

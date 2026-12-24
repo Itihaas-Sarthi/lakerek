@@ -1,0 +1,355 @@
+# Emberwild: keeping worlds safe. Only what players changed is saved; the rest grows back from the seed
+
+world_list = [""]
+world_id = 0
+world_name = ""
+fixed list_file = "emberwild worlds"
+
+function world_file id = "emberwild world " + id
+function open_worlds =
+  world_list = readlines(list_file)
+  delete_sure = 0
+  screen = "worlds"
+end function
+function write_list lines = save(list_file, join(lines, "~"))
+function list_line id = id + "|" + world_name + "|" + world_seed + "|" + builder + "|" + (days + 1)
+function remember_world =
+  rows = [""]
+  add list_line(world_id) to rows
+  loop readlines(list_file)
+    bits = split(item, "|")
+    if length(bits) = 5
+      if number(bits[1]) != world_id, add item to rows
+    end if
+  end loop
+  out = ""
+  loop rows
+    if length(item) > 0, append_line(item)
+  end loop
+  save(list_file, list_text)
+  list_text = ""
+end function
+list_text = ""
+function append_line t =
+  list_text = list_text + t + newline
+end function
+function delete_world id =
+  rows = readlines(list_file)
+  list_text = ""
+  loop rows
+    bits = split(item, "|")
+    if number(bits[1]) != id, append_line(item)
+  end loop
+  save(list_file, list_text)
+  list_text = ""
+  save(world_file(id), "")
+  open_worlds()
+end function
+
+function numbers_text l = join(l, ",")
+function read_numbers t size =
+  out = fill(size, 0)
+  loop split(t, ",")
+    if count <= size and isnumber(item), out[count] = number(item)
+  end loop
+  return out
+end function
+
+function friend_file id = "emberwild friend " + id
+function my_lines =
+  append_line("me " + me_x + " " + me_y + " " + me_z + " " + me_turn + " " + me_look + " " + me_health + " " + me_food + " " + slot_now)
+  append_line("home " + home_x + " " + home_y + " " + home_z)
+end function
+function store_line s = append_line("store " + s.place + " " + s.kind + " " + numbers_text(s.ids) + " " + numbers_text(s.ns) + " " + numbers_text(s.wears))
+function save_world =
+  if world_id = 0, return
+  list_text = ""
+  if net_on
+    # the server keeps the world; only you and your bag are kept here
+    my_lines()
+    store_line(bag)
+    whole_text = list_text
+    list_text = ""
+    save(friend_file(world_id), whole_text)
+    return
+  end if
+  append_line("emberwild 1")
+  append_line("name " + world_name)
+  append_line("seed " + world_seed)
+  append_line("builder " + builder)
+  append_line("day " + world_day + " " + days)
+  my_lines()
+  loop stores
+    store_line(item)
+  end loop
+  loop keys(edits)
+    if length(item) > 0
+      edits[item] = tidy_edits(edits[item])
+      append_line("edit " + item + " " + edits[item])
+    end if
+  end loop
+  whole_text = list_text
+  list_text = ""
+  save(world_file(world_id), whole_text)
+  remember_world()
+end function
+function clear_world =
+  loop length(grid)
+    c = grid[count]
+    if c != nowhere, forget_chunk(c)
+    grid[count] = nowhere
+  end loop
+  last_chunk = nowhere
+  redo = []
+  edits = dictionary("", "")
+  bag = new_store("me", 1, 36)
+  stores = [bag]
+  beasts = []
+  drops = []
+  shots = []
+  sparks = []
+  decay_x = []
+  decay_y = []
+  decay_z = []
+  grow_x = []
+  grow_y = []
+  grow_z = []
+  flow_x = []
+  flow_y = []
+  flow_z = []
+  hand_id = 0
+  hand_n = 0
+  ring_cx = 999999
+  me_vx = 0
+  me_vy = 0
+  me_vz = 0
+  me_dead = no
+  me_fly = no
+  me_hurt = 0
+  me_air = 10
+  me_tired = 0
+  me_health = 20
+  me_food = 20
+  slot_now = 1
+  days = 0
+  world_day = 0.06
+  sleep_time = 0
+end function
+# words make seeds too
+function seed_number t =
+  if length(t) = 0, return random(1, 999999)
+  if isnumber(t), return floor(abs(number(t))) % 2147483000 + 1
+  abc = "abcdefghijklmnopqrstuvwxyz0123456789 "
+  n = 7
+  loop length(t)
+    n = (n * 41 + find(abc, lower(t[count]))) % 2147480000
+  end loop
+  return n + 1
+end function
+function find_home =
+  # walk outwards until there's dry land that isn't a tree or a peak
+  loop 400
+    a = count * 47
+    r = count * 2.2
+    x = floor(sin(a) * r)
+    z = floor(cos(a) * r)
+    h = land_high(x, z)
+    if h > sea + 2 and h < 60 and zone_found < 4 and abs(land_high(x + 3, z) - h) < 3 and abs(land_high(x, z + 3) - h) < 3
+      home_x = x + 0.5
+      home_z = z + 0.5
+      home_y = h + 1
+      return
+    end if
+  end loop
+end function
+# a flat bit of ground close by, so nobody's first look at a world is the bottom of a pit
+function find_clearing =
+  loop 160
+    a = count * 47
+    r = 1 + count * 0.24
+    x = floor(home_x + sin(a) * r)
+    z = floor(home_z + cos(a) * r)
+    h = open_ground(x, z)
+    b = block_at(x, h - 1, z)
+    if h > sea + 1 and h < 70 and (b = 1 or b = 51 or b = 5 or b = 27)
+      fine = yes
+      loop 8
+        if abs(open_ground(x + floor(sin(count * 45) * 3 + 0.5), z + floor(cos(count * 45) * 3 + 0.5)) - h) > 1, fine = no
+      end loop
+      if fine and not bumps(x + 0.5, h + 0.01, z + 0.5, 0.3, 1.75)
+        me_x = x + 0.5
+        me_z = z + 0.5
+        home_x = me_x
+        home_z = me_z
+        return
+      end if
+    end if
+  end loop
+end function
+# waits (with a picture to look at) until the land around you is there
+arrive = ""         # what to do then: "new" for a new world, "wake" after your light went out
+arrive_from = 0
+function start_playing how =
+  arrive = how
+  arrive_from = clock()
+  ring_cx = 999999
+  ring_at = 1
+  eye_drop = 0
+  screen = "loading"
+end function
+function draw_loading =
+  done = clamp((ring_at - 1) / min(length(ring_x), 30), 0, 1)
+  box(0, 0, ui_w, ui_h, "#241a26")
+  mid = ui_w / 2
+  words_mid(mid, ui_h / 2 - 70, 34, world_name, ink)
+  words_mid(mid, ui_h / 2 - 20, 18, "Making the land...", soft)
+  roundbox(mid - 140, ui_h / 2 + 20, 280, 10, 5, "#1c1018")
+  if done > 0.03, roundbox(mid - 140, ui_h / 2 + 20, 280 * done, 10, 5, ember)
+  if done < 1 and clock() - arrive_from < 9000, return
+  if arrive = "new"
+    settle_in()
+  else if arrive = "wake"
+    climb_free()
+  end if
+  screen = ""
+  grab_mouse()
+end function
+function make_world name seed free =
+  clear_world()
+  world_id = random(1, 99999999)
+  world_name = trim(replace(replace(name, "|", " "), newline, " "))
+  if world_name = "", world_name = "My world"
+  world_seed = seed_number(trim(seed))
+  builder = free
+  seed_world(world_seed)
+  new_here()
+end function
+# somebody new arrives in this world
+function new_here =
+  find_home()
+  me_x = home_x
+  me_z = home_z
+  me_y = home_y + 1
+  me_turn = 30
+  me_look = -6
+  start_playing("new")
+end function
+function settle_in =
+  find_clearing()
+  me_y = open_ground(floor(me_x), floor(me_z)) + 0.1
+  climb_free()
+  home_y = me_y
+  if builder
+    ids = bag.ids
+    ns = bag.ns
+    loop [1, 3, 10, 13, 30, 23, 18, 8, 12]
+      ids[count] = item
+      ns[count] = 64
+    end loop
+  end if
+  if not builder, tell("Chop a tree, then press E to make planks")
+  save_world()
+end function
+function load_world id =
+  rows = split(load(world_file(id)), newline)
+  if length(rows) < 5
+    screen = "title"
+    return
+  end if
+  clear_world()
+  world_id = id
+  read_rows(rows)
+  me_fell = me_y
+  seed_world(world_seed)
+  if me_health <= 0, me_dead = yes
+  start_playing("")
+end function
+function read_rows rows =
+  loop rows
+    row = trim(item)
+    bits = split(row, " ")
+    k = bits[1]
+    if k = "name", world_name = part(row, 6, length(row))
+    if k = "seed", world_seed = number(bits[2])
+    if k = "builder", builder = bits[2] = "yes" or bits[2] = "true"
+    if k = "day"
+      world_day = number(bits[2])
+      days = number(bits[3])
+    end if
+    if k = "me"
+      me_x = number(bits[2])
+      me_y = number(bits[3])
+      me_z = number(bits[4])
+      me_turn = number(bits[5])
+      me_look = number(bits[6])
+      me_health = number(bits[7])
+      me_food = number(bits[8])
+      slot_now = number(bits[9])
+    end if
+    if k = "home"
+      home_x = number(bits[2])
+      home_y = number(bits[3])
+      home_z = number(bits[4])
+    end if
+    if k = "store"
+      size = length(split(bits[4], ","))
+      s = store(bits[2], number(bits[3]), read_numbers(bits[4], size), read_numbers(bits[5], size), read_numbers(bits[6], size), 0, 0, 0)
+      if s.kind = 1
+        bag = s
+        stores[1] = s
+      else
+        add s to stores
+      end if
+    end if
+    if k = "edit" and length(bits) > 2
+      edits[bits[2]] = bits[3]
+      find_growing(bits[2], bits[3])
+    end if
+  end loop
+end function
+function find_growing where t =
+  spot2 = split(where, ",")
+  loop split(t, ";")
+    if length(item) > 0
+      two = split(item, ":")
+      b = number(two[2])
+      if (b >= 36 and b <= 44 and b != 41 and b != 37)
+        i = number(two[1]) - 1
+        will_grow(number(spot2[1]) * 16 + i % 16, floor(i / 256), number(spot2[2]) * 16 + floor(i / 16) % 16)
+      end if
+    end if
+  end loop
+end function
+function leave_world =
+  put_hand_away()
+  save_world()
+  if net_on, net_ask = "leave"
+  net_on = no
+  pals = []
+  world_id = 0
+  clear_world()
+  title_world()
+  screen = "title"
+end function
+function title_world =
+  builder = no
+  world_seed = 7
+  seed_world(7)
+  world_day = 0.045
+  me_x = 8
+  me_z = 8
+  me_y = 64
+end function
+
+function save_settings = save("emberwild settings", volume + "|" + mouse_speed + "|" + wide_view + "|" + see_far + "|" + music_on + "|" + eng_shadows)
+function load_settings =
+  t = split(load("emberwild settings"), "|")
+  if length(t) = 6
+    volume = number(t[1])
+    mouse_speed = number(t[2])
+    wide_view = number(t[3])
+    see_far = number(t[4])
+    music_on = t[5] = "true" or t[5] = "yes"
+    eng_shadows = number(t[6])
+  end if
+end function

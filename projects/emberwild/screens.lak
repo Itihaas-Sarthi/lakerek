@@ -1,0 +1,694 @@
+# Emberwild: everything drawn flat on the screen
+
+screen = "title"        # "" means you're playing
+screen_store = bag
+screen_scroll = 0
+sleep_time = 0
+ui_w = 800
+ui_h = 600
+icon_of = [0]
+flame_pic = 0
+leaf_pic = 0
+drop_pic = 0
+tip_text = ""
+tip_more = ""
+input_now = ""
+input_which = 0
+fps_now = 60
+show_info = no
+
+ink = "#fff3e2"
+soft = "#cdb9b4"
+panel = "#2a1e2c"
+panel2 = "#3c2c3e"
+ember = "#ff9a4d"
+ember2 = "#ffc37a"
+
+function open_screen name =
+  screen = name
+  screen_scroll = 0
+  free_mouse()
+  sound_me(snd_click, 0.5, 1)
+end function
+
+# ---- pictures for the bag ----
+function dot_of layer u v shade out =
+  x = clamp(floor(u * 32), 0, 31)
+  y = clamp(floor(v * 32), 0, 31)
+  i = layer * 4096 + (y * 32 + x) * 4
+  add art_all[i + 1] * shade to out
+  add art_all[i + 2] * shade to out
+  add art_all[i + 3] * shade to out
+  add art_all[i + 4] to out
+end function
+function block_icon id =
+  out = [0]
+  out = []
+  low = 0
+  if b_shape[id + 1] = 7, low = 9
+  if b_shape[id + 1] = 6, low = 4
+  loop 2304
+    px2 = (count - 1) % 48
+    py2 = floor((count - 1) / 48)
+    x = (px2 - 23.5) / 22
+    y = (py2 - 12 - low) / 11
+    if abs(x) + abs(y) <= 1
+      dot_of(b_top[id + 1], (x + y + 1) / 2, (y - x + 1) / 2, 1.08, out)
+    else
+      edge = 12 + low + 11 * (1 - abs(x))
+      v = (py2 - edge) / 22
+      if abs(x) <= 1 and v >= 0 and v <= 1 - low / 22 and py2 > 11 + low
+        if x < 0
+          dot_of(b_side[id + 1], x + 1, v, 0.80, out)
+        else
+          dot_of(b_side[id + 1], x, v, 0.60, out)
+        end if
+      else
+        loop 4
+          add 0 to out
+        end loop
+      end if
+    end if
+  end loop
+  return sprite(out, 48, 48)
+end function
+function flat_icon layer = sprite(part(art_all, layer * 4096 + 1, layer * 4096 + 4096), 32, 32)
+function make_icons =
+  icon_of = fill(200, 0)
+  loop length(b_name) - 1
+    id = count
+    if length(b_name[id + 1]) > 0
+      if b_shape[id + 1] = 2
+        icon_of[id] = flat_icon(b_side[id + 1])
+      else
+        icon_of[id] = block_icon(id)
+      end if
+    end if
+  end loop
+  loop length(i_name) - 1
+    if length(i_name[count + 1]) > 0, icon_of[count + 100] = flat_icon(i_art[count + 1])
+  end loop
+  c = dictionary("d", "60 26 36", "r", "255 120 60", "o", "255 176 80", "y", "255 236 160", "g", "98 190 140", "G", "150 226 170", "b", "90 180 230", "B", "190 236 255")
+  art_grid("|.......dd.......|......drd.......|......drrd......|.....drrrd..d...|....drrrrd.drd..|...drrrorrdrrd..|...drroorrrrrd..|..drroooorrrrd..|..drrooyoorrrd..|..drrooyyoorrd..|..drroyyyyorrd..|...drroyyyorrd..|....drrooorrd...|.....dddddd.....", c)
+  flame_pic = sprite(art_tile, 32, 32)
+  art_grid("||..........ddd...|.......dddGGd...|.....ddGGGGgd...|....dGGGGgGgd...|...dGGGgGGggd...|...dGGgGGgggd...|..dGGgGGggggd...|..dGgGGggggd....|..dgGGggggd.....|..ddggggdd......|..dg.dddd.......|.dgd............|.dd.............", c)
+  leaf_pic = sprite(art_tile, 32, 32)
+  art_grid("||.......dd.......|......dBbd......|......dBbd......|.....dBbbbd.....|....dBBbbbbd....|....dBbbbbbd....|...dBBbbbbbbd...|...dBbbbbbbbd...|...dBbbbbbbbd...|...dbbbbbbbbd...|....dbbbbbbd....|.....dddddd.....", c)
+  drop_pic = sprite(art_tile, 32, 32)
+end function
+
+function over x y w h = mousex() >= x and mousex() < x + w and mousey() >= y and mousey() < y + h
+function words x y size what colour =
+  letter_size(size)
+  write(x, y, what, colour)
+end function
+function words_mid x y size what colour =
+  letters_from("middle")
+  words(x, y, size, what, colour)
+  letters_from("left")
+end function
+function dim amount =
+  see_through(amount)
+  box(0, 0, ui_w, ui_h, "#160e18")
+  see_through(1)
+end function
+# a button; gives back yes when it's clicked
+function button_at x y w h label strong =
+  hot = over(x, y, w, h)
+  fillc = panel2
+  textc = ink
+  if hot, fillc = "#5a4058"
+  if strong
+    fillc = ember
+    textc = "#2a1420"
+    if hot, fillc = ember2
+  end if
+  roundbox(x, y, w, h, 12, fillc)
+  words_mid(x + w / 2, y + h / 2 - 11, 18, label, textc)
+  if hot and tapped("click")
+    sound_me(snd_click, 0.6, 1)
+    return yes
+  end if
+  return no
+end function
+function slider_at x y w label value =
+  words(x, y, 16, label, soft)
+  roundbox(x, y + 28, w, 10, 5, panel2)
+  roundbox(x, y + 28, w * value, 10, 5, ember)
+  circle(x + w * value, y + 33, 10, ink)
+  if click() and over(x - 12, y + 16, w + 24, 34), return clamp((mousex() - x) / w, 0, 1)
+  return value
+end function
+
+# ---- slots ----
+function draw_slot x y s id n wear on =
+  fillc = "#3a2b3c"
+  if on, fillc = "#5a4058"
+  roundbox(x, y, s, s, 9, fillc)
+  if id > 0
+    if icon_of[id] > 0, stamp(icon_of[id], x + s * 0.12, y + s * 0.12, s * 0.76, s * 0.76)
+    if n > 1
+      letters_from("right")
+      words(x + s - 4, y + s - 19, 15, text(n), "#1c1018")
+      words(x + s - 5, y + s - 20, 15, text(n), ink)
+      letters_from("left")
+    end if
+    if wear > 0
+      k = 1 - wear / tool_lasts(id)
+      box(x + 6, y + s - 7, s - 12, 3, "#1c1018")
+      colour = "#8fe3a0"
+      if k < 0.5, colour = "#ffd36b"
+      if k < 0.2, colour = "#ff6f5e"
+      box(x + 6, y + s - 7, (s - 12) * k, 3, colour)
+    end if
+  end if
+end function
+# picks up, puts down, swaps and splits
+function slot_touch s i x y size takes =
+  ids = s.ids
+  ns = s.ns
+  wears = s.wears
+  hot = over(x, y, size, size)
+  draw_slot(x, y, size, ids[i], ns[i], wears[i], hot)
+  if not hot, return
+  if ids[i] > 0 and hand_id = 0, tip_text = thing_name(ids[i])
+  if tapped("click")
+    sound_me(snd_click, 0.35, 1.3)
+    if pressed("shift") and ids[i] > 0
+      # straight to the other side
+      left = 0
+      if s = bag
+        if screen = "trunk"
+          left = store_add(screen_store, ids[i], ns[i], wears[i], 1, 27)
+        else if screen = "kiln"
+          left = ns[i]
+          if kiln_makes(ids[i]) > 0 and burns_for(ids[i]) = 0
+            left = store_add(screen_store, ids[i], ns[i], wears[i], 1, 1)
+          else if burns_for(ids[i]) > 0
+            left = store_add(screen_store, ids[i], ns[i], wears[i], 2, 2)
+          end if
+        else if i < 10
+          left = store_add(bag, ids[i], ns[i], wears[i], 10, 36)
+        else
+          left = store_add(bag, ids[i], ns[i], wears[i], 1, 9)
+        end if
+      else
+        left = bag_add(ids[i], ns[i], wears[i])
+      end if
+      ns[i] = left
+      if left = 0, ids[i] = 0
+      if left = 0, wears[i] = 0
+      return
+    end if
+    if hand_id > 0 and not takes and ids[i] != hand_id, return
+    if hand_id > 0 and ids[i] = hand_id and stack_most(hand_id) > 1
+      if takes
+        k = min(hand_n, stack_most(hand_id) - ns[i])
+        ns[i] = ns[i] + k
+        hand_n -= k
+      else
+        k = min(ns[i], stack_most(hand_id) - hand_n)
+        ns[i] = ns[i] - k
+        hand_n += k
+        if ns[i] = 0, ids[i] = 0
+      end if
+      if hand_n = 0, hand_id = 0
+      return
+    end if
+    a = ids[i]
+    b = ns[i]
+    c = wears[i]
+    ids[i] = hand_id
+    ns[i] = hand_n
+    wears[i] = hand_wear
+    hand_id = a
+    hand_n = b
+    hand_wear = c
+  else if tapped("rightclick")
+    sound_me(snd_click, 0.35, 1.5)
+    if hand_id = 0
+      if ids[i] > 0
+        k = ceiling(ns[i] / 2)
+        hand_id = ids[i]
+        hand_n = k
+        hand_wear = wears[i]
+        ns[i] = ns[i] - k
+        if ns[i] = 0
+          ids[i] = 0
+          wears[i] = 0
+        end if
+      end if
+    else if takes and (ids[i] = 0 or (ids[i] = hand_id and ns[i] < stack_most(hand_id)))
+      ids[i] = hand_id
+      ns[i] = ns[i] + 1
+      wears[i] = hand_wear
+      hand_n -= 1
+      if hand_n = 0, hand_id = 0
+    end if
+  end if
+end function
+function put_hand_away =
+  if hand_id > 0
+    left = bag_add(hand_id, hand_n, hand_wear)
+    if left > 0, drop_thing(me_x, me_y + 1.4, me_z, hand_id, left, hand_wear)
+    hand_id = 0
+    hand_n = 0
+    hand_wear = 0
+  end if
+end function
+
+# ---- while you play ----
+function gauge x y pic value most colour =
+  stamp(pic, x, y, 30, 30)
+  see_through(0.62)
+  roundbox(x + 36, y + 8, 168, 14, 7, "#1c1018")
+  see_through(1)
+  if value > 0, roundbox(x + 38, y + 10, 164 * clamp(value / most, 0.06, 1), 10, 5, colour)
+end function
+function draw_play =
+  mid = ui_w / 2
+  # the middle mark
+  see_through(0.85)
+  circle(mid, ui_h / 2, 3.2, ink)
+  see_through(1)
+  if dig_done > 0 and not builder
+    roundbox(mid - 26, ui_h / 2 + 20, 52, 6, 3, "#1c1018")
+    roundbox(mid - 26, ui_h / 2 + 20, 52 * min(1, dig_done), 6, 3, ember)
+  end if
+  if eating > 0
+    roundbox(mid - 26, ui_h / 2 + 20, 52, 6, 3, "#1c1018")
+    roundbox(mid - 26, ui_h / 2 + 20, 52 * min(1, eating / 1.3), 6, 3, "#8fe3a0")
+  end if
+  # the belt
+  s = 54
+  left = mid - (s + 6) * 4.5 + 3
+  top = ui_h - s - 18
+  see_through(0.72)
+  roundbox(left - 10, top - 10, (s + 6) * 9 + 14, s + 20, 16, panel)
+  see_through(1)
+  ids = bag.ids
+  ns = bag.ns
+  wears = bag.wears
+  loop 9
+    x = left + (count - 1) * (s + 6)
+    y = top
+    if count = slot_now
+      y = top - 7
+      roundbox(x - 3, y - 3, s + 6, s + 6, 12, ember)
+    end if
+    draw_slot(x, y, s, ids[count], ns[count], wears[count], count = slot_now)
+  end loop
+  if name_time > 0 and held_id() > 0
+    see_through(min(1, name_time))
+    words_mid(mid, top - 48, 19, thing_name(held_id()), ink)
+    see_through(1)
+  end if
+  if not builder
+    # in a narrow window they go above the belt
+    bars_y = ui_h - if left < 246 then 192 else 118
+    gauge(22, bars_y, flame_pic, me_health, 20, "#ff7d4a")
+    gauge(22, bars_y + 36, leaf_pic, me_food, 20, "#7fd79c")
+    if me_air < 9.9, gauge(22, bars_y + 72, drop_pic, me_air, 10, "#6cc4ee")
+  end if
+  # the sky dial: where the sun and the neighbour world are
+  x = ui_w - 62
+  y = 58
+  see_through(0.66)
+  circle(x, y, 36, panel)
+  see_through(1)
+  a = world_day * 360
+  sx = x - cos(a) * 24
+  sy = y - sin(a) * 24
+  circle(x + cos(a) * 24, y + sin(a) * 24, 6, "#b9a7e8")
+  circle(sx, sy, 8, ember2)
+  line(x - 34, y, x + 34, y, soft)
+  letters_from("right")
+  words(x - 46, y - 20, 17, zone_name(zone_here), ink)
+  words(x - 46, y + 3, 14, "Day " + (days + 1), soft)
+  letters_from("left")
+  if net_on, draw_together()
+  if note_time > 0
+    see_through(min(1, note_time))
+    letter_size(18)
+    w = textwide(note_text) + 40
+    roundbox(mid - w / 2, 34, w, 42, 14, panel)
+    words_mid(mid, 45, 18, note_text, ink)
+    see_through(1)
+  end if
+  if show_info
+    words(16, 14, 14, "{fps_now} pictures a second,  {shown_chunks} chunks drawn,  {length(beasts)} creatures", ink)
+    words(16, 34, 14, "across {floor(me_x)}  up {floor(me_y)}  forward {floor(me_z)}", ink)
+  end if
+  if me_hurt > 0
+    see_through(me_hurt * 0.5)
+    box(0, 0, ui_w, ui_h, "#c8283c")
+    see_through(1)
+  end if
+end function
+name_time = 0
+zone_here = 1
+days = 0
+
+# ---- your bag, the workbench, a kiln, a trunk ----
+function bag_panel x y s =
+  words(x, y - 32, 18, "Bag", ink)
+  loop 27
+    i = count + 9
+    slot_touch(bag, i, x + (count - 1) % 9 * (s + 5), y + floor((count - 1) / 9) * (s + 5), s, yes)
+  end loop
+  loop 9
+    slot_touch(bag, count, x + (count - 1) * (s + 5), y + 3 * (s + 5) + 14, s, yes)
+  end loop
+end function
+function need_words r =
+  out = ""
+  loop split(rc_need[r], " ")
+    two = split(item, ":")
+    id = number(two[1])
+    name = "planks (any)"
+    if id < 1000, name = thing_name(id)
+    if length(out) > 0, out = out + ",  "
+    out = out + two[2] + " " + name + " (you have " + bag_count(id) + ")"
+  end loop
+  return out
+end function
+function recipe_panel x y s bench =
+  title = "Make by hand"
+  if bench, title = "Workbench"
+  words(x, y - 32, 18, title, ink)
+  k = 0
+  loop length(rc_out)
+    r = count
+    if bench or not rc_bench[r]
+      px2 = x + k % 6 * (s + 5)
+      py2 = y + floor(k / 6) * (s + 5)
+      k += 1
+      fine = can_make(r, bench)
+      hot = over(px2, py2, s, s)
+      if not fine, see_through(0.38)
+      draw_slot(px2, py2, s, rc_out[r], rc_n[r], 0, hot)
+      see_through(1)
+      if hot
+        tip_text = thing_name(rc_out[r])
+        tip_more = need_words(r)
+        if tapped("click") and fine
+          many = 1
+          if pressed("shift"), many = 16
+          loop many
+            if can_make(r, bench)
+              make_recipe(r)
+              left = bag_add(rc_out[r], rc_n[r], 0)
+              if left > 0, drop_thing(me_x, me_y + 1.4, me_z, rc_out[r], left, 0)
+            end if
+          end loop
+          sound_me(snd_make, 0.5, 1)
+        end if
+      end if
+    end if
+  end loop
+end function
+function every_thing_panel x y s =
+  words(x, y - 32, 18, "Everything", ink)
+  k = 0
+  loop 199
+    id = count
+    good = no
+    if id < 100 and id < length(b_name), good = length(b_name[id + 1]) > 0 and b_shape[id + 1] != 3 and id != 7 and id != 47 and not (id > 41 and id < 46) and id != 37
+    if id > 100 and id - 99 <= length(i_name), good = length(i_name[id - 99]) > 0
+    if good
+      px2 = x + k % 11 * (s + 4)
+      py2 = y + floor(k / 11) * (s + 4)
+      k += 1
+      hot = over(px2, py2, s, s)
+      draw_slot(px2, py2, s, id, 1, 0, hot)
+      if hot
+        tip_text = thing_name(id)
+        if tapped("click")
+          hand_id = id
+          hand_n = stack_most(id)
+          hand_wear = 0
+          sound_me(snd_click, 0.35, 1.3)
+        end if
+      end if
+    end if
+  end loop
+end function
+function draw_bag =
+  dim(0.45)
+  s = 46
+  w = 9 * 51 + 6 * 51 + 90
+  h = 340
+  if builder, w = 9 * 51 + 11 * 40 + 100
+  if builder, h = 380
+  if screen = "bench", h = 392
+  k = min(1, (ui_w - 20) / w)
+  s = floor(46 * k)
+  x = (ui_w - w * k) / 2
+  y = (ui_h - h) / 2
+  roundbox(x, y, w * k, h, 20, panel)
+  bx = x + w * k - 9 * (s + 5) - 24
+  by = y + 58
+  bag_panel(bx, by, s)
+  if screen = "bag" and builder
+    every_thing_panel(x + 26, by, floor(36 * k))
+  else if screen = "bag"
+    recipe_panel(x + 26, by, s, no)
+  else if screen = "bench"
+    recipe_panel(x + 26, by, s, yes)
+  else if screen = "kiln"
+    words(x + 26, by - 32, 18, "Kiln", ink)
+    slot_touch(screen_store, 1, x + 40, by + 10, s, yes)
+    slot_touch(screen_store, 2, x + 40, by + 110, s, yes)
+    slot_touch(screen_store, 3, x + 200, by + 60, s, no)
+    fire = 0
+    if screen_store.heat > 0, fire = screen_store.heat / max(1, screen_store.heat_full)
+    see_through(0.25)
+    stamp(flame_pic, x + 46, by + 66, 34, 34)
+    see_through(1)
+    if fire > 0, stamp(flame_pic, x + 46 + 17 * (1 - fire), by + 66 + 34 * (1 - fire), 34 * fire, 34 * fire)
+    roundbox(x + 104, by + 76, 80, 12, 6, panel2)
+    if screen_store.cook > 0, roundbox(x + 104, by + 76, 80 * screen_store.cook / 6, 12, 6, ember)
+    words(x + 26, by + 176, 14, "Top: what to bake.  Bottom: something that burns.", soft)
+  else
+    words(x + 26, by - 32, 18, "Trunk", ink)
+    loop 27
+      slot_touch(screen_store, count, x + 26 + (count - 1) % 6 * (s + 5), by + floor((count - 1) / 6) * (s + 5), s, yes)
+    end loop
+  end if
+  if hand_id > 0
+    if icon_of[hand_id] > 0, stamp(icon_of[hand_id], mousex() - 18, mousey() - 18, 38, 38)
+    if hand_n > 1, words(mousex() + 8, mousey() + 6, 15, text(hand_n), ink)
+    # let go outside the panel to throw it
+    if tapped("click") and not over(x, y, w * k, h)
+      throw_thing(hand_id, hand_n, hand_wear)
+      hand_id = 0
+      hand_n = 0
+      hand_wear = 0
+    end if
+  end if
+  show_tip()
+  words_mid(ui_w / 2, y + h + 14, 14, "Shift + click moves a whole pile.   Right click takes half.   E closes.", soft)
+end function
+function show_tip =
+  if length(tip_text) > 0
+    letter_size(16)
+    w = textwide(tip_text)
+    letter_size(13)
+    if length(tip_more) > 0, w = max(w, textwide(tip_more))
+    h = 32
+    if length(tip_more) > 0, h = 52
+    x = min(mousex() + 16, ui_w - w - 30)
+    y = max(8, mousey() - h - 8)
+    roundbox(x, y, w + 24, h, 10, "#140c16")
+    words(x + 12, y + 7, 16, tip_text, ember2)
+    if length(tip_more) > 0, words(x + 12, y + 29, 13, tip_more, ink)
+  end if
+  tip_text = ""
+  tip_more = ""
+end function
+function throw_thing id n wear =
+  add drop(me_x + eng_ahead[1] * 0.4, me_y + 1.35, me_z + eng_ahead[3] * 0.4, eng_ahead[1] * 6, eng_ahead[2] * 6 + 2, eng_ahead[3] * 6, id, n, wear, -0.6) to drops
+end function
+
+# ---- menus ----
+function typing_box x y w which label value most =
+  words(x, y, 15, label, soft)
+  roundbox(x, y + 24, w, 44, 10, "#1c1220")
+  if input_which = which, roundbox(x, y + 64, w, 4, 2, ember)
+  mark = ""
+  if input_which = which and floor(clock() / 500) % 2 = 0, mark = "|"
+  words(x + 14, y + 34, 19, value + mark, ink)
+  if over(x, y + 24, w, 44) and tapped("click"), input_which = which
+  if input_which = which
+    if tapped("backspace") and length(value) > 0
+      if length(value) = 1, return ""
+      return part(value, 1, length(value) - 1)
+    end if
+    if length(typed()) > 0 and length(value) < most, return value + typed()
+  end if
+  return value
+end function
+new_name = "My world"
+new_seed = ""
+new_builder = no
+function big_title x y =
+  words_mid(x + 3, y + 5, 86, "Emberwild", "#3a1a2a")
+  words_mid(x, y, 86, "Emberwild", "#ffd9a8")
+end function
+function draw_title =
+  mid = ui_w / 2
+  big_title(mid, ui_h * 0.16)
+  words_mid(mid + 1, ui_h * 0.16 + 105, 19, "Dig, build, and keep a light burning.", "#fff3dd")
+  words_mid(mid, ui_h * 0.16 + 104, 19, "Dig, build, and keep a light burning.", "#3a1a2a")
+  y = ui_h * 0.46
+  if button_at(mid - 150, y, 300, 52, "Play", yes), open_worlds()
+  if net_here
+    if button_at(mid - 150, y + 64, 300, 52, "Play together", yes)
+      screen = "join"
+      input_which = 1
+      net_error = ""
+    end if
+    y += 64
+  end if
+  if button_at(mid - 150, y + 64, 300, 52, "Settings", no)
+    before_settings = "title"
+    screen = "settings"
+  end if
+  if button_at(mid - 150, y + 128, 300, 52, "How to play", no), screen = "help"
+  words(19, ui_h - 31, 13, "An original game, written in Lakerek", "#1c1220")
+  words(18, ui_h - 32, 13, "An original game, written in Lakerek", "#fff3dd")
+end function
+before_settings = "title"
+function draw_settings =
+  dim(0.5)
+  mid = ui_w / 2
+  y = max(20, ui_h / 2 - 260)
+  roundbox(mid - 240, y, 480, 520, 20, panel)
+  words_mid(mid, y + 22, 28, "Settings", ink)
+  volume = slider_at(mid - 200, y + 76, 400, "Sound: " + round(volume * 100), volume)
+  mouse_speed = slider_at(mid - 200, y + 136, 400, "Mouse speed: " + round(mouse_speed * 400), mouse_speed / 0.4) * 0.4
+  wide_view = 55 + slider_at(mid - 200, y + 196, 400, "How wide you see: " + round(wide_view), (wide_view - 55) / 45) * 45
+  far = 4 + round(slider_at(mid - 200, y + 256, 400, "How far you see: " + see_far + " chunks", (see_far - 4) / 12) * 12)
+  if far != see_far
+    see_far = far
+    make_ring()
+    ring_cx = 999999
+  end if
+  label = "Music: off"
+  if music_on, label = "Music: on"
+  if button_at(mid - 200, y + 334, 194, 46, label, no), music_on = not music_on
+  label = "Shadows: off"
+  if eng_shadows = 1, label = "Shadows: on"
+  if button_at(mid + 6, y + 334, 194, 46, label, no), eng_shadows = 1 - eng_shadows
+  if button_at(mid - 200, y + 448, 400, 50, "Done", yes)
+    screen = before_settings
+    save_settings()
+  end if
+end function
+function draw_help =
+  dim(0.5)
+  mid = ui_w / 2
+  y = max(16, ui_h / 2 - 270)
+  roundbox(mid - 300, y, 600, 540, 20, panel)
+  words_mid(mid, y + 20, 28, "How to play", ink)
+  rows = ["W A S D", "Mouse", "Space", "Double tap W", "Shift", "Left click", "Right click", "1 to 9, wheel", "E", "Q", "T", "F", "Escape"]
+  what = ["walk", "look around", "jump, swim up", "run", "sneak, so you don't fall off edges", "hold to dig, tap to hit", "place, use, open, hold to eat", "choose what to hold", "your bag, and making things", "throw what you're holding", "talk, when you play together", "show the numbers", "pause"]
+  loop rows
+    words(mid - 260, y + 46 + count * 27, 16, item, ember2)
+    words(mid - 90, y + 46 + count * 27, 16, what[count], ink)
+  end loop
+  words(mid - 260, y + 430, 15, "Chop a tree first. Hollows come at night, but they fear warm light,", soft)
+  words(mid - 260, y + 451, 15, "so make lanterns from charstone and sticks.", soft)
+  if button_at(mid - 100, y + 482, 200, 44, "Got it", yes), screen = before_help
+end function
+before_help = "title"
+function draw_pause =
+  dim(0.5)
+  mid = ui_w / 2
+  y = ui_h / 2 - 190
+  words_mid(mid, y - 20, 40, "Paused", ink)
+  if button_at(mid - 150, y + 60, 300, 52, "Keep playing", yes), back_to_game()
+  if button_at(mid - 150, y + 124, 300, 52, "Settings", no)
+    before_settings = "pause"
+    screen = "settings"
+  end if
+  if button_at(mid - 150, y + 188, 300, 52, "How to play", no)
+    before_help = "pause"
+    screen = "help"
+  end if
+  if button_at(mid - 150, y + 252, 300, 52, "Save and leave", no), leave_world()
+end function
+function draw_dead =
+  see_through(0.6)
+  box(0, 0, ui_w, ui_h, "#3a0f1c")
+  see_through(1)
+  mid = ui_w / 2
+  words_mid(mid, ui_h * 0.28, 52, "Your light went out", ink)
+  words_mid(mid, ui_h * 0.28 + 72, 19, me_why + ". Your things are lying where you fell.", soft)
+  if button_at(mid - 150, ui_h * 0.55, 300, 54, "Wake up again", yes), wake_up()
+end function
+function draw_worlds =
+  dim(0.45)
+  mid = ui_w / 2
+  words_mid(mid, 46, 34, "Your worlds", ink)
+  y = 110
+  many = 0
+  loop world_list
+    if length(item) > 0 and many < 6
+      bits = split(item, "|")
+      many += 1
+      hot = over(mid - 280, y, 460, 62)
+      colour = panel
+      if hot, colour = panel2
+      roundbox(mid - 280, y, 460, 62, 14, colour)
+      words(mid - 258, y + 10, 20, bits[2], ink)
+      kind = "Survive"
+      if bits[4] = "true", kind = "Build freely"
+      words(mid - 258, y + 36, 14, kind + ",  day " + bits[5], soft)
+      if hot and tapped("click")
+        sound_me(snd_click, 0.6, 1)
+        load_world(number(bits[1]))
+        return
+      end if
+      ask_now = "Delete"
+      if delete_sure = number(bits[1]), ask_now = "Sure?"
+      if button_at(mid + 190, y, 90, 62, ask_now, no)
+        if delete_sure = number(bits[1])
+          delete_world(number(bits[1]))
+          delete_sure = 0
+          return
+        else
+          delete_sure = number(bits[1])
+        end if
+      end if
+      y += 72
+    end if
+  end loop
+  if many = 0, words_mid(mid, 150, 18, "You haven't made a world yet.", soft)
+  if many < 6 and button_at(mid - 280, ui_h - 90, 380, 52, "Make a new world", yes)
+    screen = "new"
+    input_which = 1
+    new_name = "World " + (many + 1)
+    new_seed = ""
+  end if
+  if button_at(mid + 110, ui_h - 90, 170, 52, "Back", no), screen = "title"
+end function
+delete_sure = 0
+function draw_new =
+  dim(0.45)
+  mid = ui_w / 2
+  y = max(20, ui_h / 2 - 220)
+  roundbox(mid - 240, y, 480, 430, 20, panel)
+  words_mid(mid, y + 22, 28, "New world", ink)
+  new_name = typing_box(mid - 200, y + 72, 400, 1, "Its name", new_name, 22)
+  new_seed = typing_box(mid - 200, y + 156, 400, 2, "Seed (leave empty for a surprise)", new_seed, 18)
+  if button_at(mid - 200, y + 246, 194, 50, "Survive", not new_builder), new_builder = no
+  if button_at(mid + 6, y + 246, 194, 50, "Build freely", new_builder), new_builder = yes
+  if new_builder, words_mid(mid, y + 306, 14, "Every block, no hunger. Double tap space to fly.", soft)
+  if not new_builder, words_mid(mid, y + 306, 14, "Gather, make tools, and get through the nights.", soft)
+  if button_at(mid - 200, y + 350, 250, 52, "Make it", yes) or tapped("enter")
+    make_world(new_name, new_seed, new_builder)
+    return
+  end if
+  if button_at(mid + 62, y + 350, 138, 52, "Back", no), screen = "worlds"
+end function

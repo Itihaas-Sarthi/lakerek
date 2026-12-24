@@ -1,0 +1,382 @@
+# Emberwild: an original block world about digging, building and keeping a light burning.
+# Everything here is Lakerek: the 3D engine, the world, the art, the sounds and the creatures.
+# Play it:  lakerek run projects/emberwild/emberwild.lak
+
+import "engine3d"
+import "blocks"
+import "world"
+import "bag"
+import "sounds"
+import "player"
+import "beasts"
+import "screens"
+import "edits"
+import "saves"
+import "together"
+
+last_time = 0
+last_w = 0
+last_space = 0
+save_wait = 20
+flow_wait = 0
+was_grabbed = no
+frames = 0
+frames_from = 0
+fixed day_secs = 960
+
+function back_to_game =
+  screen = ""
+  grab_mouse()
+end function
+function wake_up =
+  me_x = home_x
+  me_y = home_y + 0.1
+  me_z = home_z
+  me_vx = 0
+  me_vy = 0
+  me_vz = 0
+  me_health = 20
+  me_food = 20
+  me_air = 10
+  me_dead = no
+  me_hurt = 0
+  beasts = []
+  start_playing("wake")
+end function
+function drop_everything =
+  ids = bag.ids
+  ns = bag.ns
+  wears = bag.wears
+  loop 36
+    drop_thing(me_x, me_y + 0.8, me_z, ids[count], ns[count], wears[count])
+    ids[count] = 0
+    ns[count] = 0
+    wears[count] = 0
+  end loop
+end function
+
+function controls dt =
+  if tapped("f"), show_info = not show_info
+  me_turn = (me_turn + movedx() * mouse_speed) % 360
+  me_look = clamp(me_look - movedy() * mouse_speed, -89, 89)
+  before = slot_now
+  if wheel() > 0, slot_now = slot_now % 9 + 1
+  if wheel() < 0, slot_now = (slot_now + 7) % 9 + 1
+  loop 9
+    if tapped(text(count)), slot_now = count
+  end loop
+  if slot_now != before
+    name_time = 2
+    dig_done = 0
+    eating = 0
+  end if
+  if name_time > 0, name_time -= dt
+  if tapped("w")
+    if clock() - last_w < 280, running = yes
+    last_w = clock()
+  end if
+  if pressed("ctrl") and pressed("w"), running = yes
+  if not pressed("w"), running = no
+  if builder and tapped("space")
+    if clock() - last_space < 280
+      me_fly = not me_fly
+      me_vy = 0
+      last_space = 0
+    else
+      last_space = clock()
+    end if
+  end if
+  if tapped("q") and held_id() > 0
+    wears = bag.wears
+    throw_thing(held_id(), 1, wears[slot_now])
+    use_held()
+    swing = 1
+  end if
+  if tapped("e")
+    open_screen("bag")
+    return
+  end if
+  if net_on and tapped("t")
+    open_screen("chat")
+    chat_fresh = yes
+    return
+  end if
+  if tapped("escape"), open_screen("pause")
+  if was_grabbed and not grabbed(), open_screen("pause")
+  if not grabbed() and tapped("click"), grab_mouse()
+end function
+
+function play_step dt =
+  # move in small steps so a slow moment never lets you fall through the world
+  steps = ceiling(dt / 0.017)
+  loop steps
+    if not me_dead and land_made(me_x, me_z), move_me(dt / steps)
+  end loop
+  body_needs(dt)
+  if me_hurt > 0, me_hurt -= dt
+  if swing > 0, swing = max(0, swing - dt * 4)
+  if note_time > 0, note_time -= dt
+  drops_step(dt)
+  sparks_step(dt)
+  beasts_step(dt)
+  shots_step(dt)
+  spawn_step(dt)
+  kilns_step(dt)
+  grow_step(dt)
+  decay_step()
+  flow_wait -= dt
+  if flow_wait < 0
+    flow_wait = 0.22
+    flow_step()
+  end if
+  world_day += dt / day_secs
+  if world_day >= 1
+    world_day -= 1
+    days += 1
+  end if
+  if sleep_time > 0
+    sleep_time -= dt
+    if sleep_time <= 0 and net_on
+      # the server makes it morning once everyone here is in bed
+      net_bed = 20
+      if world_day > 0.3 and length(pals) > 0, tell("Morning comes when everyone is in bed")
+    else if sleep_time <= 0
+      if world_day > 0.3, days += 1
+      world_day = 0.02
+      tell("Good morning")
+      me_health = min(20, me_health + 4)
+    end if
+  end if
+  if net_bed > 0, net_bed -= dt
+  save_wait -= dt
+  if save_wait < 0
+    save_wait = 20
+    save_world()
+  end if
+  if me_dead and screen != "dead"
+    if hand_id > 0, put_hand_away()
+    drop_everything()
+    open_screen("dead")
+  end if
+end function
+
+# the thing in your hand, drawn in front of everything
+function draw_hand =
+  bob = sin(me_bob * 150) * 0.018 * bob_now
+  bob2 = abs(cos(me_bob * 150)) * 0.02 * bob_now
+  k = 0
+  if swing > 0, k = sin((1 - swing) * 180)
+  light_here(me_x, me_y + 1.5, me_z)
+  eng_ox = 0
+  eng_oy = 0
+  eng_oz = 0
+  eng_ax = eng_right
+  eng_ay = eng_up
+  eng_az = eng_ahead
+  id = held_id()
+  rise = 0
+  if eating > 0, rise = 0.14 + sin(eating * 1500) * 0.02
+  part_joint(0.46 + bob - k * 0.16 - rise * 1.4, -0.40 - bob2 + k * 0.10 + rise, 0.72 + k * 0.10, 0, 0)
+  if id = 0
+    part_joint(0.12, -0.16, 0, 0 - 58 + k * 40, 0)
+    part_turn(-10)
+    part_block(0, -0.16, 0, 0.13, 0.46, 0.13, 0.36, 0.24, 0.44, 0)
+    part_block(0, 0.05, 0, 0.145, 0.05, 0.145, 0.96, 0.62, 0.28, 0)
+    part_block(0, 0.14, 0, 0.12, 0.14, 0.12, 0.86, 0.62, 0.46, 0)
+  else if id < 100 and b_shape[id + 1] != 2
+    part_turn(-38)
+    part_joint(0, 0, 0, 0 - k * 50, 0)
+    draw_thing(id, 0.30)
+  else
+    part_joint(0.04, 0.07, 0, 0 - k * 60, 0)
+    part_turn(152)
+    draw_thing(id, 0.32)
+  end if
+end function
+# a thin frame round the block you're pointing at, and the cracks
+function draw_aim =
+  boxes_light(1, 1)
+  part_at(aim_x, aim_y, aim_z, 0)
+  h = 1
+  b = block_at(aim_x, aim_y, aim_z)
+  if b_shape[b + 1] = 7, h = low_top(b)
+  loop 4
+    a = [0, 1, 0, 1][count]
+    c = [0, 0, 1, 1][count]
+    part_block(a, h / 2, c, 0.014, h + 0.014, 0.014, 0.12, 0.07, 0.12, 1)
+    part_block(0.5, a * h, c, 1.014, 0.014, 0.014, 0.12, 0.07, 0.12, 1)
+    part_block(a, c * h, 0.5, 0.014, 0.014, 1.014, 0.12, 0.07, 0.12, 1)
+  end loop
+  if dig_done > 0
+    t = art("crack " + clamp(floor(dig_done * 6) + 1, 1, 6))
+    part_box(-0.004, -0.004, -0.004, 1.008, h + 0.008, 1.008, 1, 1, 1, 0, t, t, t)
+  end if
+end function
+
+function draw_frame dt playing =
+  eng_wet = 0
+  if me_head_wet and playing, eng_wet = 1
+  engine_day(world_day)
+  eng_fog2 = see_far * 16 - 4
+  eng_fog1 = eng_fog2 * 0.66
+  want = wide_view
+  if running and playing and abs(me_vx) + abs(me_vz) > 3, want = wide_view + 7
+  view_now += (want - view_now) * min(1, dt * 8)
+  ey = me_y
+  if playing, ey = eye_at() + sin(me_bob * 150) * 0.03 * bob_now
+  engine_camera(me_x, ey, me_z, me_turn, me_look, view_now, 420)
+  engine_shadow_camera(64)
+  eng_hand = 0
+  if held_id() = 18 and playing, eng_hand = 0.9
+  aim_on = aim_ahead(5, no)
+  boxes_clear()
+  draw_things()
+  boxes_send()
+  if eng_shadows = 1 and eng_power > 0.05, draw_shadows()
+  gpu_wipe(0, 0, 0)
+  engine_sky()
+  gpu_mode("solid")
+  engine_lights(eng_blocks_s)
+  draw_world(no)
+  boxes_draw(1)
+  if playing and aim_on and screen = ""
+    boxes_clear()
+    draw_aim()
+    boxes_send()
+    boxes_draw(1)
+  end if
+  gpu_mode("glass")
+  engine_lights(eng_water_s)
+  draw_world(yes)
+  if playing and not me_dead
+    boxes_clear()
+    draw_hand()
+    boxes_send()
+    gpu_mode("on top")
+    gpu_mode("both sides")
+    boxes_draw(1)
+  end if
+end function
+
+function frame =
+  t = clock()
+  # the time the screen really took, so everything moves exactly as far as it should
+  dt = clamp(frametime(), 0.001, 0.1)
+  last_time = t
+  eng_time += dt
+  frames += 1
+  if t - frames_from > 1000
+    fps_now = round(frames * 1000 / (t - frames_from))
+    frames = 0
+    frames_from = t
+  end if
+  ui_w = screenwide()
+  ui_h = screentall()
+  if net_hello != ""
+    t_in = net_hello
+    net_hello = ""
+    come_in(t_in)
+  end if
+  if net_lost
+    net_lost = no
+    why = net_error
+    net_on = yes
+    leave_world()
+    net_ask = ""
+    net_error = why
+    screen = "join"
+  end if
+  playing = world_id > 0
+  if net_on, pals_step(dt)
+  if playing
+    if screen = "" and not me_dead
+      controls(dt)
+    else if (screen = "bag" or screen = "bench" or screen = "kiln" or screen = "trunk") and (tapped("e") or tapped("escape"))
+      put_hand_away()
+      back_to_game()
+    end if
+    if screen = "" and not me_dead and sleep_time <= 0
+      aim_on = aim_ahead(5, no)
+      if not fight_step(dt), dig_step(dt)
+      use_step(dt)
+    end if
+    was_grabbed = grabbed()
+    if screen != "pause" and screen != "settings" and screen != "help" and screen != "loading"
+      play_step(dt)
+      eyes_step(dt)
+    end if
+    if frames % 20 = 0 and land_made(me_x, me_z)
+      c = chunk_at(floor(me_x / 16), floor(me_z / 16))
+      zones = c.zones
+      zone_here = zones[(floor(me_z) - c.cz * 16) * 16 + floor(me_x) - c.cx * 16 + 1]
+    end if
+  else
+    # the title screen flies slowly over a world of its own
+    me_turn = 60 + sin(eng_time * 3) * 40
+    me_look = -9
+    me_x += dt * 1.6
+    me_y = 66
+    world_day = 0.05
+  end if
+  work_slice = clamp(dt * 350, 2, 6)
+  # land close by is missing (a slow computer, or flying fast): that matters more than a few pictures
+  if ring_at < 60, work_slice = 11
+  if screen = "loading", work_slice = 45
+  music_go(dt, eng_night)
+  draw_frame(dt, playing)
+  wipe()
+  if screen = "loading"
+    draw_loading()
+  else if playing
+    draw_play()
+    if sleep_time > 0
+      see_through(clamp(min(sleep_time, 2.4 - sleep_time) * 1.6, 0, 1))
+      box(0, 0, ui_w, ui_h, "#0c0812")
+      see_through(1)
+    end if
+  end if
+  if screen = "title", draw_title()
+  if screen = "worlds"
+    draw_worlds()
+  else if screen = "new"
+    draw_new()
+  end if
+  if screen = "settings", draw_settings()
+  if screen = "help", draw_help()
+  if screen = "pause", draw_pause()
+  if screen = "dead", draw_dead()
+  if screen = "join", draw_join()
+  if screen = "chat", draw_chat()
+  if screen = "bag" or screen = "bench" or screen = "kiln" or screen = "trunk", draw_bag()
+end function
+
+function open_game =
+  engine_start("Emberwild")
+  noise_seed(5)
+  words_mid(screenwide() / 2, screentall() / 2 - 20, 30, "Lighting the lanterns...", "#ffd9a8")
+end function
+function open_more =
+  make_blocks()
+  eng_pics = gpu_layers(art_all, 32, art_count)
+  picture_colours()
+  make_icons()
+  make_sounds()
+  make_recipes()
+  load_settings()
+  make_ring()
+  title_world()
+  if length(load("emberwild name")) > 0, net_name = load("emberwild name")
+  start net_job()
+  start world_job()
+end function
+open_game()
+show()
+show()
+open_more()
+last_time = clock()
+frames_from = last_time
+loop
+  frame()
+  pictures += 1
+  show()
+end loop

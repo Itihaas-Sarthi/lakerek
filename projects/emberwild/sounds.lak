@@ -1,0 +1,145 @@
+# Emberwild: every sound and note is worked out here, number by number
+
+volume = 0.8
+music_on = yes
+snd_step = 0
+snd_dig = 0
+snd_break = 0
+snd_place = 0
+snd_pop = 0
+snd_hurt = 0
+snd_hit = 0
+snd_eat = 0
+snd_splash = 0
+snd_click = 0
+snd_make = 0
+snd_moo = 0
+snd_chirp = 0
+snd_ghost = 0
+snd_clack = 0
+snd_pluck = 0
+snd_pad = 0
+snd_whoosh = 0
+
+function noise_now = random(0, 2000) / 1000 - 1
+# a burst of filtered noise: how long, how soft (0 to 1), how loud it starts
+function noise_burst secs soft loud fast =
+  w = [0]
+  n = floor(secs * 22050)
+  low = 0
+  loop n
+    t = count / n
+    low = low * soft + noise_now() * (1 - soft)
+    add low * loud * power(1 - t, fast) * min(1, count / 40) to w
+  end loop
+  return w
+end function
+# a tone that slides from one note to another
+function slide secs from to loud fast rough =
+  w = [0]
+  n = floor(secs * 22050)
+  a = 0
+  loop n
+    t = count / n
+    a += mix(from, to, t) / 22050 * 360
+    v = sin(a) + sin(a * 2) * rough + sin(a * 3) * rough * 0.5
+    add v * loud * power(1 - t, fast) * min(1, count / 90) to w
+  end loop
+  return w
+end function
+# a struck wooden bar
+function pluck_wave secs hz =
+  w = [0]
+  n = floor(secs * 22050)
+  loop n
+    t = count / 22050
+    a = t * hz * 360
+    v = sin(a) * 0.62 * power(0.04, t) + sin(a * 3.93) * 0.16 * power(0.0008, t) + sin(a * 2) * 0.14 * power(0.01, t)
+    add v * min(1, count / 60) to w
+  end loop
+  return w
+end function
+function pad_wave secs hz =
+  w = [0]
+  n = floor(secs * 22050)
+  loop n
+    t = count / 22050
+    k = min(1, min(t / 2.2, (secs - t) / 2.8))
+    a = t * hz * 360
+    v = sin(a) * 0.4 + sin(a * 1.004 + 40) * 0.35 + sin(a * 2.003) * 0.12 + sin(a * 0.5) * 0.25
+    add v * k * k * (0.85 + 0.15 * sin(t * 90)) to w
+  end loop
+  return w
+end function
+function warble secs hz deep rate loud =
+  w = [0]
+  n = floor(secs * 22050)
+  a = 0
+  loop n
+    t = count / n
+    a += (hz + sin(t * secs * rate * 360) * deep) / 22050 * 360
+    add (sin(a) * 0.7 + sin(a * 2) * 0.2) * loud * sin(t * 180) to w
+  end loop
+  return w
+end function
+
+function make_sounds =
+  snd_step = make_sound(noise_burst(0.09, 0.86, 1.5, 2))
+  snd_dig = make_sound(noise_burst(0.10, 0.75, 1.1, 2.5))
+  snd_break = make_sound(noise_burst(0.24, 0.80, 1.7, 2.2))
+  snd_place = make_sound(slide(0.10, 210, 120, 0.7, 2.5, 0.35))
+  snd_pop = make_sound(slide(0.09, 420, 900, 0.35, 1.6, 0.1))
+  snd_hurt = make_sound(slide(0.26, 330, 150, 0.6, 1.5, 0.6))
+  snd_hit = make_sound(noise_burst(0.14, 0.60, 1.0, 3))
+  snd_eat = make_sound(noise_burst(0.13, 0.5, 0.6, 1.4))
+  snd_splash = make_sound(noise_burst(0.55, 0.72, 0.9, 1.8))
+  snd_click = make_sound(slide(0.05, 700, 520, 0.3, 2, 0.1))
+  snd_make = make_sound(pluck_wave(0.5, 660))
+  snd_moo = make_sound(warble(0.9, 150, 26, 3, 0.55))
+  snd_chirp = make_sound(warble(0.35, 1050, 240, 9, 0.22))
+  snd_ghost = make_sound(warble(1.7, 235, 46, 2.3, 0.35))
+  snd_clack = make_sound(noise_burst(0.05, 0.15, 0.5, 3))
+  snd_pluck = make_sound(pluck_wave(1.8, 330))
+  snd_pad = make_sound(pad_wave(8, 165))
+  snd_whoosh = make_sound(noise_burst(0.16, 0.45, 0.35, 1))
+end function
+
+# a sound at a place in the world: quieter far away, and from the correct side
+function sound_at s x y z loud speed =
+  dx = x - eng_px
+  dy = y - eng_py
+  dz = z - eng_pz
+  far = sqrt(dx * dx + dy * dy + dz * dz)
+  if far > 40, return
+  side = 0
+  if far > 1, side = (dx * eng_right[1] + dz * eng_right[3]) / far * 0.7
+  play(s, volume * loud / (1 + far * 0.22), speed, side)
+end function
+function sound_me s loud speed = play(s, volume * loud, speed, 0)
+
+# music that writes itself: slow chords, and a few plucked notes that belong to them
+music_wait = 6
+music_step = 0
+music_notes = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2, 9 / 4, 5 / 2]
+music_roots = [1, 5 / 6, 3 / 4, 9 / 8, 1, 2 / 3]
+music_rest = 0
+function music_go dt night =
+  if not music_on, return
+  music_wait -= dt
+  if music_wait > 0, return
+  music_step += 1
+  root = music_roots[floor(music_step / 16) % 6 + 1]
+  if night > 0.5, root = root * 0.75
+  if music_step % 16 = 1
+    play(snd_pad, volume * 0.13, root, -0.3)
+    play(snd_pad, volume * 0.10, root * 1.5, 0.3)
+    if night < 0.5, play(snd_pad, volume * 0.07, root * 1.25, 0)
+  end if
+  if random(1, 100) < 62 - night * 24
+    n = music_notes[random(1, 8)]
+    play(snd_pluck, volume * (0.10 + random(0, 8) / 100), root * n, random(-6, 6) / 10)
+  end if
+  music_wait = 0.5
+  # a long quiet break now and then
+  if music_step % 96 = 0, music_wait = 45
+end function

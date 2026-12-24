@@ -1,0 +1,418 @@
+# Emberwild: playing in the same world as your friends. Only used when the game came from server.lak
+
+net_here = no           # did this page come from an Emberwild server?
+net_info = ["", "", "", "", ""]
+net_ask = ""
+net_name = "Friend"
+net_code = ""
+net_hello = ""
+net_error = ""
+net_id = 0
+net_pass = ""
+net_upto = 0
+net_said = ""
+net_kept = ""
+net_store_was = ""
+net_trouble = 0
+net_bed = 0
+thing net_joining has name, code
+thing net_msg has id, pass, spot, said, dug, kept, upto, bed
+
+thing pal has id, name, x, y, z, turn, look, held, swing, hurt, tx, ty, tz, tturn, walk, near
+pals = [pal(0, "", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, no)]
+pals = []
+chat_lines = [""]
+chat_lines = []
+chat_ages = [0]
+chat_ages = []
+chat_text = ""
+chat_fresh = no
+
+# the server says why in words; find them
+function why_not t =
+  i = find(t, "{")
+  if i > 0
+    if dig(part(t, i, length(t)), "problem") != "", return dig(part(t, i, length(t)), "problem")
+  end if
+  return "I can't reach the world. Is the server still running?"
+end function
+
+function chat_add t =
+  add t to chat_lines
+  add 9 to chat_ages
+  if length(chat_lines) > 7
+    chat_lines = part(chat_lines, 2, 8)
+    chat_ages = part(chat_ages, 2, 8)
+  end if
+end function
+
+function find_pal id =
+  loop pals
+    if item.id = id, return item
+  end loop
+  p = pal(id, "", 0, -500, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, yes)
+  add p to pals
+  return p
+end function
+
+# somebody else changed a block
+function far_block k i b =
+  two = split(k, ",")
+  cx = number(two[1])
+  cz = number(two[2])
+  c = chunk_at(cx, cz)
+  if c.step > 0
+    net_quiet = yes
+    set_block(cx * 16 + (i - 1) % 16, floor((i - 1) / 256), cz * 16 + floor((i - 1) / 16) % 16, b)
+    net_quiet = no
+  else if edits has k
+    edits[k] = edits[k] + i + ":" + b + ";"
+  else
+    edits[k] = i + ":" + b + ";"
+  end if
+end function
+function store_words s = s.place + " " + s.kind + " " + join(s.ids, ",") + " " + join(s.ns, ",") + " " + join(s.wears, ",")
+function far_store bits =
+  s = find_store(bits[1])
+  if bits[2] = "gone"
+    if s != bag
+      if s = screen_store and (screen = "trunk" or screen = "kiln"), back_to_game()
+      lose_store(bits[1])
+    end if
+    return
+  end if
+  size = length(split(bits[3], ","))
+  if s = bag
+    s = new_store(bits[1], number(bits[2]), size)
+    add s to stores
+  end if
+  s.ids = read_numbers(bits[3], size)
+  s.ns = read_numbers(bits[4], size)
+  s.wears = read_numbers(bits[5], size)
+  if s = screen_store, net_store_was = store_words(s)
+end function
+
+function net_news t =
+  loop pals
+    item.near = no
+  end loop
+  loop split(t, newline)
+    bits = split(item, " ")
+    k = bits[1]
+    if k = "dug"
+      far_block(bits[2], number(bits[3]), number(bits[4]))
+    else if k = "store"
+      far_store(part(bits, 2, length(bits)))
+    else if k = "at" and length(bits) > 10
+      p = find_pal(number(bits[2]))
+      p.near = yes
+      p.tx = number(bits[3])
+      p.ty = number(bits[4])
+      p.tz = number(bits[5])
+      p.tturn = number(bits[6])
+      p.look = number(bits[7])
+      p.held = number(bits[8])
+      if number(bits[9]) > 0 and p.swing <= 0, p.swing = 1
+      p.hurt = number(bits[10])
+      p.name = join(part(bits, 11, length(bits)), " ")
+    else if k = "day"
+      world_day = number(bits[2])
+      days = number(bits[3])
+      if world_day < 0.1, net_bed = 0
+    else if k = "say"
+      chat_add(part(item, 5, length(item)))
+    else if k = "upto"
+      net_upto = number(bits[2])
+    end if
+  end loop
+  keep = [pal(0, "", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, no)]
+  keep = []
+  loop pals
+    if item.near, add item to keep
+  end loop
+  pals = keep
+end function
+
+function two_places n = round(n * 100) / 100
+function my_spot = join([two_places(me_x), two_places(me_y), two_places(me_z), round(me_turn), round(me_look), held_id(), ceiling(swing), ceiling(max(0, me_hurt))], " ")
+function net_turn =
+  if screen = "trunk" or screen = "kiln"
+    now_words = store_words(screen_store)
+    if now_words != net_store_was
+      net_store_was = now_words
+      net_kept = net_kept + now_words + ";"
+    end if
+  end if
+  dug = net_dug
+  kept = net_kept
+  said = net_said
+  net_dug = ""
+  net_kept = ""
+  net_said = ""
+  sleepy = "no"
+  if net_bed > 0, sleepy = "yes"
+  try
+    t = send("/turn", net_msg(net_id, net_pass, my_spot(), said, dug, kept, net_upto, sleepy))
+    net_trouble = 0
+    if net_on, net_news(t)
+  if it fails
+    net_dug = dug + net_dug
+    net_kept = kept + net_kept
+    if net_said = "", net_said = said
+    net_trouble += 1
+    if problem has "409" or problem has "401" or net_trouble > 20
+      net_error = why_not(problem)
+      net_lost = yes
+      net_on = no
+    end if
+    wait 0.5
+  end try
+end function
+net_lost = no
+
+# runs next to the game for as long as the page is open
+function net_job =
+  try
+    bits = split(fetch("/together"), "|")
+    if length(bits) = 5 and bits[1] = "emberwild"
+      net_info = bits
+      net_here = yes
+    end if
+  if it fails
+    net_here = no
+  end try
+  if not net_here, return
+  loop
+    if net_ask = "join"
+      net_ask = ""
+      try
+        net_hello = send("/join", net_joining(net_name, net_code))
+      if it fails
+        net_error = why_not(problem)
+      end try
+    else if net_ask = "leave"
+      net_ask = ""
+      try
+        t = send("/turn", net_msg(net_id, net_pass, "", "", net_dug, net_kept, net_upto, "no"))
+        t = send("/leave", net_msg(net_id, net_pass, "", "", "", "", 0, "no"))
+      if it fails
+        net_error = ""
+      end try
+      net_dug = ""
+      net_kept = ""
+    else if net_on
+      net_turn()
+      wait 0.1
+    else
+      wait 0.15
+    end if
+  end loop
+end function
+
+# the server let us in: build its world here
+function come_in t =
+  clear_world()
+  pals = []
+  chat_lines = []
+  chat_ages = []
+  net_dug = ""
+  net_kept = ""
+  net_trouble = 0
+  net_bed = 0
+  net_error = ""
+  loop split(t, newline)
+    bits = split(item, " ")
+    k = bits[1]
+    if k = "you"
+      net_id = number(bits[2])
+      net_pass = bits[3]
+      net_name = join(part(bits, 4, length(bits)), " ")
+    end if
+    if k = "name", world_name = part(item, 6, length(item))
+    if k = "upto", net_upto = number(bits[2])
+    if k = "seed", world_seed = number(bits[2])
+    if k = "mark", world_id = number(bits[2])
+    if k = "builder", builder = bits[2] = "true"
+    if k = "day"
+      world_day = number(bits[2])
+      days = number(bits[3])
+    end if
+    if k = "edit" and length(bits) > 2
+      edits[bits[2]] = bits[3]
+      if net_info[4] = "0", find_growing(bits[2], bits[3])
+    end if
+    if k = "store", far_store(part(bits, 2, length(bits)))
+  end loop
+  seed_world(world_seed)
+  mine = load(friend_file(world_id))
+  net_on = yes
+  if length(mine) > 0
+    read_rows(split(mine, newline))
+    me_fell = me_y
+    if me_health <= 0, me_dead = yes
+    start_playing("wake")
+  else
+    new_here()
+  end if
+  save("emberwild name", net_name)
+end function
+
+function pals_step dt =
+  loop pals
+    p = item
+    dx = p.tx - p.x
+    dy = p.ty - p.y
+    dz = p.tz - p.z
+    if abs(dx) + abs(dy) + abs(dz) > 9
+      p.x = p.tx
+      p.y = p.ty
+      p.z = p.tz
+      p.turn = p.tturn
+    end if
+    k = min(1, dt * 11)
+    p.x = p.x + (p.tx - p.x) * k
+    p.y = p.y + (p.ty - p.y) * k
+    p.z = p.z + (p.tz - p.z) * k
+    way = (p.tturn - p.turn) % 360
+    if way > 180, way -= 360
+    if way < -180, way += 360
+    p.turn = p.turn + way * k
+    p.walk = p.walk + sqrt(dx * dx + dz * dz) * k * 190
+    if p.swing > 0, p.swing = max(0, p.swing - dt * 4)
+  end loop
+  loop length(chat_ages)
+    chat_ages[count] = chat_ages[count] - dt
+  end loop
+end function
+
+coat_r = [0.22, 0.58, 0.20, 0.52, 0.80, 0.30]
+coat_g = [0.42, 0.26, 0.50, 0.40, 0.46, 0.34]
+coat_b = [0.62, 0.42, 0.40, 0.24, 0.26, 0.60]
+# a friend: a hooded lamplighter in a long coat, with a glowing scarf
+function draw_pal p =
+  c = p.id % 6 + 1
+  r = coat_r[c]
+  g = coat_g[c]
+  b = coat_b[c]
+  h = 0
+  if p.hurt > 0, h = 0.4
+  light_here(p.x, p.y + 1, p.z)
+  part_at(p.x, p.y, p.z, p.turn)
+  s = sin(p.walk) * 32
+  far = abs(p.tx - p.x) + abs(p.tz - p.z)
+  s = s * min(1, far * 5)
+  leg(-0.12, 0.62, 0, 0.62, 0.17, s, 0.20, 0.16, 0.22)
+  leg(0.12, 0.62, 0, 0.62, 0.17, 0 - s, 0.20, 0.16, 0.22)
+  part_block(0, 0.92, 0, 0.50, 0.66, 0.30, r + h, g, b, h)
+  part_block(0, 0.60, 0, 0.58, 0.20, 0.38, r * 0.82 + h, g * 0.82, b * 0.82, h)
+  part_block(0, 1.28, 0, 0.46, 0.10, 0.36, 1, 0.62, 0.26, 0.55)
+  part_block(0.14, 1.08, 0.19, 0.10, 0.34, 0.05, 1, 0.62, 0.26, 0.55)
+  # arms
+  leg(-0.33, 1.22, 0, 0.58, 0.14, 0 - s, r * 0.9 + h, g * 0.9, b * 0.9)
+  a = part_keep()
+  part_joint(0.33, 1.22, 0, 0 - 18 - s * 0.4 - sin((1 - p.swing) * 180) * 70 * ceiling(p.swing), 0)
+  part_block(0, -0.27, 0, 0.14, 0.58, 0.14, r * 0.9 + h, g * 0.9, b * 0.9, h)
+  if p.held > 0
+    part_joint(0, -0.52, 0.14, 0, 0)
+    part_turn(58)
+    draw_thing(p.held, 0.30)
+  end if
+  part_back(a)
+  # the head, under a hood
+  part_joint(0, 1.34, 0, 0 - p.look * 0.7, 0)
+  part_block(0, 0.20, 0.02, 0.34, 0.34, 0.34, 0.90, 0.70, 0.55, h)
+  part_block(0, 0.24, -0.05, 0.44, 0.42, 0.34, r * 1.15 + h, g * 1.15, b * 1.15, h)
+  part_block(0, 0.44, 0.02, 0.40, 0.08, 0.42, r * 1.15 + h, g * 1.15, b * 1.15, h)
+  part_block(-0.08, 0.20, 0.195, 0.06, 0.09, 0.02, 0.12, 0.08, 0.14, 0)
+  part_block(0.08, 0.20, 0.195, 0.06, 0.09, 0.02, 0.12, 0.08, 0.14, 0)
+end function
+function draw_pals =
+  loop pals
+    p = item
+    if engine_sees(p.x, p.y + 1, p.z, 1.4), draw_pal(p)
+  end loop
+end function
+
+# names over heads, and what everyone said
+function draw_together =
+  loop pals
+    p = item
+    dx = p.x - eng_px
+    dy = p.y + 2.15 - eng_py
+    dz = p.z - eng_pz
+    a = dx * eng_ahead[1] + dy * eng_ahead[2] + dz * eng_ahead[3]
+    if a > 0.5 and a < 60
+      sx = dx * eng_right[1] + dy * eng_right[2] + dz * eng_right[3]
+      sy = dx * eng_up[1] + dy * eng_up[2] + dz * eng_up[3]
+      px2 = ui_w / 2 * (1 + sx / (a * eng_lensx))
+      py2 = ui_h / 2 * (1 - sy / (a * eng_lensy))
+      size = clamp(26 - a * 0.5, 12, 22)
+      letter_size(size)
+      w = textwide(p.name) + 16
+      see_through(0.6)
+      roundbox(px2 - w / 2, py2 - size, w, size + 9, 7, panel)
+      see_through(1)
+      words_mid(px2, py2 - size + 4, size, p.name, ink)
+    end if
+  end loop
+  y = ui_h - 176
+  loop length(chat_lines)
+    i = length(chat_lines) + 1 - count
+    showing = chat_ages[i]
+    if screen = "chat", showing = 1
+    if showing > 0
+      see_through(min(1, showing) * 0.62)
+      letter_size(16)
+      roundbox(16, y - 4, textwide(chat_lines[i]) + 22, 27, 8, panel)
+      see_through(min(1, showing))
+      words(27, y, 16, chat_lines[i], ink)
+      y -= 31
+    end if
+  end loop
+  see_through(1)
+end function
+function draw_chat =
+  y = ui_h - 146
+  roundbox(16, y, min(560, ui_w - 32), 40, 10, panel)
+  mark = ""
+  if floor(clock() / 500) % 2 = 0, mark = "|"
+  words(30, y + 9, 18, chat_text + mark, ink)
+  if chat_text = "", words(38, y + 9, 18, "Say something, then press Enter", soft)
+  if chat_fresh
+    chat_fresh = no
+    return
+  end if
+  if tapped("backspace") and length(chat_text) > 0
+    if length(chat_text) = 1
+      chat_text = ""
+    else
+      chat_text = part(chat_text, 1, length(chat_text) - 1)
+    end if
+  else if length(typed()) > 0 and length(chat_text) < 100
+    chat_text = chat_text + typed()
+  end if
+  if tapped("enter") or tapped("escape")
+    if tapped("enter") and length(trim(chat_text)) > 0, net_said = trim(chat_text)
+    chat_text = ""
+    back_to_game()
+  end if
+end function
+
+function draw_join =
+  dim(0.45)
+  mid = ui_w / 2
+  y = max(20, ui_h / 2 - 200)
+  roundbox(mid - 240, y, 480, 400, 20, panel)
+  words_mid(mid, y + 22, 28, "Play together", ink)
+  kind = "survive"
+  if net_info[3] = "true", kind = "build freely"
+  words_mid(mid, y + 60, 15, net_info[2] + ",  " + kind + ",  " + net_info[4] + " here now", soft)
+  net_name = typing_box(mid - 200, y + 92, 400, 1, "Your name", net_name, 16)
+  if net_info[5] = "true", net_code = typing_box(mid - 200, y + 176, 400, 2, "The code from whoever started the server", net_code, 8)
+  if net_error != "", words_mid(mid, y + 272, 15, net_error, "#ff9f8a")
+  if button_at(mid - 200, y + 314, 250, 52, "Join", yes) or tapped("enter")
+    net_error = ""
+    net_ask = "join"
+  end if
+  if button_at(mid + 62, y + 314, 138, 52, "Back", no), screen = "title"
+end function

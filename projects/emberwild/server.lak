@@ -1,0 +1,395 @@
+# Emberwild server: one shared world that friends can dig in together. All Lakerek.
+#
+#   lakerek run server.lak                          a world on this computer
+#   lakerek run server.lak "Our world"              pick its name (each name is its own world)
+#   lakerek run server.lak "Our world" friends      people on your Wi-Fi can join, with the code it shows
+#   lakerek run server.lak "Our world" build        a new world where everyone builds freely
+#
+# Then open http://localhost:4871 and press "Play together".
+# The world is kept in the folder  worlds  next to where you started the server.
+
+import "edits.lak"
+
+port = 4871
+fixed day_secs = 960
+fixed most_guests = 12
+fixed most_news = 24000
+
+thing joining has name, code
+thing turn has id, pass, spot, said, dug, kept, upto, bed
+thing guest has id, name, pass, spot, seen, bed
+guests = [guest(0, "", "", "", 0, no)]
+guests = []
+next_id = 1
+
+world_name = "Our world"
+friends = no
+builder = no
+loop args()
+  if item = "friends"
+    friends = yes
+  else if item = "build"
+    builder = yes
+  else if length(item) > 0
+    world_name = item
+  end if
+end loop
+
+# ---- small helpers ----
+fixed name_letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _-'"
+function tidy_name t most =
+  out = ""
+  loop min(length(t), 60)
+    if name_letters has t[count] and length(out) < most, out = out + t[count]
+  end loop
+  return trim(out)
+end function
+function some_letters n from =
+  out = ""
+  loop n
+    out = out + from[random(1, length(from))]
+  end loop
+  return out
+end function
+function whole t =
+  if length(t) = 0 or length(t) > 12 or not isnumber(t), return no
+  return number(t) = floor(number(t))
+end function
+function clean_text t most = part(trim(replace(replace(t, newline, " "), "|", "/")), 1, most)
+
+world_name = tidy_name(world_name, 24)
+if world_name = "", world_name = "Our world"
+world_file = "worlds/" + world_name + ".txt"
+
+# ---- the world ----
+world_seed = random(1, 2000000000)
+world_mark = random(100000000, 2000000000)
+world_day = 0.05
+days = 0
+edits = dictionary("", "")
+stores = dictionary("", "")
+changed = no
+
+function read_world file =
+  rows = readlines(file)
+  if length(rows) < 5, return no
+  if rows[length(rows)] != "end", return no
+  loop rows
+    bits = split(item, " ")
+    k = bits[1]
+    if k = "seed", world_seed = number(bits[2])
+    if k = "mark", world_mark = number(bits[2])
+    if k = "builder", builder = bits[2] = "true"
+    if k = "day"
+      world_day = number(bits[2])
+      days = number(bits[3])
+    end if
+    if k = "edit", edits[bits[2]] = bits[3]
+    if k = "store", stores[bits[2]] = part(item, length(bits[2]) + 8, length(item))
+  end loop
+  return yes
+end function
+# everything about the world, one thing on each line
+function world_lines =
+  out = ["seed " + world_seed, "mark " + world_mark, "builder " + builder, "day " + world_day + " " + days]
+  loop keys(edits)
+    if length(item) > 0, add "edit " + item + " " + edits[item] to out
+  end loop
+  loop keys(stores)
+    if length(item) > 0 and length(stores[item]) > 0, add "store " + item + " " + stores[item] to out
+  end loop
+  return out
+end function
+function save_world =
+  loop keys(edits)
+    if length(item) > 0, edits[item] = tidy_edits(edits[item])
+  end loop
+  rows = world_lines()
+  add "end" to rows
+  all_text = join(rows, newline)
+  # two copies: if the power goes while one is being written, the other is still whole
+  save(world_file, all_text)
+  save(world_file + ".copy", all_text)
+  changed = no
+end function
+function keeper =
+  loop
+    wait 10
+    say_goodbyes()
+    if changed, save_world()
+  end loop
+end function
+
+# ---- time only passes while somebody is here ----
+last_turn = clock()
+function pass_time =
+  t = clock()
+  gone_by = (t - last_turn) / 1000
+  last_turn = t
+  if gone_by > 3 or gone_by < 0, return
+  world_day += gone_by / day_secs
+  if world_day >= 1
+    world_day -= 1
+    days += 1
+  end if
+  changed = yes
+end function
+
+# ---- news: everything that happened, in order ----
+news = [""]
+news = []
+news_by = [0]
+news_by = []
+news_start = 0
+function tell_all by what =
+  add what to news
+  add by to news_by
+  if length(news) > most_news
+    cut = floor(most_news / 2)
+    news = part(news, cut + 1, length(news))
+    news_by = part(news_by, cut + 1, length(news_by))
+    news_start += cut
+  end if
+end function
+function news_end = news_start + length(news)
+
+function find_guest id pass =
+  loop guests
+    if item.id = id and item.pass = pass and id > 0, return item
+  end loop
+  refuse 401 "You're not in this world. Join it first."
+end function
+function say_goodbyes =
+  keep = [guest(0, "", "", "", 0, no)]
+  keep = []
+  loop guests
+    if clock() - item.seen < 12000
+      add item to keep
+    else
+      tell_all(0, "say {item.name} left")
+      print("-", item.name, "left")
+    end if
+  end loop
+  guests = keep
+end function
+
+function take_dug g t =
+  if length(t) = 0, return
+  many = 0
+  loop split(t, ";")
+    bits = split(item, " ")
+    if length(bits) = 3 and many < 6000
+      many += 1
+      spot = split(bits[1], ",")
+      if length(spot) = 2 and whole(bits[2]) and whole(bits[3])
+        i = number(bits[2])
+        b = number(bits[3])
+        if whole(spot[1]) and whole(spot[2]) and i > 256 and i <= 28672 and b >= 0 and b < 100
+          k = number(spot[1]) + "," + number(spot[2])
+          if edits has k
+            edits[k] = edits[k] + i + ":" + b + ";"
+          else
+            edits[k] = i + ":" + b + ";"
+          end if
+          tell_all(g.id, "dug " + k + " " + i + " " + b)
+          changed = yes
+        end if
+      end if
+    end if
+  end loop
+end function
+function good_list t =
+  l = split(t, ",")
+  if length(l) != 3 and length(l) != 27, return no
+  loop l
+    if not whole(item), return no
+  end loop
+  return yes
+end function
+# trunks and kilns: what's inside, or "gone" when one is broken
+function take_kept g t =
+  if length(t) = 0, return
+  loop split(t, ";")
+    bits = split(item, " ")
+    if length(bits) >= 2 and length(bits[1]) < 40
+      spot = split(bits[1], ",")
+      if length(spot) = 3 and whole(spot[1]) and whole(spot[2]) and whole(spot[3])
+        if bits[2] = "gone"
+          stores[bits[1]] = ""
+          tell_all(g.id, "store " + bits[1] + " gone")
+          changed = yes
+        else if length(bits) = 5 and (bits[2] = "2" or bits[2] = "3")
+          if good_list(bits[3]) and good_list(bits[4]) and good_list(bits[5])
+            stores[bits[1]] = part(item, length(bits[1]) + 2, length(item))
+            tell_all(g.id, "store " + item)
+            changed = yes
+          end if
+        end if
+      end if
+    end if
+  end loop
+end function
+# where somebody is: across up forward turn look held swing hurt
+function good_spot t =
+  bits = split(t, " ")
+  if length(bits) != 8 or length(t) > 120, return no
+  loop bits
+    if not isnumber(item), return no
+  end loop
+  return yes
+end function
+function all_in_bed =
+  loop guests
+    if not item.bed, return no
+  end loop
+  return length(guests) > 0
+end function
+
+# ---- what the game asks for ----
+code = ""
+if friends, code = some_letters(6, "ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
+wrong_codes = 0
+wrong_since = 0
+
+function game_page =
+  loop ["emberwild.html", "projects/emberwild/emberwild.html", "lakerek/projects/emberwild/emberwild.html"]
+    if exists(item), return load(item)
+  end loop
+  return "<h1>Make the game first</h1><p>lakerek web projects/emberwild/emberwild.lak</p>"
+end function
+page_text = game_page()
+
+# The game itself
+when get "/"
+  return html(page_text)
+end when
+
+# Which world is this?
+when get "/together"
+  say_goodbyes()
+  return join(["emberwild", world_name, text(builder), text(length(guests)), text(friends)], "|")
+end when
+
+# Come in: sends back everything that has changed in the world
+when post "/join" joining j
+  if friends
+    if clock() - wrong_since > 60000
+      wrong_since = clock()
+      wrong_codes = 0
+    end if
+    if wrong_codes >= 10, refuse 429 "Too many wrong codes. Wait a minute, then try again."
+    if upper(trim(j.code)) != code
+      wrong_codes += 1
+      refuse 403 "That isn't the code. Ask whoever started the server."
+    end if
+  end if
+  say_goodbyes()
+  if length(guests) >= most_guests, refuse 403 "This world is full."
+  base = tidy_name(j.name, 16)
+  if base = "", base = "Friend"
+  name = base
+  k = 2
+  loop
+    taken = no
+    loop guests
+      if lower(item.name) = lower(name), taken = yes
+    end loop
+    loopend if not taken
+    name = base + " " + k
+    k += 1
+  end loop
+  g = guest(next_id, name, some_letters(32, "abcdefghijkmnpqrstuvwxyz23456789"), "", clock(), no)
+  next_id += 1
+  pass_time()
+  tell_all(0, "say {name} joined")
+  add g to guests
+  print("+", name, "joined")
+  rows = ["you {g.id} {g.pass} {name}", "name {world_name}", "upto {news_end()}"]
+  loop world_lines()
+    add item to rows
+  end loop
+  return join(rows, newline)
+end when
+
+# A few times a second: what I did, and what did everyone else do?
+when post "/turn" turn t
+  g = find_guest(t.id, t.pass)
+  g.seen = clock()
+  g.bed = t.bed = "yes"
+  if good_spot(t.spot), g.spot = t.spot
+  take_dug(g, t.dug)
+  take_kept(g, t.kept)
+  said = clean_text(t.said, 120)
+  if length(said) > 0, tell_all(0, "say {g.name}: {said}")
+  pass_time()
+  if world_day > 0.45 and all_in_bed()
+    if world_day > 0.3, days += 1
+    world_day = 0.02
+    loop guests
+      item.bed = no
+    end loop
+    tell_all(0, "say Good morning")
+  end if
+  if t.upto < news_start, refuse 409 "Too far behind. Join again."
+  rows = ["day {world_day} {days}"]
+  loop guests
+    if item.id != g.id and length(item.spot) > 0, add "at {item.id} {item.spot} {item.name}" to rows
+  end loop
+  from = t.upto - news_start
+  loop length(news) - from
+    i = from + count
+    loopend if count > 4000
+    if news_by[i] != g.id, add news[i] to rows
+    upto = news_start + i
+  end loop
+  if length(news) <= from, upto = news_end()
+  add "upto {upto}" to rows
+  return join(rows, newline)
+end when
+
+# Say you're leaving
+when post "/leave" turn t
+  g = find_guest(t.id, t.pass)
+  g.seen = 0
+  say_goodbyes()
+  if changed, save_world()
+  return "bye"
+end when
+
+test "the server"
+  save_to = world_file
+  world_file = "worlds/just a test.txt"
+  me = visit("POST /join", joining("Sam|<b>", code))
+  first_row = split(split(me, newline)[1], " ")
+  expect first_row[4] = "Samb"
+  my_id = number(first_row[2])
+  my_pass = first_row[3]
+  you = split(split(visit("POST /join", joining("Samb", code)), newline)[1], " ")
+  expect you[4] + " " + you[5] = "Samb 2"
+  answer = visit("POST /turn", turn(my_id, my_pass, "1 2 3 4 5 6 0 0", "hello", "0,0 300 4;0,0 99999 4;bad;-1,2 500 3", "1,2,3 3 0,0,105 0,0,2 0,0,0", 0, "no"))
+  expect answer has "say Samb: hello"
+  expect not (answer has "dug 0,0 300 4")
+  answer = visit("POST /turn", turn(number(you[2]), you[3], "9 9 9 0 0 0 0 0", "", "", "", 0, "no"))
+  expect answer has "dug 0,0 300 4" and answer has "dug -1,2 500 3" and not (answer has "99999")
+  expect answer has "store 1,2,3 3 0,0,105 0,0,2 0,0,0"
+  expect answer has "at {my_id} 1 2 3 4 5 6 0 0 Samb"
+  expect visit("POST /turn", turn(my_id, "wrong", "", "", "", "", 0, "no")) has "Join it first"
+  world_file = save_to
+end test
+
+if exists(world_file)
+  if not read_world(world_file)
+    print("That world's file isn't whole, so I'm using its copy.")
+    if not read_world(world_file + ".copy"), print("The copy isn't whole either. Starting it again from its seed.")
+  end if
+else
+  save_world()
+end if
+print("Emberwild: " + world_name)
+if friends, print("The code to join is  " + code)
+start keeper()
+if friends
+  serve port, everyone
+else
+  serve port
+end if

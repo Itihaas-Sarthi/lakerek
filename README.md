@@ -375,7 +375,7 @@ The size of a ball, cone or tube is from its middle to its edge. See `examples/s
 
 ### Big browser games
 These need a browser (`lakerek run` opens one, `lakerek web` makes the page). They're for games
-that fill the whole screen, or make their own 3D, pictures and sounds.
+that fill the whole screen, or make their own 3D, pictures and sounds. `projects/emberwild` uses all of them.
 
 | word | what it does |
 |---|---|
@@ -520,6 +520,10 @@ end loop
 In `projects/`:
 - `star_patrol.lak`: space shooter. Arrows to move, space to shoot, enter to play again.
 - `cubiland.lak`: a 3D block world. W A S D walk, arrows look, space jump, left click dig, right click place, 1 to 6 pick a block, P save.
+- `emberwild/`: a big 3D block world to dig, build, farm and survive in, with its own engine, creatures, sounds and
+  worlds that go on forever. `lakerek run projects/emberwild/emberwild.lak`. No Rust yet? Download `emberwild.html` and open it.
+  To share a world, run its server: `lakerek run projects/emberwild/server.lak`, then open http://localhost:4871.
+  That only answers your own computer. Add `"Our world" friends` at the end to let others on your Wi-Fi join with a code.
 
 ### Python libraries
 ```

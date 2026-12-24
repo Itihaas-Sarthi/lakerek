@@ -1,0 +1,942 @@
+# Emberwild: you. Walking, swimming, digging, building, eating
+
+builder = no         # builder worlds: endless blocks, flying, nothing hurts
+me_x = 8.5
+me_y = 70
+me_z = 8.5
+me_vx = 0
+me_vy = 0
+me_vz = 0
+me_turn = 30
+me_look = -8
+me_ground = no
+me_wet = no
+me_head_wet = no
+me_fly = no
+me_health = 20
+me_food = 20
+me_air = 10
+me_tired = 0
+me_hurt = 0
+me_heal = 0
+me_fell = 0
+me_step = 0
+me_bob = 0
+me_dead = no
+me_why = ""
+home_x = 8.5
+home_y = 70
+home_z = 8.5
+wide_view = 74
+view_now = 74
+mouse_speed = 0.11
+jump_time = 0
+note_text = ""
+note_time = 0
+swing = 0
+eating = 0
+place_wait = 0
+function tell what =
+  note_text = what
+  note_time = 3.5
+end function
+
+function low_top b =
+  if b = 46, return 0.44
+  if b_shape[b + 1] = 7, return 0.94
+  return 1
+end function
+# does a body with its feet here bump into anything? w = half its width
+function bumps x y z w h =
+  x1 = floor(x - w)
+  z1 = floor(z - w)
+  y1 = floor(y)
+  loop floor(y + h) - y1 + 1
+    by = y1 + count - 1
+    loop floor(z + w) - z1 + 1
+      bz = z1 + count - 1
+      loop floor(x + w) - x1 + 1
+        b = block_at(x1 + count - 1, by, bz)
+        if b_solid[b + 1] = 1
+          if y < by + low_top(b), return yes
+        end if
+      end loop
+    end loop
+  end loop
+  return no
+end function
+function open_ground x z =
+  y = world_top - 2
+  loop
+    loopend if y < 2
+    if is_solid(x, y - 1, z) and b_shape[block_at(x, y - 1, z) + 1] != 4, return y
+    if is_water(block_at(x, y - 1, z)), return y
+    y -= 1
+  end loop
+  return y
+end function
+
+# if you're inside something (leaves over a spawn point, say), rise until you're not
+function climb_free =
+  loop
+    loopend if not bumps(me_x, me_y, me_z, 0.3, 1.75) or me_y > world_top
+    me_y = floor(me_y) + 1
+  end loop
+  me_fell = me_y
+end function
+
+function hurt_me n why =
+  if builder or me_dead or me_hurt > 0.25, return
+  me_health -= n
+  me_hurt = 0.5
+  sound_me(snd_hurt, 0.8, 1)
+  if me_health <= 0
+    me_health = 0
+    me_dead = yes
+    me_why = why
+  end if
+end function
+
+# how far up a low step is (paths and half blocks), or 0 if it's too high to walk onto
+function low_step x z =
+  loop [0.061, 0.441, 0.501, 0.561]
+    if not bumps(x, me_y + item, z, 0.3, 1.75), return item
+  end loop
+  return 0
+end function
+# the eyes follow the body smoothly: up steps, and down when sneaking
+eye_drop = 0
+eye_now = 1.6
+bob_now = 0
+function eyes_step dt =
+  eye_drop = eye_drop * power(0.5, dt / 0.045)
+  eye_now += (eye_high() - eye_now) * min(1, dt * 14)
+  want = 0
+  if me_ground and not me_fly, want = min(1, sqrt(me_vx * me_vx + me_vz * me_vz) / 4.5)
+  bob_now += (want - bob_now) * min(1, dt * 9)
+end function
+function eye_at = me_y + eye_now - eye_drop
+function move_me dt =
+  # one small step at a time, so nobody falls through the floor
+  s = sin(me_turn)
+  c = cos(me_turn)
+  fx = 0
+  fz = 0
+  if screen = ""
+    if pressed w, fz += 1
+    if pressed s, fz -= 1
+    if pressed a, fx -= 1
+    if pressed d, fx += 1
+  end if
+  long = sqrt(fx * fx + fz * fz)
+  if long > 0
+    fx = fx / long
+    fz = fz / long
+  end if
+  run = running and fz > 0 and (me_food > 5 or builder)
+  slow = pressed("shift") and screen = "" and not me_fly
+  speed = 4.5
+  if run, speed = 6.6
+  if slow, speed = 1.7
+  if me_wet, speed = 2.9
+  if me_wet and run, speed = 4.2
+  if me_fly, speed = 11
+  if me_fly and run, speed = 21
+  if eating > 0, speed = speed * 0.45
+  wx = (fx * c + fz * s) * speed
+  wz = (fz * c - fx * s) * speed
+  grip = 3.2
+  if me_ground, grip = 13
+  if me_wet, grip = 5
+  if me_fly, grip = 7
+  k = min(1, grip * dt)
+  me_vx += (wx - me_vx) * k
+  me_vz += (wz - me_vz) * k
+  up = pressed("space") and screen = ""
+  if me_fly
+    want = 0
+    if up, want = 9
+    if pressed("shift") and screen = "", want = -9
+    me_vy += (want - me_vy) * min(1, 10 * dt)
+  else if me_wet
+    me_vy += (-2.2 - me_vy) * min(1, 2.4 * dt)
+    if up, me_vy += (3.6 - me_vy) * min(1, 7 * dt)
+  else
+    me_vy = max(me_vy - 27 * dt, -55)
+    if up and me_ground
+      me_vy = 8.7
+      me_ground = no
+      if run, me_tired += 0.06
+    end if
+  end if
+  # sneaking keeps you on the edge
+  nx = me_x + me_vx * dt
+  if not land_made(nx, me_z), nx = me_x
+  step_up = 0
+  if slow and me_ground and not bumps(nx, me_y - 0.6, me_z, 0.3, 0.5), nx = me_x
+  if bumps(nx, me_y, me_z, 0.3, 1.75)
+    if me_ground, step_up = low_step(nx, me_z)
+    if step_up > 0
+      me_y += step_up
+      eye_drop += step_up
+      me_x = nx
+    else
+      # right up against it
+      edge = floor(nx + 0.3) - 0.301
+      if me_vx < 0, edge = ceiling(nx - 0.3) + 0.301
+      if abs(edge - me_x) < 0.4 and not bumps(edge, me_y, me_z, 0.3, 1.75), me_x = edge
+      # climb out of water
+      if me_wet and up and not bumps(nx, me_y + 1.1, me_z, 0.3, 1.2), me_vy = 6.2
+      me_vx = 0
+    end if
+  else
+    me_x = nx
+  end if
+  nz = me_z + me_vz * dt
+  if not land_made(me_x, nz), nz = me_z
+  if slow and me_ground and not bumps(me_x, me_y - 0.6, nz, 0.3, 0.5), nz = me_z
+  if bumps(me_x, me_y, nz, 0.3, 1.75)
+    step_up = 0
+    if me_ground, step_up = low_step(me_x, nz)
+    if step_up > 0
+      me_y += step_up
+      eye_drop += step_up
+      me_z = nz
+    else
+      edge = floor(nz + 0.3) - 0.301
+      if me_vz < 0, edge = ceiling(nz - 0.3) + 0.301
+      if abs(edge - me_z) < 0.4 and not bumps(me_x, me_y, edge, 0.3, 1.75), me_z = edge
+      if me_wet and up and not bumps(me_x, me_y + 1.1, nz, 0.3, 1.2), me_vy = 6.2
+      me_vz = 0
+    end if
+  else
+    me_z = nz
+  end if
+  was_ground = me_ground
+  me_ground = no
+  ny = me_y + me_vy * dt
+  if bumps(me_x, ny, me_z, 0.3, 1.75)
+    if me_vy < 0
+      # settle exactly on top
+      by = floor(ny + 0.001)
+      top = ceiling(ny)
+      if not bumps(me_x, by + 0.44, me_z, 0.3, 1.75) and by + 0.44 <= me_y + 0.001, top = by + 0.44
+      if not bumps(me_x, by + 0.94, me_z, 0.3, 1.75) and by + 0.94 <= me_y + 0.001 and top > by + 0.94, top = by + 0.94
+      if not bumps(me_x, by + 0.44, me_z, 0.3, 1.75) and by + 0.44 <= me_y + 0.001, top = by + 0.44
+      if top <= me_y + 0.001, me_y = top
+      me_ground = yes
+      if not was_ground
+        fell = me_fell - me_y
+        if fell > 3.6 and not me_wet, hurt_me(floor(fell - 2.6), "You fell too far")
+        if fell > 0.8, step_sound(0.9)
+      end if
+      if me_fly, me_fly = no
+    end if
+    me_vy = 0
+  else
+    me_y = ny
+  end if
+  if me_ground or me_wet or me_fly or me_vy > 0, me_fell = me_y
+  if me_y < -20, hurt_me(99, "You fell out of the world")
+  # wet feet, wet head
+  feet = block_at(floor(me_x), floor(me_y + 0.4), floor(me_z))
+  was = me_wet
+  me_wet = is_water(feet)
+  if me_wet and not was and me_vy < -4, sound_me(snd_splash, 0.8, 1)
+  head = block_at(floor(me_x), floor(me_y + 1.6), floor(me_z))
+  me_head_wet = is_water(head) and me_y + 1.6 - floor(me_y + 1.6) < 0.87
+  if feet = 48 or head = 48, hurt_me(4, "You sat in magma")
+  walked = sqrt(me_vx * me_vx + me_vz * me_vz) * dt
+  if me_ground
+    me_step += walked
+    me_bob += walked
+    if me_step > 2.1
+      me_step = 0
+      step_sound(0.45)
+    end if
+  end if
+  if run, me_tired += dt * 0.045
+end function
+running = no
+function step_sound loud =
+  b = block_at(floor(me_x), floor(me_y - 0.1), floor(me_z))
+  speed = 1
+  if b = 1 or b = 51 or b = 27 or b = 2, speed = 0.8
+  if b = 3 or b = 4 or b = 30 or b = 50, speed = 1.7
+  if b >= 8 and b <= 16, speed = 1.3
+  if b = 5, speed = 0.6
+  sound_me(snd_step, loud * 0.5, speed + random(-10, 10) / 100)
+end function
+
+function body_needs dt =
+  if builder
+    me_health = 20
+    me_food = 20
+    me_air = 10
+    return
+  end if
+  me_tired += dt * 0.006
+  if me_tired > 1
+    me_tired -= 1
+    if me_food > 0, me_food -= 1
+  end if
+  me_heal += dt
+  if me_heal > 3.5
+    me_heal = 0
+    if me_food > 15 and me_health < 20
+      me_health += 1
+      me_tired += 0.45
+    end if
+    if me_food = 0 and me_health > 2, hurt_me(1, "You ran out of food")
+  end if
+  if me_head_wet
+    me_air -= dt * 0.75
+    if me_air < 0
+      me_air = 1.2
+      hurt_me(2, "You ran out of air")
+    end if
+  else
+    me_air = min(10, me_air + dt * 5)
+  end if
+end function
+
+# ---- what you're pointing at ----
+aim_on = no
+aim_x = 0
+aim_y = 0
+aim_z = 0
+aim_nx = 0
+aim_ny = 0
+aim_nz = 0
+aim_far = 99
+# walks along a line, block by block. wet: stop at water too
+function look_for x y z dx dy dz reach wet =
+  aim_on = no
+  bx = floor(x)
+  by = floor(y)
+  bz = floor(z)
+  sx = 1
+  sy = 1
+  sz = 1
+  if dx < 0, sx = -1
+  if dy < 0, sy = -1
+  if dz < 0, sz = -1
+  ix = 999999
+  iy = 999999
+  iz = 999999
+  if abs(dx) > 0.000001, ix = abs(1 / dx)
+  if abs(dy) > 0.000001, iy = abs(1 / dy)
+  if abs(dz) > 0.000001, iz = abs(1 / dz)
+  tx = (bx + 1 - x) * ix
+  if sx < 0, tx = (x - bx) * ix
+  ty = (by + 1 - y) * iy
+  if sy < 0, ty = (y - by) * iy
+  tz = (bz + 1 - z) * iz
+  if sz < 0, tz = (z - bz) * iz
+  t = 0
+  loop 200
+    b = block_at(bx, by, bz)
+    if b > 0 and (b_shape[b + 1] != 3 or (wet and b = 6))
+      if by < world_top and by >= 0
+        aim_on = yes
+        aim_x = bx
+        aim_y = by
+        aim_z = bz
+        aim_far = t
+        return yes
+      end if
+    end if
+    aim_nx = 0
+    aim_ny = 0
+    aim_nz = 0
+    if tx < ty and tx < tz
+      t = tx
+      tx += ix
+      bx += sx
+      aim_nx = 0 - sx
+    else if ty < tz
+      t = ty
+      ty += iy
+      by += sy
+      aim_ny = 0 - sy
+    else
+      t = tz
+      tz += iz
+      bz += sz
+      aim_nz = 0 - sz
+    end if
+    if t > reach, return no
+  end loop
+  return no
+end function
+function aim_ahead reach wet = look_for(me_x, eye_at(), me_z, eng_ahead[1], eng_ahead[2], eng_ahead[3], reach, wet)
+function eye_high =
+  if pressed("shift") and not me_fly and screen = "", return 1.42
+  return 1.6
+end function
+
+# ---- things lying on the ground ----
+thing drop has x, y, z, vx, vy, vz, id, n, wear, age
+drops = [drop(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)]
+drops = []
+function drop_thing x y z id n wear =
+  if id > 0 and n > 0, add drop(x, y, z, random(-20, 20) / 14, random(20, 34) / 10, random(-20, 20) / 14, id, n, wear, 0) to drops
+end function
+function drops_step dt =
+  keep = [drop(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)]
+  keep = []
+  loop drops
+    d = item
+    d.age = d.age + dt
+    dx = me_x - d.x
+    dy = me_y + 0.7 - d.y
+    dz = me_z - d.z
+    far = sqrt(dx * dx + dy * dy + dz * dz)
+    gone = d.age > 300 or d.y < -10
+    if far < 2.1 and d.age > 0.6 and not me_dead
+      d.vx = dx * 7
+      d.vy = dy * 7
+      d.vz = dz * 7
+      if far < 0.75
+        left = bag_add(d.id, d.n, d.wear)
+        if left < d.n, sound_me(snd_pop, 0.5, 0.9 + random(0, 30) / 100)
+        d.n = left
+        if left = 0, gone = yes
+      end if
+      d.x = d.x + d.vx * dt
+      d.y = d.y + d.vy * dt
+      d.z = d.z + d.vz * dt
+    else
+      d.vy = max(-20, d.vy - 20 * dt)
+      if is_water(block_at(floor(d.x), floor(d.y + 0.2), floor(d.z))), d.vy = min(d.vy + 34 * dt, 1.2)
+      if not bumps(d.x + d.vx * dt, d.y, d.z, 0.12, 0.25), d.x = d.x + d.vx * dt
+      if not bumps(d.x, d.y, d.z + d.vz * dt, 0.12, 0.25), d.z = d.z + d.vz * dt
+      if bumps(d.x, d.y + d.vy * dt, d.z, 0.12, 0.25)
+        d.vy = 0
+        d.vx = d.vx * max(0, 1 - 9 * dt)
+        d.vz = d.vz * max(0, 1 - 9 * dt)
+      else
+        d.y = d.y + d.vy * dt
+      end if
+    end if
+    if not gone, add d to keep
+  end loop
+  drops = keep
+end function
+
+# ---- little bits that fly off ----
+thing spark has x, y, z, vx, vy, vz, life, r, g, b, size, heavy
+sparks = [spark(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)]
+sparks = []
+pic_r = [0]
+pic_g = [0]
+pic_b = [0]
+function picture_colours =
+  pic_r = fill(art_count, 0)
+  pic_g = fill(art_count, 0)
+  pic_b = fill(art_count, 0)
+  loop art_count
+    k = count
+    n = 0
+    r = 0
+    g = 0
+    b = 0
+    loop 256
+      i = (k - 1) * 4096 + (count - 1) * 16
+      if art_all[i + 4] > 100
+        n += 1
+        r += art_all[i + 1]
+        g += art_all[i + 2]
+        b += art_all[i + 3]
+      end if
+    end loop
+    n = max(n, 1) * 255
+    pic_r[k] = r / n
+    pic_g[k] = g / n
+    pic_b[k] = b / n
+  end loop
+end function
+function burst x y z layer many speed =
+  loop many
+    if length(sparks) < 260
+      k = 0.75 + random(0, 45) / 100
+      add spark(x + random(-40, 40) / 100, y + random(-40, 40) / 100, z + random(-40, 40) / 100, random(-100, 100) / 100 * speed, random(0, 160) / 100 * speed, random(-100, 100) / 100 * speed, 0.4 + random(0, 50) / 100, pic_r[layer + 1] * k, pic_g[layer + 1] * k, pic_b[layer + 1] * k, 0.05 + random(0, 6) / 100, 14) to sparks
+    end if
+  end loop
+end function
+function glow_burst x y z r g b many speed =
+  loop many
+    if length(sparks) < 260, add spark(x, y, z, random(-100, 100) / 100 * speed, random(-60, 160) / 100 * speed, random(-100, 100) / 100 * speed, 0.5 + random(0, 70) / 100, r, g, b, 0.05, 1) to sparks
+  end loop
+end function
+function sparks_step dt =
+  keep = [spark(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)]
+  keep = []
+  loop sparks
+    p = item
+    p.life = p.life - dt
+    if p.life > 0
+      p.vy = p.vy - p.heavy * dt
+      nx = p.x + p.vx * dt
+      ny = p.y + p.vy * dt
+      nz = p.z + p.vz * dt
+      if b_solid[block_at(floor(nx), floor(ny), floor(nz)) + 1] = 1
+        p.vx = p.vx * 0.4
+        p.vz = p.vz * 0.4
+        p.vy = 0
+      else
+        p.x = nx
+        p.y = ny
+        p.z = nz
+      end if
+      add p to keep
+    end if
+  end loop
+  sparks = keep
+end function
+
+# ---- digging ----
+dig_x = 0
+dig_y = -1
+dig_z = 0
+dig_done = 0
+dig_tick = 0
+function dig_secs b =
+  hard = b_hard[b + 1]
+  id = held_id()
+  k = thing_kind(id)
+  p = thing_power(id)
+  need = b_tier[b + 1]
+  want = b_tool[b + 1]
+  if want > 0 and k = want
+    fast = [2.3, 4.2, 6, 8.5, 12]
+    if p < need, return hard * 2.6
+    return hard / fast[p] * 1.5
+  end if
+  if need > 0, return hard * 3.4
+  return hard * 0.9
+end function
+function can_take b =
+  need = b_tier[b + 1]
+  if need = 0, return yes
+  id = held_id()
+  return thing_kind(id) = b_tool[b + 1] and thing_power(id) >= need
+end function
+decay_x = [0]
+decay_x = []
+decay_y = [0]
+decay_y = []
+decay_z = [0]
+decay_z = []
+function break_block x y z by_hand =
+  b = block_at(x, y, z)
+  if b = 0 or b = 7, return
+  layer = b_side[b + 1]
+  set_block(x, y, z, 0)
+  burst(x + 0.5, y + 0.5, z + 0.5, layer, 14, 2.2)
+  sound_at(snd_break, x + 0.5, y + 0.5, z + 0.5, 0.8, 0.85 + random(0, 30) / 100)
+  if by_hand and not builder and can_take(b)
+    d = b_drop[b + 1]
+    n = 1
+    if b = 19 and random(1, 3) = 1, n = 2
+    if b = 45
+      n = random(2, 3)
+      drop_thing(x + 0.5, y + 0.4, z + 0.5, 114, random(1, 3), 0)
+    end if
+    if b = 37, drop_thing(x + 0.5, y + 0.4, z + 0.5, 112, random(1, 3), 0)
+    drop_thing(x + 0.5, y + 0.4, z + 0.5, d, n, 0)
+    if (b = 33 or b = 52) and random(1, 7) = 1, drop_thing(x + 0.5, y + 0.4, z + 0.5, 113, 1, 0)
+    if b_shape[b + 1] = 4, leaf_drops(x, y, z, b)
+  end if
+  if b = 26 or b = 25 or b = 47
+    place = x + "," + y + "," + z
+    s = find_store(place)
+    if b = 47 and s = bag
+      s = new_store(place, 2, 27)
+      fill_old_trunk(s)
+    end if
+    if s != bag
+      ids = s.ids
+      ns = s.ns
+      wears = s.wears
+      loop length(ids)
+        if ids[count] > 0, drop_thing(x + 0.5, y + 0.5, z + 0.5, ids[count], ns[count], wears[count])
+      end loop
+      lose_store(place)
+    end if
+    if net_on, net_kept = net_kept + place + " gone;"
+  end if
+  settle_around(x, y, z)
+  # leaves with no log near them fall apart
+  if b = 8 or b = 11 or b = 14
+    loop 343
+      dx = (count - 1) % 7 - 3
+      dy = floor((count - 1) / 7) % 7 - 3
+      dz = floor((count - 1) / 49) - 3
+      if b_shape[block_at(x + dx, y + dy, z + dz) + 1] = 4 and length(decay_x) < 900
+        add x + dx to decay_x
+        add y + dy to decay_y
+        add z + dz to decay_z
+      end if
+    end loop
+  end if
+end function
+function leaf_drops x y z b =
+  r = random(1, 100)
+  k = 38
+  if b = 12 or b = 49, k = 39
+  if b = 15, k = 40
+  if r < 7, drop_thing(x + 0.5, y + 0.4, z + 0.5, k, 1, 0)
+  if r > 95, drop_thing(x + 0.5, y + 0.4, z + 0.5, 101, random(1, 2), 0)
+end function
+function decay_step =
+  many = min(3, length(decay_x))
+  loop many
+    i = random(1, length(decay_x))
+    x = decay_x[i]
+    y = decay_y[i]
+    z = decay_z[i]
+    last = length(decay_x)
+    decay_x[i] = decay_x[last]
+    decay_y[i] = decay_y[last]
+    decay_z[i] = decay_z[last]
+    decay_x = part(decay_x, 1, last - 1)
+    decay_y = part(decay_y, 1, last - 1)
+    decay_z = part(decay_z, 1, last - 1)
+    b = block_at(x, y, z)
+    if b_shape[b + 1] = 4 and not log_near(x, y, z)
+      set_block(x, y, z, 0)
+      burst(x + 0.5, y + 0.5, z + 0.5, b_side[b + 1], 3, 1)
+      if not builder, leaf_drops(x, y, z, b)
+      # its neighbours may have been held up by the same log
+      loop 6
+        if b_shape[block_at(x + side_x[count], y + side_y[count], z + side_z[count]) + 1] = 4 and length(decay_x) < 900
+          add x + side_x[count] to decay_x
+          add y + side_y[count] to decay_y
+          add z + side_z[count] to decay_z
+        end if
+      end loop
+    end if
+  end loop
+end function
+function log_near x y z =
+  loop 7
+    dy = count - 4
+    loop 7
+      dx = count - 4
+      loop 7
+        b = block_at(x + dx, y + dy, z + count - 4)
+        if b = 8 or b = 11 or b = 14, return yes
+      end loop
+    end loop
+  end loop
+  return no
+end function
+# plants need ground, sand falls, water flows in
+function settle_around x y z =
+  up = block_at(x, y + 1, z)
+  if b_shape[up + 1] = 2 or up = 18
+    if b_solid[block_at(x, y, z) + 1] = 0, break_block(x, y + 1, z, yes)
+  end if
+  if up = 5 and water_can_enter(block_at(x, y, z))
+    low = y
+    loop
+      loopend if low < 2
+      loopend if not water_can_enter(block_at(x, low - 1, z))
+      low -= 1
+    end loop
+    set_block(x, y + 1, z, 0)
+    set_block(x, low, z, 5)
+    burst(x + 0.5, y + 0.5, z + 0.5, b_side[6], 6, 1)
+    settle_around(x, y + 1, z)
+  end if
+  flow_around(x, y, z)
+end function
+
+function dig_step dt =
+  if not aim_on or not click()
+    dig_done = 0
+    return
+  end if
+  if aim_x != dig_x or aim_y != dig_y or aim_z != dig_z
+    dig_x = aim_x
+    dig_y = aim_y
+    dig_z = aim_z
+    dig_done = 0
+  end if
+  b = block_at(aim_x, aim_y, aim_z)
+  if b = 7, return
+  if swing <= 0, swing = 1
+  if place_wait > 0, return
+  if builder
+    break_block(aim_x, aim_y, aim_z, yes)
+    place_wait = 0.2
+    return
+  end if
+  dig_done += dt / max(0.05, dig_secs(b))
+  dig_tick -= dt
+  if dig_tick <= 0
+    dig_tick = 0.22
+    sound_at(snd_dig, aim_x + 0.5, aim_y + 0.5, aim_z + 0.5, 0.55, 0.8 + random(0, 30) / 100)
+    burst(aim_x + 0.5 + aim_nx * 0.52, aim_y + 0.5 + aim_ny * 0.52, aim_z + 0.5 + aim_nz * 0.52, b_side[b + 1], 2, 1.2)
+  end if
+  if dig_done >= 1
+    hard = b_hard[b + 1]
+    break_block(aim_x, aim_y, aim_z, yes)
+    if hard > 0.1 and wear_held(1), tell("Your tool broke")
+    me_tired += 0.012
+    dig_done = 0
+    place_wait = 0.06
+  end if
+end function
+
+# ---- right click: use, place, eat, shoot ----
+grow_x = [0]
+grow_x = []
+grow_y = [0]
+grow_y = []
+grow_z = [0]
+grow_z = []
+function will_grow x y z =
+  if length(grow_x) < 3000
+    add x to grow_x
+    add y to grow_y
+    add z to grow_z
+  end if
+end function
+function open_store x y z kind size =
+  place = x + "," + y + "," + z
+  s = find_store(place)
+  if s = bag
+    s = new_store(place, kind, size)
+    add s to stores
+  end if
+  return s
+end function
+function use_step dt =
+  if place_wait > 0, place_wait -= dt
+  id = held_id()
+  if not rightclick()
+    eating = 0
+    return
+  end if
+  # food
+  if thing_kind(id) = 5 and me_food < 20
+    eating += dt
+    if floor(eating * 5) != floor((eating - dt) * 5), sound_me(snd_eat, 0.5, 0.9 + random(0, 30) / 100)
+    if eating > 1.3
+      eating = 0
+      me_food = min(20, me_food + i_food[id - 99])
+      use_held()
+      sound_me(snd_pop, 0.4, 0.6)
+    end if
+    return
+  end if
+  if place_wait > 0, return
+  if id = 171
+    place_wait = 0.45
+    if builder or bag_count(4) > 0
+      if not builder, bag_take(4, 1)
+      shoot(me_x, me_y + 1.5, me_z, eng_ahead[1] * 27, eng_ahead[2] * 27 + 1.5, eng_ahead[3] * 27, yes)
+      sound_me(snd_whoosh, 0.9, 1)
+      swing = 1
+      if wear_held(1), tell("Your sling broke")
+    else
+      tell("A sling needs rubble to throw")
+    end if
+    return
+  end if
+  if id = 172 and aim_ahead(5, yes)
+    if block_at(aim_x, aim_y, aim_z) = 6
+      set_block(aim_x, aim_y, aim_z, 0)
+      flow_around(aim_x, aim_y, aim_z)
+      swap_held(173)
+      sound_me(snd_splash, 0.4, 1.5)
+      place_wait = 0.3
+      return
+    end if
+  end if
+  if not aim_ahead(5, no), return
+  b = block_at(aim_x, aim_y, aim_z)
+  if not pressed("shift")
+    if b = 24
+      open_screen("bench")
+      return
+    end if
+    if b = 25
+      screen_store = open_store(aim_x, aim_y, aim_z, 3, 3)
+      open_screen("kiln")
+      return
+    end if
+    if b = 26 or b = 47
+      screen_store = open_store(aim_x, aim_y, aim_z, 2, 27)
+      if b = 47
+        fill_old_trunk(screen_store)
+        set_block(aim_x, aim_y, aim_z, 26)
+      end if
+      open_screen("trunk")
+      return
+    end if
+    if b = 37
+      set_block(aim_x, aim_y, aim_z, 36)
+      will_grow(aim_x, aim_y, aim_z)
+      drop_thing(aim_x + 0.5, aim_y + 0.6, aim_z + 0.5, 112, random(2, 4), 0)
+      sound_me(snd_place, 0.6, 1.6)
+      place_wait = 0.3
+      swing = 1
+      return
+    end if
+    if b = 46
+      home_x = me_x
+      home_y = me_y
+      home_z = me_z
+      place_wait = 0.5
+      if eng_night > 0.3
+        if foe_near(9)
+          tell("You can't sleep with something so close")
+        else
+          sleep_time = 2.4
+        end if
+      else
+        tell("You'll wake up here from now on. You can sleep when it's dark.")
+      end if
+      return
+    end if
+  end if
+  # a shovel turns turf into a field
+  if thing_kind(id) = 3 and (b = 1 or b = 2 or b = 51) and aim_ny = 1 and not is_solid(aim_x, aim_y + 1, aim_z)
+    set_block(aim_x, aim_y, aim_z, 41)
+    sound_me(snd_dig, 0.8, 0.8)
+    place_wait = 0.3
+    swing = 1
+    if wear_held(1), tell("Your tool broke")
+    return
+  end if
+  if id = 113
+    if b = 41 and block_at(aim_x, aim_y + 1, aim_z) = 0
+      set_block(aim_x, aim_y + 1, aim_z, 42)
+      will_grow(aim_x, aim_y + 1, aim_z)
+      if not builder, use_held()
+      sound_me(snd_place, 0.4, 1.4)
+      place_wait = 0.25
+      swing = 1
+    end if
+    return
+  end if
+  px2 = aim_x + aim_nx
+  py2 = aim_y + aim_ny
+  pz2 = aim_z + aim_nz
+  if b_shape[b + 1] = 2 and b != 36
+    px2 = aim_x
+    py2 = aim_y
+    pz2 = aim_z
+  end if
+  if py2 < 1 or py2 >= world_top - 1, return
+  there = block_at(px2, py2, pz2)
+  if not (there = 0 or b_shape[there + 1] = 2 or b_shape[there + 1] = 3), return
+  if id = 173
+    set_block(px2, py2, pz2, 6)
+    flow_around(px2, py2, pz2)
+    swap_held(172)
+    sound_me(snd_splash, 0.5, 1.2)
+    place_wait = 0.3
+    return
+  end if
+  if id = 0 or id >= 100, return
+  if b_shape[id + 1] = 2 or id = 18
+    ground = block_at(px2, py2 - 1, pz2)
+    if b_solid[ground + 1] = 0, return
+    if id >= 36 and id <= 40 and not (ground = 1 or ground = 2 or ground = 51 or ground = 27)
+      tell("That needs turf or loam to grow in")
+      return
+    end if
+  end if
+  if b_solid[id + 1] = 1
+    # not where somebody stands
+    if px2 + 1 > me_x - 0.3 and px2 < me_x + 0.3 and pz2 + 1 > me_z - 0.3 and pz2 < me_z + 0.3 and py2 + 1 > me_y and py2 < me_y + 1.75, return
+    if beast_in(px2, py2, pz2), return
+  end if
+  set_block(px2, py2, pz2, id)
+  sound_at(snd_place, px2 + 0.5, py2 + 0.5, pz2 + 0.5, 0.8, 0.9 + random(0, 20) / 100)
+  if id >= 36 and id <= 40, will_grow(px2, py2, pz2)
+  if not builder, use_held()
+  settle_around(px2, py2 - 1, pz2)
+  flow_around(px2, py2, pz2)
+  swing = 1
+  place_wait = 0.22
+end function
+function swap_held id =
+  ids = bag.ids
+  if not builder, ids[slot_now] = id
+end function
+
+# every few seconds, saplings, bushes and grain get their chance
+grow_wait = 0
+function grow_step dt =
+  grow_wait -= dt
+  if grow_wait > 0 or length(grow_x) = 0, return
+  grow_wait = 1
+  keep_x = [0]
+  keep_y = [0]
+  keep_z = [0]
+  loop length(grow_x)
+    x = grow_x[count]
+    y = grow_y[count]
+    z = grow_z[count]
+    keep = yes
+    if step_of(floor(x / 16), floor(z / 16)) = 3
+      b = block_at(x, y, z)
+      bright = sun_at(x, y, z) > 8 or lamp_at(x, y, z) > 8
+      if b >= 38 and b <= 40
+        if bright and random(1, 110) = 1
+          set_block(x, y, z, 0)
+          plant_tree(x, y, z, b - 37)
+          keep = no
+        end if
+      else if b = 36
+        if random(1, 90) = 1
+          set_block(x, y, z, 37)
+          keep = no
+        end if
+      else if b >= 42 and b <= 44
+        if bright and random(1, 45) = 1, set_block(x, y, z, b + 1)
+      else
+        keep = no
+      end if
+    end if
+    if keep
+      add x to keep_x
+      add y to keep_y
+      add z to keep_z
+    end if
+  end loop
+  grow_x = part(keep_x, 2, length(keep_x))
+  grow_y = part(keep_y, 2, length(keep_y))
+  grow_z = part(keep_z, 2, length(keep_z))
+end function
+function plant_leaf x y z b =
+  if block_at(x, y, z) = 0 or b_shape[block_at(x, y, z) + 1] = 2, set_block(x, y, z, b)
+end function
+function plant_tree x y z kind =
+  h = 5 + random(0, 2)
+  if kind = 3, h = 8 + random(0, 3)
+  leaf = 6 + kind * 3
+  loop h
+    up = h - count + 1
+    wide = 0
+    if kind = 3 and up > 2, wide = (h - up) * 0.36 + 0.6
+    if kind != 3 and up > h - 3, wide = 2.4
+    s = ceiling(wide)
+    loop s * 2 + 1
+      dx = count - 1 - s
+      loop s * 2 + 1
+        dz = count - 1 - s
+        if wide > 0 and dx * dx + dz * dz <= wide * wide + 0.4, plant_leaf(x + dx, y + up, z + dz, leaf)
+      end loop
+    end loop
+  end loop
+  loop h
+    set_block(x, y + count - 1, z, 5 + kind * 3)
+  end loop
+  plant_leaf(x, y + h, z, leaf)
+end function

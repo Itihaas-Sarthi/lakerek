@@ -13,3 +13,6 @@ cubiland3d_world.txt
 examples/*.html
 projects/*.html
 tests/*.html
+worlds/
+projects/emberwild/*.html
+!projects/emberwild/emberwild.html

@@ -1,0 +1,896 @@
+# Emberwild: every block and item, and its picture. All the art is painted here in code, 32 dots wide.
+
+art_all = [0]
+art_all = []
+art_names = dictionary("", 0)
+art_count = 0
+art_tile = fill(4096, 0)
+
+function art_dot x y r g b a =
+  x = x % 32
+  y = y % 32
+  if x < 0, x += 32
+  if y < 0, y += 32
+  i = (y * 32 + x) * 4
+  art_tile[i + 1] = clamp(r, 0, 255)
+  art_tile[i + 2] = clamp(g, 0, 255)
+  art_tile[i + 3] = clamp(b, 0, 255)
+  art_tile[i + 4] = a
+end function
+# makes a dot lighter or darker
+function art_shade x y k =
+  if x >= 0 and x < 32 and y >= 0 and y < 32
+    i = (y * 32 + x) * 4
+    art_tile[i + 1] = clamp(art_tile[i + 1] * k, 0, 255)
+    art_tile[i + 2] = clamp(art_tile[i + 2] * k, 0, 255)
+    art_tile[i + 3] = clamp(art_tile[i + 3] * k, 0, 255)
+  end if
+end function
+# soft random patches that join up at the edges. cells = how many patches fit across
+function art_cloud x y cells salt =
+  fx = x / 32 * cells
+  fy = y / 32 * cells
+  x0 = floor(fx)
+  y0 = floor(fy)
+  fx = fx - x0
+  fy = fy - y0
+  fx = fx * fx * (3 - 2 * fx)
+  fy = fy * fy * (3 - 2 * fy)
+  x1 = (x0 + 1) % cells
+  y1 = (y0 + 1) % cells
+  a = place_random(x0, y0, salt)
+  b = place_random(x1, y0, salt)
+  c = place_random(x0, y1, salt)
+  d = place_random(x1, y1, salt)
+  a = a + (b - a) * fx
+  c = c + (d - c) * fx
+  return a + (c - a) * fy
+end function
+function art_fill r g b rough cells salt =
+  loop 1024
+    x = (count - 1) % 32
+    y = floor((count - 1) / 32)
+    n = art_cloud(x, y, cells, salt) * 0.55 + art_cloud(x, y, cells * 2, salt + 9) * 0.3 + place_random(x, y, salt + 3) * 0.15
+    k = 1 + (n - 0.5) * rough
+    art_dot(x, y, r * k, g * k, b * k, 255)
+  end loop
+end function
+function art_empty r g b =
+  loop 1024
+    art_dot((count - 1) % 32, floor((count - 1) / 32), r, g, b, 0)
+  end loop
+end function
+# round blobs in another colour
+function art_blobs r g b many size salt =
+  loop many
+    bx = floor(place_random(count, salt, 11) * 32)
+    by = floor(place_random(salt, count, 12) * 32)
+    s = size * (0.6 + place_random(count, salt, 13) * 0.8)
+    wide = ceiling(s)
+    loop wide * 2 + 1
+      dx = count - 1 - wide
+      loop wide * 2 + 1
+        dy = count - 1 - wide
+        far = sqrt(dx * dx + dy * dy) + place_random(bx + dx, by + dy, 14) * 0.9
+        if far <= s
+          k = 1.08 - 0.22 * (dy + s) / (s * 2 + 1)
+          art_dot(bx + dx, by + dy, r * k, g * k, b * k, 255)
+        end if
+      end loop
+    end loop
+  end loop
+end function
+function art_edge amount =
+  loop 32
+    i = count - 1
+    art_shade(i, 0, 1 + amount)
+    art_shade(0, i, 1 + amount * 0.7)
+    art_shade(i, 31, 1 - amount)
+    art_shade(31, i, 1 - amount * 0.7)
+  end loop
+end function
+function art_bricks rows cols dark =
+  high = 32 / rows
+  long = 32 / cols
+  loop 1024
+    x = (count - 1) % 32
+    y = floor((count - 1) / 32)
+    r = floor(y / high)
+    sx = x + (r % 2) * long / 2
+    if y % high = 0 or floor(sx) % long = 0
+      art_shade(x, y, dark)
+    else
+      k = 0.93 + place_random(floor(sx / long) % cols, r, 21) * 0.16
+      if y % high = 1, k = k * 1.10
+      if y % high = high - 1, k = k * 0.9
+      art_shade(x, y, k)
+    end if
+  end loop
+end function
+function art_done name =
+  loop 4096
+    add art_tile[count] to art_all
+  end loop
+  art_names[name] = art_count
+  art_count += 1
+end function
+function art name =
+  if art_names has name, return art_names[name]
+  print("no picture called " + name)
+  return 0
+end function
+
+function art_blocks =
+  # turf: mint grass that hangs over the plum-coloured loam
+  art_fill(98, 74, 82, 0.55, 8, 1)
+  art_blobs(126, 98, 100, 9, 1.6, 2)
+  art_blobs(74, 54, 64, 8, 1.4, 3)
+  art_done("loam")
+  hang = 0
+  loop 3
+    hang = count
+    art_fill(98, 74, 82, 0.55, 8, 1)
+    art_blobs(126, 98, 100, 9, 1.6, 2)
+    r = 92
+    g = 190
+    b = 158
+    if hang = 2
+      r = 222
+      g = 176
+      b = 92
+    end if
+    if hang = 3
+      r = 226
+      g = 238
+      b = 246
+    end if
+    loop 32
+      x = count - 1
+      deep = 6 + floor(art_cloud(x, 3, 16, 31 + hang) * 9)
+      loop deep
+        y = count - 1
+        k = 1.12 - y * 0.035 + (place_random(x, y, 32) - 0.5) * 0.16
+        art_dot(x, y, r * k, g * k, b * k, 255)
+      end loop
+      art_shade(x, deep, 0.7)
+    end loop
+    art_done("turf side " + hang)
+    art_fill(r, g, b, 0.34, 8, 40 + hang)
+    loop 60
+      x = floor(place_random(count, hang, 33) * 32)
+      y = floor(place_random(count, hang, 34) * 32)
+      art_shade(x, y, 1.16)
+      art_shade(x, (y + 1) % 32, 1.08)
+      art_shade((x + 1) % 32, (y + 1) % 32, 0.88)
+    end loop
+    art_done("turf top " + hang)
+  end loop
+  art_fill(126, 138, 152, 0.34, 4, 50)
+  loop 7
+    # long cracks
+    x = floor(place_random(count, 1, 51) * 32)
+    y = floor(place_random(count, 2, 51) * 32)
+    loop 9
+      art_shade(x % 32, y % 32, 0.74)
+      art_shade(x % 32, (y + 1) % 32, 1.12)
+      x += 1
+      if place_random(x, y, 52) > 0.55, y += 1
+    end loop
+  end loop
+  art_done("stone")
+  art_fill(74, 72, 98, 0.42, 4, 60)
+  art_blobs(92, 88, 122, 7, 2.2, 61)
+  art_blobs(56, 54, 78, 6, 2, 62)
+  art_done("nightstone")
+  art_fill(82, 88, 100, 0.3, 8, 63)
+  loop 13
+    k = 0.9 + place_random(count, 5, 64) * 0.35
+    art_blobs(128 * k, 138 * k, 150 * k, 1, 4.6, 65 + count)
+  end loop
+  art_done("rubble")
+  art_fill(40, 34, 46, 0.9, 8, 80)
+  art_done("rootrock")
+  art_fill(238, 208, 180, 0.16, 8, 81)
+  loop 32
+    x = count - 1
+    loop 4
+      y = (count * 8 + floor(sin(x * 22.5) * 2.2) + 32) % 32
+      art_shade(x, y, 0.93)
+      art_shade(x, (y + 1) % 32, 1.04)
+    end loop
+  end loop
+  art_done("sand")
+  art_fill(52, 142, 158, 0.2, 4, 82)
+  loop 1024
+    art_tile[count * 4] = 178
+  end loop
+  art_done("water")
+  art_fill(236, 96, 34, 0.5, 4, 83)
+  art_blobs(255, 206, 92, 9, 2.6, 84)
+  art_blobs(150, 42, 26, 7, 2.2, 85)
+  art_done("magma")
+  # three kinds of tree
+  loop 3
+    kind = count
+    r = 172
+    g = 122
+    b = 76
+    if kind = 2
+      r = 222
+      g = 206
+      b = 204
+    end if
+    if kind = 3
+      r = 88
+      g = 78
+      b = 92
+    end if
+    loop 1024
+      x = (count - 1) % 32
+      y = floor((count - 1) / 32)
+      k = 0.82 + art_cloud(x * 3 % 32, floor(y / 3), 16, 90 + kind) * 0.36
+      if kind = 2 and place_random(floor(x / 6), y, 93) > 0.90, k = 0.5
+      art_dot(x, y, r * k, g * k, b * k, 255)
+    end loop
+    art_done("log side " + kind)
+    loop 1024
+      x = (count - 1) % 32
+      y = floor((count - 1) / 32)
+      far = max(abs(x - 15.5), abs(y - 15.5)) * 0.6 + sqrt((x - 15.5) * (x - 15.5) + (y - 15.5) * (y - 15.5)) * 0.4
+      k = 1.12
+      if floor(far) % 3 = 0, k = 0.92
+      if far > 13.6, k = 0.62
+      art_dot(x, y, (r * 0.5 + 110) * k, (g * 0.5 + 84) * k, (b * 0.5 + 58) * k, 255)
+    end loop
+    art_done("log top " + kind)
+    r = 236
+    g = 172
+    b = 66
+    if kind = 2
+      r = 240
+      g = 146
+      b = 172
+    end if
+    if kind = 3
+      r = 46
+      g = 122
+      b = 122
+    end if
+    loop 1024
+      x = (count - 1) % 32
+      y = floor((count - 1) / 32)
+      n = art_cloud(x, y, 8, 100 + kind) * 0.6 + place_random(x, y, 104) * 0.4
+      k = 0.62 + n * 0.72
+      a = 255
+      if n < 0.27, a = 0
+      art_dot(x, y, r * k, g * k, b * k, a)
+    end loop
+    art_done("leaves " + kind)
+    r = 196
+    g = 144
+    b = 92
+    if kind = 2
+      r = 226
+      g = 184
+      b = 172
+    end if
+    if kind = 3
+      r = 110
+      g = 98
+      b = 108
+    end if
+    loop 1024
+      x = (count - 1) % 32
+      y = floor((count - 1) / 32)
+      board = floor(y / 8)
+      k = 0.88 + art_cloud(floor(x / 4), y, 16, 110 + kind) * 0.22 + board % 2 * 0.05
+      if y % 8 = 7, k = k * 0.68
+      if y % 8 = 0, k = k * 1.10
+      if (x + board * 13) % 32 = 0, k = k * 0.7
+      art_dot(x, y, r * k, g * k, b * k, 255)
+    end loop
+    art_done("planks " + kind)
+  end loop
+  art_fill(240, 146, 172, 0.5, 8, 102)
+  art_blobs(255, 236, 150, 5, 3, 115)
+  art_done("glowfruit")
+  # ores: bright pieces in stone
+  loop 4
+    kind = count
+    if kind = 4
+      art_fill(74, 72, 98, 0.42, 4, 60)
+    else
+      art_fill(126, 138, 152, 0.34, 4, 50)
+    end if
+    r = 38
+    g = 36
+    b = 48
+    if kind = 2
+      r = 230
+      g = 134
+      b = 88
+    end if
+    if kind = 3
+      r = 255
+      g = 214
+      b = 84
+    end if
+    if kind = 4
+      r = 150
+      g = 226
+      b = 255
+    end if
+    art_blobs(r * 0.6, g * 0.6, b * 0.6, 8, 2.8, 120 + kind)
+    art_blobs(r, g, b, 8, 2.1, 120 + kind)
+    loop 12
+      art_shade(floor(place_random(count, kind, 125) * 32), floor(place_random(count, kind, 126) * 32), 1.3)
+    end loop
+    art_done("ore " + kind)
+  end loop
+  # glass: a thin frame and two shines
+  art_empty(200, 236, 240)
+  loop 32
+    i = count - 1
+    art_dot(i, 0, 226, 246, 248, 255)
+    art_dot(i, 31, 160, 204, 212, 255)
+    art_dot(0, i, 226, 246, 248, 255)
+    art_dot(31, i, 160, 204, 212, 255)
+    if i > 5 and i < 14
+      art_dot(i, 19 - i, 240, 252, 255, 255)
+      art_dot(i + 1, 19 - i, 240, 252, 255, 255)
+    end if
+    if i > 18 and i < 24, art_dot(i, 43 - i, 240, 252, 255, 255)
+  end loop
+  art_done("glass")
+  art_fill(196, 144, 92, 0.2, 8, 130)
+  art_edge(0.25)
+  loop 1024
+    x = (count - 1) % 32
+    y = floor((count - 1) / 32)
+    if x > 3 and x < 28 and y > 3 and y < 28 and (x % 8 = 3 or y % 8 = 3), art_shade(x, y, 0.72)
+    if abs(x - y) < 2 and x > 8 and x < 24, art_dot(x, y, 200, 210, 220, 255)
+  end loop
+  art_done("bench top")
+  art_fill(172, 122, 76, 0.26, 8, 131)
+  art_edge(0.22)
+  loop 1024
+    x = (count - 1) % 32
+    y = floor((count - 1) / 32)
+    if y < 5, art_dot(x, y, 206, 158, 104, 255)
+    if y = 5, art_shade(x, y, 0.6)
+    if x > 6 and x < 13 and y > 10 and y < 24, art_dot(x, y, 186, 196, 208, 255)
+    if x > 8 and x < 11 and y > 23 and y < 29, art_dot(x, y, 92, 66, 52, 255)
+    if x > 18 and x < 26 and y > 11 and y < 15, art_dot(x, y, 186, 196, 208, 255)
+    if x > 20 and x < 24 and y > 14 and y < 28, art_dot(x, y, 92, 66, 52, 255)
+  end loop
+  art_done("bench side")
+  art_fill(178, 104, 84, 0.2, 8, 132)
+  art_bricks(4, 2, 0.62)
+  art_done("clay bricks")
+  loop 1024
+    x = (count - 1) % 32
+    y = floor((count - 1) / 32)
+    far = abs(x - 15.5)
+    if far < 9 and y > 13 - sqrt(max(0, 81 - far * far)) * 0.6 and y < 27
+      art_dot(x, y, 34, 24, 32, 255)
+      if y > 20 + abs(sin(x * 40)) * 3, art_dot(x, y, 255, 150 + (26 - y) * 14, 60, 255)
+    end if
+  end loop
+  art_done("kiln front")
+  art_fill(126, 138, 152, 0.18, 8, 133)
+  art_bricks(4, 2, 0.66)
+  art_done("stone bricks")
+  art_fill(150, 98, 72, 0.24, 8, 134)
+  art_edge(0.25)
+  loop 1024
+    x = (count - 1) % 32
+    y = floor((count - 1) / 32)
+    if x < 3 or x > 28 or y = 12 or y = 13, art_dot(x, y, 218, 160, 84, 255)
+    if x > 12 and x < 19 and y > 9 and y < 17, art_dot(x, y, 255, 214, 110, 255)
+    if x > 14 and x < 17 and y > 12 and y < 15, art_dot(x, y, 60, 40, 46, 255)
+  end loop
+  art_done("trunk side")
+  art_fill(150, 98, 72, 0.24, 8, 135)
+  art_edge(0.3)
+  loop 32
+    art_dot(count - 1, 8, 218, 160, 84, 255)
+    art_dot(count - 1, 23, 218, 160, 84, 255)
+  end loop
+  art_done("trunk top")
+  art_fill(176, 216, 240, 0.18, 4, 136)
+  art_done("ice")
+  art_fill(244, 238, 232, 0.12, 16, 137)
+  art_done("fleece")
+  # a lantern: warm glass in a dark frame
+  loop 1024
+    x = (count - 1) % 32
+    y = floor((count - 1) / 32)
+    far = sqrt((x - 15.5) * (x - 15.5) + (y - 15.5) * (y - 15.5)) / 22
+    art_dot(x, y, 255, 226 - far * 90, 140 - far * 110, 255)
+    if x < 4 or x > 27 or y < 4 or y > 27 or abs(x - 15.5) < 1, art_dot(x, y, 62, 48, 58, 255)
+  end loop
+  art_done("lantern")
+  art_fill(196, 72, 90, 0.16, 8, 138)
+  loop 1024
+    x = (count - 1) % 32
+    y = floor((count - 1) / 32)
+    if y < 9, art_dot(x, y, 246, 236, 222, 255)
+    if y = 9 or y = 20 or y = 26, art_dot(x, y, 255, 196, 104, 255)
+  end loop
+  art_done("bedroll")
+  loop 1024
+    x = (count - 1) % 32
+    y = floor((count - 1) / 32)
+    k = 0.8 + (x % 8) * 0.045 + place_random(x, y, 139) * 0.1
+    art_dot(x, y, 120 * k, 178 * k, 140 * k, 255)
+    if x % 8 = 0 and y % 6 = 2, art_dot(x, y, 255, 236, 200, 255)
+  end loop
+  art_done("spindle")
+  art_fill(72, 50, 58, 0.5, 8, 140)
+  loop 1024
+    x = (count - 1) % 32
+    y = floor((count - 1) / 32)
+    if x % 8 < 2, art_shade(x, y, 0.66)
+    if x % 8 = 4, art_shade(x, y, 1.2)
+  end loop
+  art_done("tilled")
+end function
+
+# thin leaves and stems. kind: how it's drawn
+function art_blade x lean tall r g b =
+  loop tall
+    k = 0.66 + count / tall * 0.5
+    px2 = x + lean * count * count / (tall * tall)
+    art_dot(clamp(floor(px2), 0, 31), 32 - count, r * k, g * k, b * k, 255)
+    if count < tall * 0.6, art_dot(clamp(floor(px2) + 1, 0, 31), 32 - count, r * k * 0.9, g * k * 0.9, b * k * 0.9, 255)
+  end loop
+end function
+function art_disc x y s r g b =
+  loop s * 2 + 1
+    dx = count - 1 - s
+    loop s * 2 + 1
+      dy = count - 1 - s
+      if dx * dx + dy * dy <= s * s + 0.6
+        k = 1.12 - 0.3 * (dy + s) / (2 * s + 1)
+        art_dot(clamp(x + dx, 0, 31), clamp(y + dy, 0, 31), r * k, g * k, b * k, 255)
+      end if
+    end loop
+  end loop
+end function
+function art_plants =
+  art_empty(92, 190, 158)
+  loop 11
+    art_blade(2 + count * 2.6, place_random(count, 1, 150) * 12 - 6, 13 + floor(place_random(count, 2, 150) * 15), 96, 196, 160)
+  end loop
+  art_done("reeds")
+  art_empty(222, 176, 92)
+  loop 9
+    art_blade(3 + count * 2.8, place_random(count, 3, 150) * 10 - 5, 10 + floor(place_random(count, 4, 150) * 16), 226, 182, 96)
+  end loop
+  art_done("dry reeds")
+  art_empty(120, 180, 140)
+  art_blade(15, 2, 19, 80, 160, 130)
+  art_blade(14, -6, 8, 80, 160, 130)
+  art_disc(17, 10, 6, 255, 196, 84)
+  art_disc(17, 10, 2, 190, 96, 60)
+  art_done("sunpetal")
+  art_empty(120, 160, 180)
+  loop 3
+    art_blade(6 + count * 5, 0, 12 + count * 4 % 9, 70, 146, 140)
+    art_disc(6 + count * 5, 18 - count * 4 % 9, 3, 132, 128, 236)
+  end loop
+  art_done("bluebell")
+  art_empty(120, 230, 210)
+  loop 3
+    h = 8 + (count * 7) % 11
+    i = count
+    loop h
+      art_dot(i * 7 + 3, 32 - count, 226, 236, 220, 255)
+      art_dot(i * 7 + 4, 32 - count, 196, 206, 196, 255)
+    end loop
+  end loop
+  loop 3
+    h = 8 + (count * 7) % 11
+    i = count
+    loop 9
+      art_dot(i * 7 - 1 + count, 31 - h, 110, 240, 214, 255)
+      if count > 1 and count < 9, art_dot(i * 7 - 1 + count, 30 - h, 150, 255, 232, 255)
+      if count > 2 and count < 8, art_dot(i * 7 - 1 + count, 29 - h, 190, 255, 244, 255)
+    end loop
+  end loop
+  art_done("glowcap")
+  loop 2
+    ripe = count = 2
+    art_empty(70, 140, 110)
+    loop 26
+      art_disc(5 + floor(place_random(count, 5, 151) * 22), 12 + floor(place_random(count, 6, 151) * 18), 3, 66 + place_random(count, 7, 151) * 40, 138, 112)
+    end loop
+    if ripe
+      loop 9
+        art_disc(6 + floor(place_random(count, 8, 151) * 20), 13 + floor(place_random(count, 9, 151) * 15), 2, 196, 70, 150)
+      end loop
+      art_done("berries ripe")
+    else
+      art_done("berries")
+    end if
+  end loop
+  loop 3
+    kind = count
+    r = 236
+    g = 172
+    b = 66
+    if kind = 2
+      r = 240
+      g = 146
+      b = 172
+    end if
+    if kind = 3
+      r = 46
+      g = 122
+      b = 122
+    end if
+    art_empty(r, g, b)
+    art_blade(15, 0, 16, 130, 100, 80)
+    art_disc(12, 14, 4, r, g, b)
+    art_disc(20, 12, 4, r, g, b)
+    art_disc(16, 7, 4, r, g, b)
+    art_done("sapling " + kind)
+  end loop
+  loop 4
+    kind = count
+    art_empty(160, 190, 110)
+    loop 8
+      i = count
+      tall = kind * 6 + floor(place_random(i, kind, 152) * 5)
+      art_blade(i * 4 - 3, 0, tall, mix(90, 232, kind / 4), mix(180, 186, kind / 4), mix(130, 96, kind / 4))
+      if kind = 4, art_disc(i * 4 - 3, 33 - tall, 2, 246, 206, 116)
+    end loop
+    art_done("grain " + kind)
+  end loop
+  # cracks that spread while you dig
+  loop 6
+    stage = count
+    art_empty(20, 14, 24)
+    loop stage * 3
+      x = 15 + floor(place_random(count, 1, 153) * 4)
+      y = 15 + floor(place_random(count, 2, 153) * 4)
+      way = place_random(count, 3, 153) * 360
+      i = count
+      loop 4 + stage * 2
+        art_dot(floor(x), floor(y), 24, 16, 28, 255)
+        way += (place_random(count, i, 154) - 0.5) * 90
+        x = clamp(x + cos(way) * 1.2, 0, 31)
+        y = clamp(y + sin(way) * 1.2, 0, 31)
+      end loop
+    end loop
+    art_done("crack " + stage)
+  end loop
+end function
+
+# ---- items ----
+# small pictures drawn as text: each letter is a colour, 16 letters wide and drawn double size
+function art_grid rows colours =
+  art_empty(40, 30, 40)
+  y = 0
+  loop split(rows, "|")
+    row = item
+    loop length(row)
+      x = count - 1
+      c = row[count]
+      if colours has c
+        v = split(colours[c], " ")
+        r = number(v[1])
+        g = number(v[2])
+        b = number(v[3])
+        loop 4
+          dx = (count - 1) % 2
+          dy = floor((count - 1) / 2)
+          art_dot(x * 2 + dx, y * 2 + dy, r, g, b, 255)
+        end loop
+      end if
+    end loop
+    y += 1
+  end loop
+end function
+# a tool: a leaning handle with a head on top. kind 1 pick, 2 axe, 3 shovel, 4 blade
+function art_tool kind r g b =
+  art_empty(60, 46, 50)
+  loop 1024
+    x = (count - 1) % 32
+    y = floor((count - 1) / 32)
+    along = (x + 31 - y) / 2
+    off = x - (31 - y)
+    if kind < 4 and along > 4 and along < 25 and abs(off) < 2.2
+      k = 1.1 - (off + 2) * 0.13
+      art_dot(x, y, 164 * k, 112 * k, 74 * k, 255)
+    end if
+    in = no
+    if kind = 1
+      far = sqrt((x - 11) * (x - 11) + (y - 20) * (y - 20))
+      in = far > 14.5 and far < 19 and abs(off) < 25 - (far - 14.5) * 1.2 and along > 16
+    end if
+    if kind = 2, in = along > 17 and along < 26 and off < 3 and off > 0 - 12 + abs(along - 21.5) * 0.5
+    if kind = 3, in = along > 20 and along < 29.5 and abs(off) < 6.5 - max(0, along - 25) * 1.2
+    if kind = 4
+      in = along > 9.5 and along < 29 and abs(off) < 3.4 - max(0, along - 26) * 1.0
+      if along > 8 and along < 10.5 and abs(off) < 9
+        art_dot(x, y, 120, 84, 70, 255)
+      end if
+      if along > 2 and along < 8.5 and abs(off) < 2.2, art_dot(x, y, 164, 112, 74, 255)
+    end if
+    if in
+      k = 1.05 - off * 0.028
+      if abs(off) < 0.6, k = k * 1.12
+      art_dot(x, y, r * k, g * k, b * k, 255)
+    end if
+  end loop
+  # a dark outline makes it easy to see
+  edge = [0]
+  loop 1024
+    x = (count - 1) % 32
+    y = floor((count - 1) / 32)
+    if art_tile[count * 4] = 0 and x > 0 and x < 31 and y > 0 and y < 31
+      if art_tile[count * 4 + 4] = 255 or art_tile[count * 4 - 4] = 255 or art_tile[count * 4 + 128] = 255 or art_tile[count * 4 - 128] = 255, add count to edge
+    end if
+  end loop
+  loop edge
+    if item > 0, art_dot((item - 1) % 32, floor((item - 1) / 32), 44, 30, 44, 255)
+  end loop
+end function
+
+function art_items =
+  c = dictionary("d", "44 30 44", "w", "164 112 74", "l", "206 156 104", "g", "120 128 142", "k", "52 48 62", "s", "176 188 200")
+  c["o"] = "230 134 88"
+  c["O"] = "255 180 128"
+  c["y"] = "255 214 84"
+  c["Y"] = "255 242 170"
+  c["m"] = "150 226 255"
+  c["M"] = "226 250 255"
+  c["r"] = "196 72 90"
+  c["R"] = "238 128 128"
+  c["f"] = "246 238 230"
+  c["F"] = "214 200 196"
+  c["p"] = "196 70 150"
+  c["P"] = "240 140 200"
+  c["t"] = "92 190 158"
+  c["b"] = "150 90 60"
+  c["B"] = "214 150 90"
+  c["v"] = "110 96 170"
+  c["V"] = "176 160 240"
+  c["u"] = "52 142 158"
+  c["U"] = "120 206 214"
+  art_grid("||||||||||||.........dd.....|........dld.....|.......dld......|......dld.......|.....dld........|....dwd.........|...dwd..........|...dd...........", c)
+  art_grid("............dd..|...........dld..|..........dld...|.........dld....|........dld.....|.......dld......|......dld.......|.....dwd........|....dwd.........|...dwd..........|..dwd...........|..dd............", c)
+  art_done("stick")
+  art_grid("|||.....dddd......|....dkkgkd......|...dkkkkgkdd....|..dkgkkkkkkkd...|..dkkkkgkkkkd...|..dkkkkkkkgkd...|...dkkgkkkkd....|....dkkkkkd.....|.....ddddd......", c)
+  art_done("charstone lump")
+  art_grid("|||.....dddd......|....dgoOgd......|...dggoogodd....|..dgoggggoOgd...|..doOoggggogd...|..dgoggoOggdd...|...dgggoogd.....|....dgggdd......|.....ddd........", c)
+  art_done("raw copper")
+  art_grid("|||.....dddd......|....dgyYgd......|...dggyygydd....|..dgyggggyYgd...|..dyYyggggygd...|..dgyggyYggdd...|...dgggyygd.....|....dgggdd......|.....ddd........", c)
+  art_done("raw sunmetal")
+  art_grid("|||||.....ddddddd....|....dOOOOOod....|...dOOOOOood....|..dooooooood....|..dooooooodd....|..ddddddddd.....", c)
+  art_done("copper bar")
+  art_grid("|||||.....ddddddd....|....dYYYYYyd....|...dYYYYYyyd....|..dyyyyyyyyd....|..dyyyyyyydd....|..ddddddddd.....", c)
+  art_done("sunmetal bar")
+  art_grid("|.......dd.......|......dMmd......|......dMmd......|.....dMMmmd.....|.....dMmmmd.....|....dMMmmmmd....|....dMmmmmmd....|....dMmmmmmd....|.....dmmmmd.....|.....dmmmmd.....|......dmmd......|.......dd.......", c)
+  art_done("moonglass shard")
+  art_grid("||||....dddd.d.....|..ddffffdfdd....|..dfffFfffffd...|.dfFffffffFfd...|.dfffffFffffd...|..dfFfffffFfd...|..ddffffdffd....|....dddd.dd.....", c)
+  art_done("fleece tuft")
+  art_grid("|||......dddd......|....ddRRRRd.....|...dRRrrrRRd....|..dRrrrrrrRd....|..drrrrrrrrd....|..drrrrrrrd.....|...drrrrddfd....|....dddd.dffd...|.........dfffd..|..........ddd...", c)
+  art_done("raw haunch")
+  art_grid("|||......dddd......|....ddBBBBd.....|...dBBbbbBBd....|..dBbbbbbbBd....|..dbbbbbbbbd....|..dbbbbbbbd.....|...dbbbbddfd....|....dddd.dffd...|.........dfffd..|..........ddd...", c)
+  art_done("roast haunch")
+  art_grid("||........tt......|.......tt.t.....|......dd..dd....|.....dPpddPpd...|.....dppddppd...|...dddddppdd....|..dPpddPpd......|..dppdppppd.....|...dd.dppd......|.......dd.......", c)
+  art_done("duskberries")
+  art_grid("|||||.....ll...l.....|....lwl.lwl.....|.....l...l..l...|...l...l...lwl..|..lwl.lwl...l...|...l...l..l.....|.....l...lwl....|....lwl...l.....|.....l..........", c)
+  art_done("seeds")
+  art_grid("|.........y.y....|........yYyYy...|.......yYyYy....|......yYyYy.....|.......yYy......|......ty.y......|.....tt.........|....tt..........|...tt...........|..tt............|..t.............", c)
+  art_done("grain")
+  art_grid("||||.....dddddd.....|...ddBBBBBBdd...|..dBBlBBlBBlBd..|..dBBlBBlBBlBd..|..dbBBBBBBBBbd..|..dbbbbbbbbbbd..|...dddddddddd...", c)
+  art_done("bread")
+  art_grid("|||.......V........|.....V.vV.......|......vVVv......|....vVVMVVv.....|.....vVMMVv.....|....vVVMVVVv....|...VvvVVVvv.....|......vvv.V.....|....V...........", c)
+  art_done("wisp ash")
+  art_grid("|...dd.....dd....|..dwd.....dwd...|..dwd.....dwd...|..dwFF...FFwd...|...dwdFFFdwd....|...dwdrrrdwd....|....dwwwwwd.....|.....ddwdd......|......dwd.......|......dwd.......|......dwd.......|......dld.......|......ddd.......", c)
+  art_done("sling")
+  loop 2
+    if count = 1
+      art_grid("|||...dddddddddd...|..dssssssssssd..|..dskkkkkkkksd..|...dsssssssgd...|...dsssssggd....|...dssssssgd....|....dssssgd.....|....dssssgd.....|....dssssgd.....|.....dddddd.....", c)
+      art_done("pail")
+    else
+      art_grid("|||...dddddddddd...|..dssssssssssd..|..dsUUuUUuuusd..|...dsuuuuusgd...|...dsssssggd....|...dssssssgd....|....dssssgd.....|....dssssgd.....|....dssssgd.....|.....dddddd.....", c)
+      art_done("pail of water")
+    end if
+  end loop
+  tint = ["196 144 92", "140 152 166", "232 140 94", "255 212 92", "150 226 255"]
+  loop tint
+    v = split(item, " ")
+    m = count
+    loop 4
+      art_tool(count, number(v[1]), number(v[2]), number(v[3]))
+      art_done("tool " + count + " " + m)
+    end loop
+  end loop
+end function
+
+# ---- the block table ----
+b_name = ["air"]
+b_shape = [0]
+b_top = [0]
+b_side = [0]
+b_under = [0]
+b_hard = [0]
+b_tool = [0]
+b_tier = [0]
+b_glow = [0]
+b_drop = [0]
+b_solid = [0]
+b_dark = [0]
+b_dim = [0]
+# lists start at 1, so block number n lives at n + 1.  shapes: 1 cube, 2 plant, 3 water, 4 leaves, 5 glass, 6 lantern, 7 low
+function new_block id name shape top side under hard tool tier glow gives =
+  loop
+    loopend if length(b_name) > id
+    add "" to b_name
+    add 0 to b_shape
+    add 0 to b_top
+    add 0 to b_side
+    add 0 to b_under
+    add 0 to b_hard
+    add 0 to b_tool
+    add 0 to b_tier
+    add 0 to b_glow
+    add 0 to b_drop
+    add 0 to b_solid
+    add 0 to b_dark
+    add 0 to b_dim
+  end loop
+  i = id + 1
+  b_name[i] = name
+  b_shape[i] = shape
+  b_top[i] = art(top)
+  b_side[i] = art(side)
+  b_under[i] = art(under)
+  b_hard[i] = hard
+  b_tool[i] = tool
+  b_tier[i] = tier
+  b_glow[i] = glow
+  b_drop[i] = gives
+  if shape != 2 and shape != 3 and shape != 6 and shape != 0, b_solid[i] = 1
+  if shape = 1, b_dark[i] = 1
+  if shape = 1, b_dim[i] = 15
+  if shape = 4, b_dim[i] = 1
+  if shape = 3, b_dim[i] = 1
+end function
+
+i_name = [""]
+i_art = [0]
+i_kind = [0]
+i_power = [0]
+i_food = [0]
+# kinds: 0 thing, 1 pick, 2 axe, 3 shovel, 4 blade, 5 food, 6 sling
+function new_item id name picture kind might food =
+  loop
+    loopend if length(i_name) > id - 100
+    add "" to i_name
+    add 0 to i_art
+    add 0 to i_kind
+    add 0 to i_power
+    add 0 to i_food
+  end loop
+  i = id - 99
+  i_name[i] = name
+  i_art[i] = art(picture)
+  i_kind[i] = kind
+  i_power[i] = might
+  i_food[i] = food
+end function
+
+function thing_name id =
+  if id >= 100, return i_name[id - 99]
+  return b_name[id + 1]
+end function
+function thing_kind id =
+  if id < 100, return 0
+  return i_kind[id - 99]
+end function
+function thing_power id =
+  if id < 100, return 0
+  return i_power[id - 99]
+end function
+function stack_most id =
+  k = thing_kind(id)
+  if k > 0 and k != 5, return 1
+  if id = 172 or id = 173, return 1
+  return 64
+end function
+function tool_lasts id =
+  k = thing_power(id)
+  if k = 1, return 60
+  if k = 2, return 140
+  if k = 3, return 260
+  if k = 4, return 420
+  return 1100
+end function
+
+function make_blocks =
+  art_blocks()
+  art_plants()
+  art_items()
+  new_block(1, "Turf", 1, "turf top 1", "turf side 1", "loam", 0.7, 3, 0, 0, 2)
+  new_block(2, "Loam", 1, "loam", "loam", "loam", 0.6, 3, 0, 0, 2)
+  new_block(3, "Stone", 1, "stone", "stone", "stone", 1.7, 1, 1, 0, 4)
+  new_block(4, "Rubble", 1, "rubble", "rubble", "rubble", 1.9, 1, 1, 0, 4)
+  new_block(5, "Dune sand", 1, "sand", "sand", "sand", 0.6, 3, 0, 0, 5)
+  new_block(6, "Water", 3, "water", "water", "water", 99, 0, 9, 0, 0)
+  new_block(7, "Rootrock", 1, "rootrock", "rootrock", "rootrock", 9999, 1, 9, 0, 0)
+  loop 3
+    k = count
+    who = ["Amber", "Blush", "Pine"]
+    new_block(5 + k * 3, who[k] + " log", 1, "log top " + k, "log side " + k, "log top " + k, 1.7, 2, 0, 0, 5 + k * 3)
+    new_block(6 + k * 3, who[k] + " leaves", 4, "leaves " + k, "leaves " + k, "leaves " + k, 0.25, 0, 0, 0, 0)
+    new_block(7 + k * 3, who[k] + " planks", 1, "planks " + k, "planks " + k, "planks " + k, 1.5, 2, 0, 0, 7 + k * 3)
+    new_block(37 + k, who[k] + " sapling", 2, "sapling " + k, "sapling " + k, "sapling " + k, 0.05, 0, 0, 0, 37 + k)
+  end loop
+  new_block(17, "Glowcap", 2, "glowcap", "glowcap", "glowcap", 0.05, 0, 0, 9, 17)
+  new_block(18, "Ember lantern", 6, "lantern", "lantern", "lantern", 0.3, 0, 0, 14, 18)
+  new_block(19, "Charstone", 1, "ore 1", "ore 1", "ore 1", 2.3, 1, 1, 0, 102)
+  new_block(20, "Copper ore", 1, "ore 2", "ore 2", "ore 2", 2.6, 1, 2, 0, 103)
+  new_block(21, "Sunmetal ore", 1, "ore 3", "ore 3", "ore 3", 3.0, 1, 3, 0, 104)
+  new_block(22, "Moonglass ore", 1, "ore 4", "ore 4", "ore 4", 3.6, 1, 4, 5, 107)
+  new_block(23, "Glass", 5, "glass", "glass", "glass", 0.4, 0, 0, 0, 23)
+  new_block(24, "Workbench", 1, "bench top", "bench side", "planks 1", 1.6, 2, 0, 0, 24)
+  new_block(25, "Kiln", 1, "clay bricks", "kiln front", "clay bricks", 2.2, 1, 1, 7, 25)
+  new_block(26, "Trunk", 1, "trunk top", "trunk side", "trunk top", 1.6, 2, 0, 0, 26)
+  new_block(27, "Frost turf", 1, "turf top 3", "turf side 3", "loam", 0.7, 3, 0, 0, 2)
+  new_block(28, "Ice", 1, "ice", "ice", "ice", 0.8, 1, 0, 0, 28)
+  new_block(29, "Clay bricks", 1, "clay bricks", "clay bricks", "clay bricks", 2.0, 1, 1, 0, 29)
+  new_block(30, "Stone bricks", 1, "stone bricks", "stone bricks", "stone bricks", 2.0, 1, 1, 0, 30)
+  new_block(31, "Fleece block", 1, "fleece", "fleece", "fleece", 0.5, 0, 0, 0, 31)
+  new_block(32, "Spindle", 1, "spindle", "spindle", "spindle", 0.6, 2, 0, 0, 32)
+  new_block(33, "Reeds", 2, "reeds", "reeds", "reeds", 0.05, 0, 0, 0, 0)
+  new_block(34, "Sunpetal", 2, "sunpetal", "sunpetal", "sunpetal", 0.05, 0, 0, 0, 34)
+  new_block(35, "Bluebell", 2, "bluebell", "bluebell", "bluebell", 0.05, 0, 0, 0, 35)
+  new_block(36, "Duskberry bush", 2, "berries", "berries", "berries", 0.2, 0, 0, 0, 36)
+  new_block(37, "Ripe duskberry bush", 2, "berries ripe", "berries ripe", "berries ripe", 0.2, 0, 0, 0, 36)
+  new_block(41, "Tilled loam", 7, "tilled", "loam", "loam", 0.6, 3, 0, 0, 2)
+  loop 4
+    new_block(41 + count, "Grain", 2, "grain " + count, "grain " + count, "grain " + count, 0.05, 0, 0, 0, 113)
+  end loop
+  new_block(46, "Bedroll", 7, "bedroll", "fleece", "planks 1", 0.4, 0, 0, 0, 46)
+  new_block(47, "Old trunk", 1, "trunk top", "trunk side", "trunk top", 1.6, 2, 0, 0, 26)
+  new_block(48, "Magma", 3, "magma", "magma", "magma", 99, 0, 9, 14, 0)
+  new_block(49, "Glowfruit leaves", 4, "glowfruit", "glowfruit", "glowfruit", 0.25, 0, 0, 11, 49)
+  new_block(50, "Nightstone", 1, "nightstone", "nightstone", "nightstone", 2.6, 1, 2, 0, 50)
+  new_block(51, "Golden turf", 1, "turf top 2", "turf side 2", "loam", 0.7, 3, 0, 0, 2)
+  new_block(52, "Dry reeds", 2, "dry reeds", "dry reeds", "dry reeds", 0.05, 0, 0, 0, 0)
+  # running water, from nearly full (60) to a thin sheet (66)
+  loop 7
+    new_block(59 + count, "Water", 3, "water", "water", "water", 99, 0, 9, 0, 0)
+  end loop
+  new_item(101, "Stick", "stick", 0, 0, 0)
+  new_item(102, "Charstone lump", "charstone lump", 0, 0, 0)
+  new_item(103, "Raw copper", "raw copper", 0, 0, 0)
+  new_item(104, "Raw sunmetal", "raw sunmetal", 0, 0, 0)
+  new_item(105, "Copper bar", "copper bar", 0, 0, 0)
+  new_item(106, "Sunmetal bar", "sunmetal bar", 0, 0, 0)
+  new_item(107, "Moonglass shard", "moonglass shard", 0, 0, 0)
+  new_item(108, "Fleece tuft", "fleece tuft", 0, 0, 0)
+  new_item(110, "Raw haunch", "raw haunch", 5, 0, 2)
+  new_item(111, "Roast haunch", "roast haunch", 5, 0, 7)
+  new_item(112, "Duskberries", "duskberries", 5, 0, 2)
+  new_item(113, "Seeds", "seeds", 0, 0, 0)
+  new_item(114, "Grain", "grain", 0, 0, 0)
+  new_item(115, "Bread", "bread", 5, 0, 5)
+  new_item(116, "Wisp ash", "wisp ash", 0, 0, 0)
+  made = ["Wooden", "Stone", "Copper", "Sunmetal", "Moonglass"]
+  sort_of = ["pick", "axe", "shovel", "blade"]
+  loop 5
+    m = count
+    loop 4
+      new_item(110 + count * 10 + m, made[m] + " " + sort_of[count], "tool " + count + " " + m, count, m, 0)
+    end loop
+  end loop
+  new_item(171, "Sling", "sling", 6, 1, 0)
+  new_item(172, "Pail", "pail", 0, 0, 0)
+  new_item(173, "Pail of water", "pail of water", 0, 0, 0)
+end function

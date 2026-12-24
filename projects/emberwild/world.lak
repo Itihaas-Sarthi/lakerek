@@ -1,0 +1,1273 @@
+# Emberwild: the world. It's made in 16 by 16 columns ("chunks"), each 112 blocks high.
+
+fixed world_top = 112
+fixed sea = 40
+world_seed = 1
+world_day = 0.08
+
+thing chunk has cx, cz, step, cells, sun, lamp, top, solid_mesh, water_mesh, stale, zones
+# step: 0 nothing, 1 land made, 2 light spread, 3 ready to draw
+nowhere = chunk(999999, 999999, 0, fill(28672, 0), fill(28672, 15), fill(28672, 0), 0, 0, 0, no, fill(256, 1))
+grid = fill(4096, nowhere)
+last_chunk = nowhere
+# what players changed: "cx,cz" -> "place:block;place:block;"
+edits = dictionary("", "")
+redo = [nowhere]
+redo = []
+made_chunks = 0
+
+function chunk_at cx cz =
+  c = last_chunk
+  if c.cx = cx and c.cz = cz, return c
+  c = grid[(cx + 6400000) % 64 * 64 + (cz + 6400000) % 64 + 1]
+  if c.cx = cx and c.cz = cz
+    last_chunk = c
+    return c
+  end if
+  return nowhere
+end function
+
+function block_at x y z =
+  if y < 0, return 7
+  if y >= world_top, return 0
+  cx = floor(x / 16)
+  cz = floor(z / 16)
+  c = chunk_at(cx, cz)
+  cells = c.cells
+  return cells[y * 256 + (z - cz * 16) * 16 + x - cx * 16 + 1]
+end function
+function sun_at x y z =
+  if y < 0, return 0
+  if y >= world_top, return 15
+  cx = floor(x / 16)
+  cz = floor(z / 16)
+  c = chunk_at(cx, cz)
+  cells = c.sun
+  return cells[y * 256 + (z - cz * 16) * 16 + x - cx * 16 + 1]
+end function
+function lamp_at x y z =
+  if y < 0 or y >= world_top, return 0
+  cx = floor(x / 16)
+  cz = floor(z / 16)
+  c = chunk_at(cx, cz)
+  cells = c.lamp
+  return cells[y * 256 + (z - cz * 16) * 16 + x - cx * 16 + 1]
+end function
+function is_water b =
+  return b = 6 or (b >= 60 and b <= 66)
+end function
+function is_solid x y z =
+  return b_solid[block_at(x, y, z) + 1] = 1
+end function
+
+# ---- the shape of the land ----
+zone_found = 1
+# every seed looks at a different part of an endless land
+land_dx = 0
+land_dz = 0
+function seed_world n =
+  noise_seed(n)
+  land_dx = floor(next_random() * 60000) + 0.37
+  land_dz = floor(next_random() * 60000) + 0.61
+end function
+function land_high x z =
+  x += land_dx
+  z += land_dz
+  big = noise2(x / 420, z / 420)
+  hills = noise2(x / 120 + 40, z / 120) * 0.62 + noise2(x / 47, z / 47 + 90) * 0.26 + noise2(x / 19, z / 19) * 0.09
+  steep = clamp((noise2(x / 360 + 500, z / 360) - 0.02) / 0.32, 0, 1)
+  ridge = 1 - abs(noise2(x / 150, z / 150 + 300))
+  h = 44 + big * 15 + hills * 10 + steep * ridge * ridge * 34
+  # rivers
+  r = abs(noise2(x / 230 + 77, z / 230 - 31))
+  if r < 0.07 and h > 34
+    k = r / 0.07
+    k = k * k * (3 - 2 * k)
+    h = mix(min(h, 35.5), h, max(k, clamp((h - 58) / 14, 0, 1)))
+  end if
+  warm = noise2(x / 460 + 900, z / 460 + 210) - max(0, h - 62) * 0.012
+  damp = noise2(x / 380 - 610, z / 380 + 820)
+  zone_found = 1
+  if warm < -0.24 or h > 74
+    zone_found = 6
+  else if warm > 0.24 and damp < 0.06
+    zone_found = 5
+  else if damp > 0.16 and warm > -0.02
+    zone_found = 2
+  else if damp > 0.02 and warm <= 0.02
+    zone_found = 4
+  else if damp < -0.14
+    zone_found = 3
+  end if
+  return clamp(floor(h), 6, 86)
+end function
+function zone_name n = pick_name(["Mint Meadow", "Blush Woods", "Amber Plains", "Teal Pines", "Pale Dunes", "Frostfells"], n)
+function pick_name names n = names[n]
+
+# the land is made in the background, a few thousandths of a second at a time, in the gaps between pictures
+work_until = 0     # when this turn of work is over
+work_slice = 3
+pictures = 0       # how many the game has shown
+function breathe =
+  seen = pictures
+  loop
+    wait 0.001
+    loopend if pictures != seen
+  end loop
+  work_until = clock() + work_slice
+end function
+function world_job =
+  loop
+    world_work()
+    breathe()
+  end loop
+end function
+
+make_cells = [0]
+make_cx = 0
+make_cz = 0
+make_top = 0
+function put_cell x y z b =
+  x = x - make_cx * 16
+  z = z - make_cz * 16
+  if x >= 0 and x < 16 and z >= 0 and z < 16 and y > 0 and y < world_top
+    make_cells[y * 256 + z * 16 + x + 1] = b
+    if y > make_top, make_top = y
+  end if
+end function
+# only where there's room
+function put_leaf x y z b =
+  x = x - make_cx * 16
+  z = z - make_cz * 16
+  if x >= 0 and x < 16 and z >= 0 and z < 16 and y > 0 and y < world_top
+    i = y * 256 + z * 16 + x + 1
+    if make_cells[i] = 0 or b_shape[make_cells[i] + 1] = 2
+      make_cells[i] = b
+      if y > make_top, make_top = y
+    end if
+  end if
+end function
+function leaf_ball x y z wide high b salt =
+  loop high * 2 + 1
+    dy = count - 1 - high
+    loop wide * 2 + 1
+      dx = count - 1 - wide
+      loop wide * 2 + 1
+        dz = count - 1 - wide
+        far = (dx * dx + dz * dz) / (wide * wide + 0.6) + dy * dy / (high * high + 0.5)
+        if far < 1.02 - place_random(x + dx * 3 + dy, z + dz * 5, salt) * 0.28
+          k = b
+          if b = 12 and dy < 0 and place_random(x + dx, z + dz + dy, 171) > 0.93, k = 49
+          put_leaf(x + dx, y + dy, z + dz, k)
+        end if
+      end loop
+    end loop
+  end loop
+end function
+# kind: 1 amber (wide flat layers), 2 blush (round and drooping), 3 pine (world_top cone), 4 spindle
+function grow_tree x y z kind =
+  r = place_random(x, z, 160)
+  if kind = 1
+    h = 5 + floor(r * 3)
+    leaf_ball(x, y + h, z, 3, 1, 9, 161)
+    leaf_ball(x + 1, y + h + 1, z, 2, 1, 9, 162)
+    if r > 0.4, leaf_ball(x - 2, y + h - 2, z + 1, 2, 1, 9, 163)
+    loop h
+      put_cell(x, y + count - 1, z, 8)
+    end loop
+    if r > 0.4, put_cell(x - 1, y + h - 2, z, 8)
+  else if kind = 2
+    h = 5 + floor(r * 4)
+    leaf_ball(x, y + h, z, 3, 2, 12, 164)
+    loop 7
+      dx = floor(place_random(x, z, 165 + count) * 7) - 3
+      dz = floor(place_random(z, x, 165 + count) * 7) - 3
+      if abs(dx) + abs(dz) > 2 and abs(dx) + abs(dz) < 5
+        loop 2 + floor(r * 2)
+          put_leaf(x + dx, y + h - count, z + dz, 12)
+        end loop
+      end if
+    end loop
+    loop h
+      put_cell(x, y + count - 1, z, 11)
+    end loop
+  else if kind = 3
+    h = 8 + floor(r * 6)
+    loop h - 2
+      up = count + 2
+      wide = (h - up) * 0.36 + (up % 2) * 0.9
+      s = ceiling(wide)
+      loop s * 2 + 1
+        dx = count - 1 - s
+        loop s * 2 + 1
+          dz = count - 1 - s
+          if dx * dx + dz * dz <= wide * wide + 0.4, put_leaf(x + dx, y + up, z + dz, 15)
+        end loop
+      end loop
+    end loop
+    put_leaf(x, y + h, z, 15)
+    put_leaf(x, y + h + 1, z, 15)
+    loop h
+      put_cell(x, y + count - 1, z, 14)
+    end loop
+  else
+    h = 2 + floor(r * 3)
+    loop h
+      put_cell(x, y + count - 1, z, 32)
+    end loop
+    if h > 3
+      put_cell(x + 1, y + 2, z, 32)
+      put_cell(x + 1, y + 3, z, 32)
+    end if
+  end if
+end function
+
+highs = fill(576, 0)
+zones24 = fill(576, 0)
+cave_a = fill(725, 0)
+cave_b = fill(725, 0)
+# a small old tower with a lantern and a trunk of useful things
+function build_tower x y z =
+  loop 5
+    dx = count - 3
+    loop 5
+      dz = count - 3
+      rim = abs(dx) = 2 or abs(dz) = 2
+      loop 9
+        h = count - 3
+        b = 0
+        if h < 0, b = 30
+        if h = 0, b = 16
+        if h > 0 and rim and (abs(dx) + abs(dz) < 4 or h < 4) and place_random(x + dx * 3 + h, z + dz * 7, 170) > h * 0.055 - 0.1, b = 30
+        if h > 0 and h < 3 and dx = 0 and dz = -2, b = 0
+        if h = 2 and rim and (dx = 0 or dz = 0) and dz != -2, b = 23
+        if h = 5 and not rim, b = 16
+        put_cell(x + dx, y + h, z + dz, b)
+      end loop
+    end loop
+  end loop
+  put_cell(x + 1, y + 1, z + 1, 47)
+  put_cell(x, y + 6, z, 18)
+  put_cell(x - 1, y + 1, z + 1, 18)
+end function
+
+function vein b many size low high salt =
+  loop many
+    k = count
+    x = floor(place_random(make_cx * 5 + k, make_cz * 3, salt) * 16)
+    z = floor(place_random(make_cz * 5, make_cx * 3 + k, salt + 1) * 16)
+    y = low + floor(place_random(make_cx + k * 7, make_cz + k, salt + 2) * (high - low))
+    loop size
+      if x >= 0 and x < 16 and z >= 0 and z < 16 and y > 1
+        i = y * 256 + z * 16 + x + 1
+        if make_cells[i] = 3 or make_cells[i] = 50, make_cells[i] = b
+      end if
+      r = floor(place_random(k * 9 + count, make_cx + make_cz * 3, salt + 3) * 6)
+      if r = 0, x += 1
+      if r = 1, x -= 1
+      if r = 2, z += 1
+      if r = 3, z -= 1
+      if r = 4, y += 1
+      if r = 5, y -= 1
+    end loop
+  end loop
+end function
+
+function make_land c =
+  make_cells = fill(28672, 0)
+  make_cx = c.cx
+  make_cz = c.cz
+  make_top = 0
+  ox = c.cx * 16
+  oz = c.cz * 16
+  zones = c.zones
+  # heights for this chunk and 4 blocks around it, so trees can lean in from next door
+  loop 24
+    z = count - 1
+    if clock() > work_until, breathe()
+    loop 24
+      i = z * 24 + count
+      highs[i] = land_high(ox + count - 5, oz + z - 4)
+      zones24[i] = zone_found
+    end loop
+  end loop
+  # caves: noise on a loose grid, smoothed in between
+  loop 29
+    y = count - 1
+    if clock() > work_until, breathe()
+    loop 5
+      z = count - 1
+      loop 5
+        i = y * 25 + z * 5 + count
+        x = ox + count * 4 - 4
+        cave_a[i] = noise3(x / 38, y * 4 / 24, (oz + z * 4) / 38)
+        cave_b[i] = noise3(x / 38 + 60, y * 4 / 24 + 9, (oz + z * 4) / 38 + 30)
+      end loop
+    end loop
+  end loop
+  loop 16
+    z = count - 1
+    if clock() > work_until, breathe()
+    loop 16
+      x = count - 1
+      h = highs[(z + 4) * 24 + x + 5]
+      zone = zones24[(z + 4) * 24 + x + 5]
+      zones[z * 16 + x + 1] = zone
+      col = z * 16 + x + 1
+      skin = 1
+      under = 2
+      if zone = 3, skin = 51
+      if zone = 6, skin = 27
+      if zone = 5
+        skin = 5
+        under = 5
+      end if
+      if h <= sea + 1 and zone != 6
+        skin = 5
+        under = 5
+      end if
+      if h < sea - 5
+        skin = 2
+        under = 2
+      end if
+      if h > 80 and zone = 6, skin = 27
+      if h > 66 and zone != 6
+        skin = 3
+        under = 3
+      end if
+      depth = 3 + floor(place_random(ox + x, oz + z, 180) * 2)
+      gx = floor(x / 4)
+      gz = floor(z / 4)
+      fx = x / 4 - gx
+      fz = z / 4 - gz
+      loop h + 1
+        y = count - 1
+        b = 3
+        if y < 20 + place_random(ox + x, oz + z, 181) * 4, b = 50
+        if y > h - depth, b = under
+        if y = h, b = skin
+        if y = 0, b = 7
+        if y > 0 and (y < h - 2 or h > sea + 2)
+          gy = floor(y / 4)
+          fy = y / 4 - gy
+          i = gy * 25 + gz * 5 + gx + 1
+          a1 = cave_a[i] + (cave_a[i + 1] - cave_a[i]) * fx
+          a2 = cave_a[i + 5] + (cave_a[i + 6] - cave_a[i + 5]) * fx
+          a3 = cave_a[i + 25] + (cave_a[i + 26] - cave_a[i + 25]) * fx
+          a4 = cave_a[i + 30] + (cave_a[i + 31] - cave_a[i + 30]) * fx
+          a1 = a1 + (a2 - a1) * fz
+          a3 = a3 + (a4 - a3) * fz
+          a1 = a1 + (a3 - a1) * fy
+          b1 = cave_b[i] + (cave_b[i + 1] - cave_b[i]) * fx
+          b2 = cave_b[i + 5] + (cave_b[i + 6] - cave_b[i + 5]) * fx
+          b3 = cave_b[i + 25] + (cave_b[i + 26] - cave_b[i + 25]) * fx
+          b4 = cave_b[i + 30] + (cave_b[i + 31] - cave_b[i + 30]) * fx
+          b1 = b1 + (b2 - b1) * fz
+          b3 = b3 + (b4 - b3) * fz
+          b1 = b1 + (b3 - b1) * fy
+          wide = 0.085 + clamp((40 - y) / 40, 0, 1) * 0.05
+          if a1 * a1 + b1 * b1 < wide * wide or (a1 > 0.52 and y < 34)
+            b = 0
+            if y < 8, b = 48
+          end if
+        end if
+        make_cells[y * 256 + col] = b
+      end loop
+      if h < sea
+        loop sea - h
+          make_cells[(h + count) * 256 + col] = 6
+        end loop
+        if zone = 6, make_cells[sea * 256 + col] = 28
+      end if
+      make_top = max(make_top, max(h, sea))
+      # islands in the sky
+      isle = noise2((ox + x) / 74 + 333, (oz + z) / 74 - 210) - 0.40
+      if isle > 0
+        mid = 92 + floor(noise2((ox + x) / 60, (oz + z) / 60 + 40) * 5)
+        up = floor(min(isle * 22, 4))
+        down = floor(isle * 52 * (0.7 + 0.5 * noise2((ox + x) / 13, (oz + z) / 13)))
+        loop up + down + 1
+          y = mid - down + count - 1
+          b = 3
+          if y > mid + up - 3, b = 2
+          if y = mid + up, b = 1
+          make_cells[y * 256 + col] = b
+        end loop
+        if mid + up > make_top, make_top = mid + up
+        r = place_random(ox + x, oz + z, 182)
+        if r > 0.986 and x > 2 and x < 13 and z > 2 and z < 13
+          grow_tree(ox + x, mid + up + 1, oz + z, 2)
+        else if r < 0.30
+          b = 33
+          if r < 0.06, b = 35
+          make_cells[(mid + up + 1) * 256 + col] = b
+          make_top = max(make_top, mid + up + 1)
+        end if
+      end if
+    end loop
+  end loop
+  vein(19, 13, 9, 8, 78, 190)
+  if clock() > work_until, breathe()
+  vein(20, 10, 7, 5, 58, 194)
+  vein(21, 6, 6, 3, 32, 198)
+  if clock() > work_until, breathe()
+  vein(22, 3, 5, 2, 16, 202)
+  # trees: one try in every 5 by 5 square
+  gx0 = floor((ox - 4) / 5)
+  gz0 = floor((oz - 4) / 5)
+  loop 6
+    tz = gz0 + count - 1
+    if clock() > work_until, breathe()
+    loop 6
+      tx = gx0 + count - 1
+      x = tx * 5 + floor(place_random(tx, tz, 210) * 4)
+      z = tz * 5 + floor(place_random(tz, tx, 211) * 4)
+      lx = x - ox + 4
+      lz = z - oz + 4
+      if lx >= 0 and lx < 24 and lz >= 0 and lz < 24
+        h = highs[lz * 24 + lx + 1]
+        zone = zones24[lz * 24 + lx + 1]
+        r = place_random(tx, tz, 212)
+        most = [0.05, 0.62, 0.13, 0.60, 0.10, 0.12]
+        if h > sea + 1 and h < 70 and r < most[zone]
+          kind = 1
+          if zone = 2 or (zone = 1 and r < 0.025), kind = 2
+          if zone = 4 or zone = 6, kind = 3
+          if zone = 5, kind = 4
+          # not over a cave mouth
+          in = x >= ox and x < ox + 16 and z >= oz and z < oz + 16
+          fine = yes
+          if in, fine = make_cells[h * 256 + (z - oz) * 16 + x - ox + 1] != 0
+          if fine, grow_tree(x, h + 1, z, kind)
+        end if
+      end if
+    end loop
+  end loop
+  # small plants
+  loop 256
+    col = count
+    if col % 32 = 0 and clock() > work_until, breathe()
+    x = ox + (col - 1) % 16
+    z = oz + floor((col - 1) / 16)
+    h = highs[(z - oz + 4) * 24 + x - ox + 5]
+    zone = zones[col]
+    i = (h + 1) * 256 + col
+    ground = make_cells[h * 256 + col]
+    if make_cells[i] = 0 and h > sea and (ground = 1 or ground = 51 or ground = 27)
+      r = place_random(x, z, 220)
+      patch = noise2(x / 23, z / 23 + 700)
+      b = 0
+      if zone = 3
+        if r < 0.34, b = 52
+        if r < 0.012, b = 34
+      else if zone != 6
+        if r < 0.20 + patch * 0.3, b = 33
+        if patch > 0.28 and r > 0.88, b = 34
+        if patch < -0.28 and r > 0.88, b = 35
+        if zone = 2 and r > 0.985, b = 17
+        if zone != 5 and r > 0.955 and r < 0.960, b = 37
+      end if
+      if b > 0
+        make_cells[i] = b
+        if h + 1 > make_top, make_top = h + 1
+      end if
+    end if
+    # glowcaps on cave floors
+    if place_random(x, z, 221) > 0.90
+      y = 5 + floor(place_random(x, z, 222) * 30)
+      loop 8
+        i = (y + count) * 256 + col
+        if make_cells[i] = 0 and make_cells[i - 256] = 3 or make_cells[i] = 0 and make_cells[i - 256] = 50
+          if y + count < h - 4, make_cells[i] = 17
+          loopend
+        end if
+      end loop
+    end if
+  end loop
+  if place_random(c.cx, c.cz, 230) > 0.975
+    h = highs[12 * 24 + 13]
+    if h > sea + 1 and h < 66, build_tower(ox + 8, h + 1, oz + 8)
+  end if
+  if clock() > work_until, breathe()
+  # what players changed here (from here to the end in one go, so no change gets lost)
+  k = c.cx + "," + c.cz
+  if edits has k
+    loop split(edits[k], ";")
+      if length(item) > 0
+        two = split(item, ":")
+        i = number(two[1])
+        make_cells[i] = number(two[2])
+        y = floor((i - 1) / 256)
+        if y > make_top, make_top = y
+      end if
+    end loop
+  end if
+  c.cells = make_cells
+  c.top = min(make_top, world_top - 2)
+  # sunlight straight down
+  sun = fill(28672, 15)
+  loop 256
+    col = count
+    s = 15
+    y = c.top
+    loop c.top + 1
+      i = y * 256 + col
+      if y = 76, s = 15   # floating islands don't leave the land under them in the dark
+      if s > 0
+        s = s - b_dim[make_cells[i] + 1]
+        if s < 0, s = 0
+      end if
+      sun[i] = s
+      y -= 1
+    end loop
+  end loop
+  c.sun = sun
+  c.lamp = fill(28672, 0)
+  c.step = 1
+  made_chunks += 1
+end function
+
+# ---- light spreads one block at a time, one step darker each time ----
+lq_x = [0]
+lq_y = [0]
+lq_z = [0]
+lq_n = 0
+side_x = [1, -1, 0, 0, 0, 0]
+side_y = [0, 0, 1, -1, 0, 0]
+side_z = [0, 0, 0, 0, 1, -1]
+function light_add x y z =
+  lq_n += 1
+  if lq_n > length(lq_x)
+    add x to lq_x
+    add y to lq_y
+    add z to lq_z
+  else
+    lq_x[lq_n] = x
+    lq_y[lq_n] = y
+    lq_z[lq_n] = z
+  end if
+end function
+function mark_stale c =
+  if c.step >= 2 and not c.stale
+    c.stale = yes
+    add c to redo
+  end if
+end function
+# a changed block also changes the edges of the chunks beside it
+function mark_around x z =
+  cx = floor(x / 16)
+  cz = floor(z / 16)
+  mark_stale(chunk_at(cx, cz))
+  dx = x - cx * 16
+  dz = z - cz * 16
+  if dx = 0, mark_stale(chunk_at(cx - 1, cz))
+  if dx = 15, mark_stale(chunk_at(cx + 1, cz))
+  if dz = 0, mark_stale(chunk_at(cx, cz - 1))
+  if dz = 15, mark_stale(chunk_at(cx, cz + 1))
+end function
+function spread_light lamp_kind =
+  head = 1
+  loop
+    loopend if head > lq_n
+    x = lq_x[head]
+    y = lq_y[head]
+    z = lq_z[head]
+    head += 1
+    s = 0
+    if lamp_kind
+      s = lamp_at(x, y, z)
+    else
+      s = sun_at(x, y, z)
+    end if
+    if s > 1
+      loop 6
+        nx = x + side_x[count]
+        ny = y + side_y[count]
+        nz = z + side_z[count]
+        if ny >= 0 and ny < world_top
+          cx = floor(nx / 16)
+          cz = floor(nz / 16)
+          c = chunk_at(cx, cz)
+          if c.step > 0
+            i = ny * 256 + (nz - cz * 16) * 16 + nx - cx * 16 + 1
+            cells = c.cells
+            d = b_dim[cells[i] + 1]
+            if d < 15
+              level = s - 1 - d
+              if s = 15 and count = 4 and d = 0 and not lamp_kind, level = 15
+              cells = c.sun
+              if lamp_kind, cells = c.lamp
+              if cells[i] < level
+                cells[i] = level
+                light_add(nx, ny, nz)
+                if c.step = 3, mark_around(nx, nz)
+              end if
+            end if
+          end if
+        end if
+      end loop
+    end if
+  end loop
+  lq_n = 0
+end function
+# takes light away from a spot and everything it lit, then lets the light around it flow back
+dq_x = [0]
+dq_y = [0]
+dq_z = [0]
+dq_s = [0]
+function take_light x y z lamp_kind =
+  dq_x = [x]
+  dq_y = [y]
+  dq_z = [z]
+  was = sun_at(x, y, z)
+  if lamp_kind, was = lamp_at(x, y, z)
+  dq_s = [was]
+  set_light(x, y, z, 0, lamp_kind)
+  head = 1
+  loop
+    loopend if head > length(dq_x)
+    x = dq_x[head]
+    y = dq_y[head]
+    z = dq_z[head]
+    s = dq_s[head]
+    head += 1
+    loop 6
+      nx = x + side_x[count]
+      ny = y + side_y[count]
+      nz = z + side_z[count]
+      if ny >= 0 and ny < world_top
+        n = 0
+        if lamp_kind
+          n = lamp_at(nx, ny, nz)
+        else
+          n = sun_at(nx, ny, nz)
+        end if
+        if n > 0
+          if n < s or (s = 15 and count = 4 and n = 15 and not lamp_kind)
+            set_light(nx, ny, nz, 0, lamp_kind)
+            add nx to dq_x
+            add ny to dq_y
+            add nz to dq_z
+            add n to dq_s
+            if lamp_kind and b_glow[block_at(nx, ny, nz) + 1] > 0
+              set_light(nx, ny, nz, b_glow[block_at(nx, ny, nz) + 1], yes)
+              light_add(nx, ny, nz)
+            end if
+          else
+            light_add(nx, ny, nz)
+          end if
+        end if
+      end if
+    end loop
+  end loop
+end function
+function set_light x y z s lamp_kind =
+  cx = floor(x / 16)
+  cz = floor(z / 16)
+  c = chunk_at(cx, cz)
+  if c.step > 0
+    cells = c.sun
+    if lamp_kind, cells = c.lamp
+    cells[y * 256 + (z - cz * 16) * 16 + x - cx * 16 + 1] = s
+    if c.step = 3, mark_around(x, z)
+  end if
+end function
+
+# find every lit spot beside a darker one, and every glowing block, and let them spread
+function light_chunk c =
+  ox = c.cx * 16
+  oz = c.cz * 16
+  cells = c.cells
+  sun = c.sun
+  lamp = c.lamp
+  lq_n = 0
+  loop c.top + 1
+    y = count - 1
+    loop 256
+      i = y * 256 + count
+      s = sun[i]
+      if s > 1
+        x = (count - 1) % 16
+        z = floor((count - 1) / 16)
+        dark = no
+        if x > 0
+          if sun[i - 1] < s - 1 and b_dark[cells[i - 1] + 1] = 0, dark = yes
+        else if sun_at(ox - 1, y, oz + z) < s - 1
+          dark = yes
+        end if
+        if x < 15
+          if sun[i + 1] < s - 1 and b_dark[cells[i + 1] + 1] = 0, dark = yes
+        else if sun_at(ox + 16, y, oz + z) < s - 1
+          dark = yes
+        end if
+        if z > 0
+          if sun[i - 16] < s - 1 and b_dark[cells[i - 16] + 1] = 0, dark = yes
+        else if sun_at(ox + x, y, oz - 1) < s - 1
+          dark = yes
+        end if
+        if z < 15
+          if sun[i + 16] < s - 1 and b_dark[cells[i + 16] + 1] = 0, dark = yes
+        else if sun_at(ox + x, y, oz + 16) < s - 1
+          dark = yes
+        end if
+        if dark, light_add(ox + x, y, oz + z)
+      end if
+    end loop
+  end loop
+  spread_light(no)
+  loop c.top + 1
+    y = count - 1
+    loop 256
+      i = y * 256 + count
+      b = cells[i]
+      if b > 0 and b_glow[b + 1] > lamp[i]
+        lamp[i] = b_glow[b + 1]
+        light_add(ox + (count - 1) % 16, y, oz + floor((count - 1) / 16))
+      end if
+    end loop
+  end loop
+  spread_light(yes)
+  c.step = 2
+end function
+
+# ---- turning a chunk into triangles ----
+# a copy of the chunk with one extra block all round, so its edges know their neighbours
+pad_b = fill(36936, 0)
+pad_s = fill(36936, 0)
+pad_l = fill(36936, 0)
+mesh_a = [0]
+mesh_w = [0]
+face_off = [1, -1, 324, -324, 18, -18]
+# for each face, its 4 corners: x, y, z (0 or 1), and picture spot
+corner_x = [1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0]
+corner_y = [0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1]
+corner_z = [0, 1, 1, 0, 1, 0, 0, 1, 0, 0, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0]
+corner_u = [0, 1, 1, 0]
+corner_v = [1, 1, 0, 0]
+near_1 = fill(24, 0)
+near_2 = fill(24, 0)
+function make_corners =
+  loop 24
+    f = floor((count - 1) / 4)
+    dx = corner_x[count] * 2 - 1
+    dy = (corner_y[count] * 2 - 1) * 324
+    dz = (corner_z[count] * 2 - 1) * 18
+    if f < 2
+      near_1[count] = dy
+      near_2[count] = dz
+    else if f < 4
+      near_1[count] = dx
+      near_2[count] = dz
+    else
+      near_1[count] = dx
+      near_2[count] = dy
+    end if
+  end loop
+end function
+make_corners()
+
+corner_ao = [0, 0, 0, 0]
+corner_lit = [0, 0, 0, 0]
+function mesh_face i f px2 py2 pz2 layer sway =
+  # soft shadows in corners, and light smoothed between blocks
+  o = i + face_off[f + 1]
+  out = mesh_a
+  loop 4
+    k = f * 4 + count
+    a = o + near_1[k]
+    b = o + near_2[k]
+    d = o + near_1[k] + near_2[k]
+    da = b_dark[pad_b[a] + 1]
+    db = b_dark[pad_b[b] + 1]
+    dd = b_dark[pad_b[d] + 1]
+    if da + db = 2, dd = 1
+    corner_ao[count] = 3 - da - db - dd
+    s = pad_s[o]
+    l = pad_l[o]
+    n = 1
+    if da = 0
+      s += pad_s[a]
+      l += pad_l[a]
+      n += 1
+    end if
+    if db = 0
+      s += pad_s[b]
+      l += pad_l[b]
+      n += 1
+    end if
+    if dd = 0
+      s += pad_s[d]
+      l += pad_l[d]
+      n += 1
+    end if
+    corner_lit[count] = floor(s * 4 / n) + floor(l * 4 / n) * 64
+  end loop
+  turn = 0
+  if corner_ao[1] + corner_ao[3] < corner_ao[2] + corner_ao[4], turn = 1
+  loop 4
+    k = (count - 1 + turn) % 4 + 1
+    j = f * 4 + k
+    add (px2 + corner_x[j]) * 16 + (pz2 + corner_z[j]) * 8192 to out
+    add (py2 + corner_y[j]) * 16 + f * 2048 + corner_ao[k] * 16384 + sway * 65536 to out
+    add layer + corner_u[k] * 8192 + corner_v[k] * 262144 to out
+    add corner_lit[k] to out
+  end loop
+end function
+# a box smaller than a block (sizes in sixteenths). hide: which faces touch solid blocks
+function mesh_box out i x y z x1 y1 z1 x2 y2 z2 top side under sway skip_mask =
+  loop 6
+    f = count - 1
+    if floor(skip_mask / power(2, f)) % 2 = 0
+      o = i
+      if f = 2 and y2 = 16, o = i + 324
+      lit = pad_s[o] * 4 + pad_l[o] * 256
+      if b_dark[pad_b[i] + 1] = 1, lit = pad_s[i + 324] * 4 + pad_l[i + 324] * 256
+      layer = side
+      if f = 2, layer = top
+      if f = 3, layer = under
+      loop 4
+        j = f * 4 + count
+        ax = x1
+        if corner_x[j] = 1, ax = x2
+        ay = y1
+        if corner_y[j] = 1, ay = y2
+        az = z1
+        if corner_z[j] = 1, az = z2
+        u = ax
+        v = 16 - ay
+        if f < 2, u = az
+        if f = 2 or f = 3, v = az
+        add x * 16 + ax + (z * 16 + az) * 512 to out
+        add y * 16 + ay + f * 2048 + 49152 + sway * 65536 to out
+        add layer + u * 512 + v * 16384 to out
+        add lit to out
+      end loop
+    end if
+  end loop
+end function
+function mesh_plant i x y z layer =
+  lit = pad_s[i] * 4 + pad_l[i] * 256
+  out = mesh_a
+  jx = floor(place_random(x, z, 240) * 5) - 2
+  jz = floor(place_random(z, x, 241) * 5) - 2
+  loop 4
+    # two crossed pictures, seen from both sides
+    way = count
+    loop 4
+      k = count
+      a = 1
+      if k = 2 or k = 3, a = 15
+      if way > 2, a = 16 - a
+      b = a
+      if way % 2 = 0, b = 16 - a
+      ay = 0
+      if k > 2, ay = 16
+      ax = clamp(a + jx, 0, 16)
+      az = clamp(b + jz, 0, 16)
+      add x * 16 + ax + (z * 16 + az) * 512 to out
+      add y * 16 + ay + 6 * 2048 + 49152 + 65536 to out
+      add layer + corner_u[k] * 8192 + corner_v[k] * 262144 to out
+      add lit to out
+    end loop
+  end loop
+end function
+function water_high b =
+  if b = 6 or b = 48, return 14
+  return 13 - (b - 60) * 1.7
+end function
+
+function mesh_chunk c =
+  # a block that changes while this is busy makes it stale again
+  c.stale = no
+  high = c.top + 2
+  # copy this chunk and the edges of the 8 around it
+  loop 18
+    z = count - 2
+    if clock() > work_until, breathe()
+    loop 18
+      x = count - 2
+      col = (z + 1) * 18 + x + 2
+      dx = 0
+      dz = 0
+      if x < 0, dx = -1
+      if x > 15, dx = 1
+      if z < 0, dz = -1
+      if z > 15, dz = 1
+      beside = c
+      if dx != 0 or dz != 0, beside = chunk_at(c.cx + dx, c.cz + dz)
+      from = (z - dz * 16) * 16 + x - dx * 16 + 1
+      cells = beside.cells
+      sun = beside.sun
+      lamp = beside.lamp
+      pad_b[col] = 7
+      pad_s[col] = 0
+      pad_l[col] = 0
+      loop high
+        i = (count - 1) * 256 + from
+        j = count * 324 + col
+        pad_b[j] = cells[i]
+        pad_s[j] = sun[i]
+        pad_l[j] = lamp[i]
+      end loop
+    end loop
+  end loop
+  mesh_a = []
+  mesh_w = []
+  loop c.top + 1
+    y = count - 1
+    if clock() > work_until, breathe()
+    loop 16
+      z = count - 1
+      loop 16
+        x = count - 1
+        i = (y + 1) * 324 + (z + 1) * 18 + x + 2
+        b = pad_b[i]
+        if b > 0
+          shape = b_shape[b + 1]
+          if shape = 1 or shape = 4 or shape = 5
+            sway = 0
+            if shape = 4, sway = 2
+            loop 6
+              n = pad_b[i + face_off[count]]
+              if b_dark[n + 1] = 0 and (n != b or shape = 1 or (shape = 4 and count % 2 = 1))
+                layer = b_side[b + 1]
+                if count = 3, layer = b_top[b + 1]
+                if count = 4, layer = b_under[b + 1]
+                mesh_face(i, count - 1, x, y, z, layer, sway)
+              end if
+            end loop
+          else if shape = 2
+            mesh_plant(i, x, y, z, b_side[b + 1])
+          else if shape = 3
+            up = pad_b[i + 324]
+            same_up = b_shape[up + 1] = 3
+            h = floor(water_high(b))
+            if same_up, h = 16
+            mask = 0
+            loop 6
+              n = pad_b[i + face_off[count]]
+              if b_dark[n + 1] = 1 or b_shape[n + 1] = 3
+                if count != 3 or same_up, mask += power(2, count - 1)
+              end if
+            end loop
+            if mask < 63
+              top_sway = 3
+              if h = 16, top_sway = 0
+              t = b_top[b + 1]
+              mesh_box(mesh_w, i, x, y, z, 0, 0, 0, 16, h, 16, t, t, t, top_sway, mask)
+            end if
+          else if shape = 6
+            t = b_top[b + 1]
+            mesh_box(mesh_a, i, x, y, z, 5, 0, 5, 11, 8, 11, t, t, t, 0, 0)
+            t = b_top[31]
+            mesh_box(mesh_a, i, x, y, z, 4, 8, 4, 12, 10, 12, t, t, t, 0, 0)
+            mesh_box(mesh_a, i, x, y, z, 7, 10, 7, 9, 13, 9, t, t, t, 0, 0)
+          else if shape = 7
+            h = 15
+            if b = 46, h = 7
+            mesh_box(mesh_a, i, x, y, z, 0, 0, 0, 16, h, 16, b_top[b + 1], b_side[b + 1], b_under[b + 1], 0, 0)
+          end if
+        end if
+      end loop
+    end loop
+  end loop
+  if chunk_at(c.cx, c.cz) != c, return     # left behind while this was busy
+  if c.solid_mesh = 0
+    c.solid_mesh = gpu_quads(mesh_a, "4")
+    c.water_mesh = gpu_quads(mesh_w, "4")
+  else
+    gpu_remesh(c.solid_mesh, mesh_a)
+    gpu_remesh(c.water_mesh, mesh_w)
+  end if
+  c.step = 3
+end function
+
+# ---- changing a block ----
+net_on = no        # in a world shared with friends?
+net_dug = ""       # changes the others haven't heard about yet
+net_quiet = no     # yes while their changes go in
+function set_block x y z b =
+  if y < 1 or y >= world_top - 1, return
+  cx = floor(x / 16)
+  cz = floor(z / 16)
+  c = chunk_at(cx, cz)
+  if c.step = 0, return
+  i = y * 256 + (z - cz * 16) * 16 + x - cx * 16 + 1
+  cells = c.cells
+  old = cells[i]
+  if old = b, return
+  cells[i] = b
+  if y > c.top, c.top = y
+  k = cx + "," + cz
+  if edits has k
+    edits[k] = edits[k] + i + ":" + b + ";"
+  else
+    edits[k] = i + ":" + b + ";"
+  end if
+  if net_on and not net_quiet, net_dug = net_dug + k + " " + i + " " + b + ";"
+  if c.step > 1
+    lq_n = 0
+    if b_glow[old + 1] > 0 or b_dim[b + 1] > b_dim[old + 1]
+      take_light(x, y, z, yes)
+    end if
+    if b_glow[b + 1] > 0
+      set_light(x, y, z, b_glow[b + 1], yes)
+      light_add(x, y, z)
+    end if
+    loop 6
+      if lamp_at(x + side_x[count], y + side_y[count], z + side_z[count]) > 1, light_add(x + side_x[count], y + side_y[count], z + side_z[count])
+    end loop
+    spread_light(yes)
+    if b_dim[b + 1] > b_dim[old + 1], take_light(x, y, z, no)
+    loop 6
+      if sun_at(x + side_x[count], y + side_y[count], z + side_z[count]) > 1, light_add(x + side_x[count], y + side_y[count], z + side_z[count])
+    end loop
+    spread_light(no)
+  end if
+  mark_around(x, z)
+end function
+
+# ---- which chunks to make next: nearest first, a little each frame ----
+see_far = 8
+ring_x = [0]
+ring_z = [0]
+ring_at = 1
+ring_cx = 999999
+ring_cz = 999999
+function make_ring =
+  ring_x = []
+  ring_z = []
+  ring_at = 1
+  far = see_far + 1
+  loop (far + 1) * (far + 1)
+    want = count - 1
+    # every spot whose distance squared is `want`
+    dx = 0 - far
+    loop far * 2 + 1
+      left = want - dx * dx
+      if left >= 0
+        s = round(sqrt(left))
+        if s * s = left and s <= far
+          add dx to ring_x
+          add s to ring_z
+          if s > 0
+            add dx to ring_x
+            add 0 - s to ring_z
+          end if
+        end if
+      end if
+      dx += 1
+    end loop
+  end loop
+end function
+function step_of cx cz =
+  c = chunk_at(cx, cz)
+  return c.step
+end function
+# is there land here yet?
+function land_made x z = step_of(floor(x / 16), floor(z / 16)) > 0
+function forget_chunk c =
+  if c.solid_mesh > 0
+    gpu_drop(c.solid_mesh)
+    gpu_drop(c.water_mesh)
+    c.solid_mesh = 0
+    c.water_mesh = 0
+  end if
+  c.step = 0
+  c.cx = 888888
+end function
+function start_chunk cx cz =
+  i = (cx + 6400000) % 64 * 64 + (cz + 6400000) % 64 + 1
+  c = grid[i]
+  if c != nowhere, forget_chunk(c)
+  c = chunk(cx, cz, 0, nowhere.cells, nowhere.sun, nowhere.lamp, 0, 0, 0, no, fill(256, 1))
+  grid[i] = c
+  make_land(c)
+end function
+# makes every chunk around this one reach a step
+function ready_around cx cz want =
+  loop 9
+    x = cx + (count - 1) % 3 - 1
+    z = cz + floor((count - 1) / 3) - 1
+    if step_of(x, z) < want
+      if want = 1
+        start_chunk(x, z)
+        return no
+      end if
+      if ready_around(x, z, 1)
+        light_chunk(chunk_at(x, z))
+      end if
+      return no
+    end if
+  end loop
+  return yes
+end function
+function world_work =
+  cx = floor(me_x / 16)
+  cz = floor(me_z / 16)
+  if cx != ring_cx or cz != ring_cz
+    ring_cx = cx
+    ring_cz = cz
+    ring_at = 1
+  end if
+  # changed ones first, with a bit more time so they all change together
+  if length(redo) > 0
+    todo = redo
+    redo = []
+    work_until = clock() + 12
+    loop todo
+      c = item
+      if c.step = 3 and c.stale, mesh_chunk(c)
+    end loop
+    return
+  end if
+  loop
+    loopend if ring_at > length(ring_x)
+    loopend if clock() > work_until or length(redo) > 0 or cx != floor(me_x / 16) or cz != floor(me_z / 16)
+    tx = cx + ring_x[ring_at]
+    tz = cz + ring_z[ring_at]
+    if step_of(tx, tz) = 3
+      ring_at += 1
+    else if ready_around(tx, tz, 2)
+      mesh_chunk(chunk_at(tx, tz))
+    end if
+  end loop
+end function
+function world_ready = ring_at > min(length(ring_x), 80)
+
+shown_chunks = 0
+function draw_world water =
+  shown_chunks = 0
+  loop length(ring_x)
+    cx = ring_cx + ring_x[count]
+    cz = ring_cz + ring_z[count]
+    c = chunk_at(cx, cz)
+    if c.step = 3
+      x = cx * 16
+      z = cz * 16
+      if engine_sees(x + 8, c.top / 2, z + 8, sqrt(128 + c.top * c.top / 4) + 1)
+        gpu_give("at", x - eng_px, 0 - eng_py, z - eng_pz)
+        if water
+          gpu_draw(c.water_mesh)
+        else
+          gpu_draw(c.solid_mesh)
+        end if
+        shown_chunks += 1
+      end if
+    end if
+  end loop
+end function
+function draw_shadows =
+  gpu_draw_to(eng_shade_t)
+  gpu_mode("shadow")
+  gpu_wipe(1, 1, 1)
+  gpu_use(eng_shade_s)
+  gpu_matrix("shade", eng_shade)
+  gpu_show("pics", eng_pics, 0)
+  loop length(ring_x)
+    loopend if abs(ring_x[count]) > 5 and abs(ring_z[count]) > 5
+    if abs(ring_x[count]) < 6 and abs(ring_z[count]) < 6
+      c = chunk_at(ring_cx + ring_x[count], ring_cz + ring_z[count])
+      if c.step = 3
+        gpu_give("at", c.cx * 16 - eng_px, 0 - eng_py, c.cz * 16 - eng_pz)
+        gpu_draw(c.solid_mesh)
+      end if
+    end if
+  end loop
+  gpu_use(eng_boxshade_s)
+  gpu_matrix("shade", eng_shade)
+  gpu_show("pics", eng_pics, 0)
+  gpu_draw(eng_box_m)
+  gpu_draw_to(0)
+end function
+
+# ---- running water ----
+flow_x = [0]
+flow_x = []
+flow_y = [0]
+flow_y = []
+flow_z = [0]
+flow_z = []
+function flow_check x y z =
+  if length(flow_x) < 4000
+    add x to flow_x
+    add y to flow_y
+    add z to flow_z
+  end if
+end function
+function flow_around x y z =
+  flow_check(x, y, z)
+  loop 6
+    if is_water(block_at(x + side_x[count], y + side_y[count], z + side_z[count])), flow_check(x + side_x[count], y + side_y[count], z + side_z[count])
+  end loop
+end function
+# how strong water is: 8 for a spring, 7 to 1 as it runs out
+function water_power b =
+  if b = 6, return 8
+  if b >= 60 and b <= 66, return 67 - b
+  return 0
+end function
+function water_can_enter b =
+  return b = 0 or b_shape[b + 1] = 2
+end function
+function flow_step =
+  if length(flow_x) = 0, return
+  xs = flow_x
+  ys = flow_y
+  zs = flow_z
+  flow_x = []
+  flow_y = []
+  flow_z = []
+  loop length(xs)
+    x = xs[count]
+    y = ys[count]
+    z = zs[count]
+    b = block_at(x, y, z)
+    p = water_power(b)
+    if p > 0 and p < 8
+      # does something still feed it?
+      fed = 0
+      if water_power(block_at(x, y + 1, z)) > 0, fed = 7
+      springs = 0
+      loop 4
+        i = count
+        if i > 2, i += 2
+        n = water_power(block_at(x + side_x[i], y, z + side_z[i]))
+        if n = 8, springs += 1
+        if n - 1 > fed, fed = n - 1
+      end loop
+      under = block_at(x, y - 1, z)
+      if springs > 1 and (b_solid[under + 1] = 1 or under = 6), fed = 8
+      if fed != p
+        if fed = 8
+          set_block(x, y, z, 6)
+        else if fed > 0
+          set_block(x, y, z, 67 - fed)
+        else
+          set_block(x, y, z, 0)
+        end if
+        flow_around(x, y, z)
+        p = fed
+      end if
+    end if
+    if p > 0
+      under = block_at(x, y - 1, z)
+      if water_can_enter(under) or (water_power(under) > 0 and water_power(under) < 7)
+        set_block(x, y - 1, z, 60)
+        flow_check(x, y - 1, z)
+      else if p > 1 and b_solid[under + 1] = 1
+        loop 4
+          i = count
+          if i > 2, i += 2
+          nx = x + side_x[i]
+          nz = z + side_z[i]
+          n = block_at(nx, y, nz)
+          if water_can_enter(n) or (water_power(n) > 0 and water_power(n) < p - 1)
+            set_block(nx, y, nz, 68 - p)
+            flow_check(nx, y, nz)
+          end if
+        end loop
+      end if
+    end if
+  end loop
+end function
