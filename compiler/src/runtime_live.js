@@ -131,7 +131,7 @@ function $byeNow() {
 function $liveLeave(x, l) { if ($live) { $byes.push([x, l]); $byeNow(); } }
 
 // every variable and everything in it, to go back to if the click has to run again
-function $photo() {
+function $undoer() {
   const seen = new Map();
   const go = v => {
     if (!v || typeof v !== "object" || seen.has(v)) return;
@@ -168,7 +168,7 @@ async function $liveDo1(fn) {
   try {
     for (let tries = 0; ; tries++) {
       $pump();
-      const back = $photo();
+      const back = $undoer();
       $waited = false;
       await fn();
       $moved = false;
