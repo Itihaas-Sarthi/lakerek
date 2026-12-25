@@ -106,7 +106,7 @@ class LakErr extends Error {
 }
 function die(line, msg, fix) { throw new LakErr(line, msg, fix); }
 // the chain of calls, shown when there's a problem
-const $cs = [];
+let $cs = [];
 function $csPop(v) { $cs.pop(); return v; }
 function leq(a, b) { return a.length === b.length && a.every((x, i) => $eq(x, b[i])); }
 // the same value: lists and dictionaries by what's inside, things only when they're the same thing
@@ -119,6 +119,7 @@ function $eq(a, b) {
 const $where = (l, x) => x === null || typeof x !== "object" || x.$t ? l.indexOf(x) : l.findIndex(y => $eq(y, x));
 
 // ---- text output (print) ----
+const $letIn = work => work(); // the cloud does more here: it lets the next visitor in
 let $buf = [];
 const ANSI = { "91": "#ff6b6b", "92": "#4ade80", "93": "#facc15", "94": "#60a5fa", "95": "#c084fc", "96": "#22d3ee" };
 function say(s) {
@@ -307,12 +308,15 @@ function dig_all(s, path, line) {
   go(jsonOf(s, line), jpath(path));
   return out;
 }
-async function web_get(url, data, line) {
+async function web_get(url, data, line, key) {
   let r, t = "";
   flushOut();
+  const how = { headers: {} };
+  if (data !== null) { how.method = "POST"; how.headers["Content-Type"] = "application/json"; how.body = data; }
+  // only in the cloud: a page can't have a secret key
+  if (key && key.trim()) { how.headers.Authorization = "Bearer " + key.trim(); how.signal = AbortSignal.timeout(30000); }
   try {
-    r = await fetch(url.trim(), data === null ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: data });
-    t = await r.text();
+    await $letIn(async () => { r = await fetch(url.trim(), how); t = await r.text(); });
   } catch (e) { die(line, "I couldn't open " + url + ".", "check your internet and the address. Some websites don't let other pages read them."); }
   $last = performance.now();
   if (!r.ok) { let why = null; try { why = JSON.parse(t).problem; } catch (e) { } if (typeof why === "string" && why) die(line, why, "that's the answer from " + url + ". Put it inside  try ... if it fails  to show it nicely."); }
@@ -422,6 +426,20 @@ function crange(n, a, b) {
   return a > b ? [0, 0] : [a - 1, b];
 }
 // ---- small helpers for the shorter ways to write things ----
+// passwords, slow on purpose: 6 rounds of 100,000, each starting from the last one's answer
+async function $slow(p, salt, rounds) {
+  const te = new TextEncoder();
+  let k = te.encode(p);
+  for (let i = 0; i < rounds; i++) {
+    const key = await crypto.subtle.importKey("raw", k, "PBKDF2", false, ["deriveBits"]);
+    k = new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: te.encode(salt), iterations: 100000 }, key, 256));
+  }
+  return [...k].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+async function stretch(p, salt, line) {
+  if (!globalThis.crypto || !crypto.subtle) die(line, "`stretch` only works on a safe address.", "open the page with https://  or on this computer with http://localhost");
+  return $slow(p, salt, 6);
+}
 function times_text(t, n) { return t.repeat(Math.max(0, Math.min(1e7, Math.floor(n)))); }
 function lplaces(l) { return l.map((_, i) => i + 1); }
 function lw_pull(l, i, line) { lget(l, i, line); return l.splice(i - 1, 1)[0]; }
@@ -10606,7 +10624,7 @@ l_sleepy = "yes";
 }
 { const $d = $cs.length;
 try {
-l_t = (await web_get("/turn", tojson(({ $t: "net_msg", f_id: g.v_net_id, f_pass: g.v_net_pass, f_spot: (f_my_spot()), f_said: l_said, f_dug: l_dug, f_kept: l_kept, f_upto: g.v_net_upto, f_bed: l_sleepy })), 5919));
+l_t = (await web_get("/turn", tojson(({ $t: "net_msg", f_id: g.v_net_id, f_pass: g.v_net_pass, f_spot: (f_my_spot()), f_said: l_said, f_dug: l_dug, f_kept: l_kept, f_upto: g.v_net_upto, f_bed: l_sleepy })), 5919, ""));
 g.v_net_trouble = 0.0;
 if (g.v_net_on) {
 (f_net_news(l_t));
@@ -10636,7 +10654,7 @@ let l_problem = "";
 let l_t = "";
 { const $d = $cs.length;
 try {
-l_bits = tsplit((await web_get("/together", null, 5940)), "|");
+l_bits = tsplit((await web_get("/together", null, 5940, "")), "|");
 if ((((l_bits).length == 5.0) && ((l_bits[1.0 - 1] ?? lget(l_bits, 1.0, 5941)) == "emberwild"))) {
 g.v_net_info = l_bits;
 g.v_net_here = true;
@@ -10654,7 +10672,7 @@ if (--$n < 0) await tick(); if ((g.v_net_ask == "join")) {
 g.v_net_ask = "";
 { const $d = $cs.length;
 try {
-g.v_net_hello = (await web_get("/join", tojson(({ $t: "net_joining", f_name: g.v_net_name, f_code: g.v_net_code })), 5953));
+g.v_net_hello = (await web_get("/join", tojson(({ $t: "net_joining", f_name: g.v_net_name, f_code: g.v_net_code })), 5953, ""));
 } catch ($e) {
 $cs.length = $d;
 l_problem = problemText($e);
@@ -10664,8 +10682,8 @@ g.v_net_error = (f_why_not(l_problem));
 g.v_net_ask = "";
 { const $d = $cs.length;
 try {
-l_t = (await web_get("/turn", tojson(({ $t: "net_msg", f_id: g.v_net_id, f_pass: g.v_net_pass, f_spot: "", f_said: "", f_dug: g.v_net_dug, f_kept: g.v_net_kept, f_upto: g.v_net_upto, f_bed: "no" })), 5960));
-l_t = (await web_get("/leave", tojson(({ $t: "net_msg", f_id: g.v_net_id, f_pass: g.v_net_pass, f_spot: "", f_said: "", f_dug: "", f_kept: "", f_upto: 0.0, f_bed: "no" })), 5961));
+l_t = (await web_get("/turn", tojson(({ $t: "net_msg", f_id: g.v_net_id, f_pass: g.v_net_pass, f_spot: "", f_said: "", f_dug: g.v_net_dug, f_kept: g.v_net_kept, f_upto: g.v_net_upto, f_bed: "no" })), 5960, ""));
+l_t = (await web_get("/leave", tojson(({ $t: "net_msg", f_id: g.v_net_id, f_pass: g.v_net_pass, f_spot: "", f_said: "", f_dug: "", f_kept: "", f_upto: 0.0, f_bed: "no" })), 5961, ""));
 } catch ($e) {
 $cs.length = $d;
 l_problem = problemText($e);

@@ -330,7 +330,7 @@ fn dig_all(s: &str, path: &str, line: usize) -> Lst<String> {
 }
 
 // fetch("https://...")  and  send("https://...", data).  curl comes with Windows, Mac and Linux, and does https.
-fn web_get(url: &str, data: Option<String>, line: usize) -> String {
+fn web_get(url: &str, data: Option<String>, key: &str, line: usize) -> String {
     let url = url.trim();
     let low = url.to_lowercase();
     if !(low.starts_with("http://") || low.starts_with("https://")) || url.chars().any(|c| c.is_control()) {
@@ -338,9 +338,20 @@ fn web_get(url: &str, data: Option<String>, line: usize) -> String {
     }
     let mut c = std::process::Command::new("curl");
     c.args(["-q", "-sS", "-L", "--max-time", "30", "--max-redirs", "5", "--proto", "=http,https", "--proto-redir", "=http,https", "-A", "Lakerek", "-w", "\n%{http_code}"]);
-    if data.is_some() {
-        c.args(["-H", "Content-Type: application/json", "--data-binary", "@-"]);
-    }
+    // a secret key goes in quietly, so other programs on this computer can't see it in the command
+    let data = if key.trim().is_empty() {
+        if data.is_some() {
+            c.args(["-H", "Content-Type: application/json", "--data-binary", "@-"]);
+        }
+        data
+    } else {
+        c.args(["-K", "-"]);
+        let mut s = format!("header = {}\n", curl_quote(&format!("Authorization: Bearer {}", key.trim())));
+        if let Some(d) = data {
+            s.push_str(&format!("header = \"Content-Type: application/json\"\ndata-raw = {}\n", curl_quote(&d)));
+        }
+        Some(s)
+    };
     c.arg("--").arg(url).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
     let mut p = match c.spawn() {
         Ok(p) => p,

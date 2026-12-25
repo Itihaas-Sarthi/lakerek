@@ -347,7 +347,7 @@ fn build(path: &Path, main_src: &str, name: &str) -> Result<Option<Made>, String
     put(
         "worker.js",
         &format!(
-            "// Made by Lakerek from {}. Change that file, not this one.\nconst $PATHS = [{}, \"/docs\", \"/openapi.json\"];\nfunction $program($ctx, $env) {{\n\"use strict\";\nconst $ZONE = {};\nconst $PACKED = {{\n{}}};\n{}\n{}\n{}\nreturn {{ answer: $answer, alarm: $alarm, ready: $ready }};\n}}\n{}",
+            "// Made by Lakerek from {}. Change that file, not this one.\nimport {{ AsyncLocalStorage }} from \"node:async_hooks\";\nconst $PATHS = [{}, \"/docs\", \"/openapi.json\"];\nfunction $program($ctx, $env) {{\n\"use strict\";\nconst $ZONE = {};\nconst $PACKED = {{\n{}}};\n{}\n{}\n{}\nreturn {{ answer: $answer, alarm: $alarm, ready: $ready }};\n}}\n{}",
             path.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default(),
             paths.join(", "),
             zone(),
@@ -361,7 +361,7 @@ fn build(path: &Path, main_src: &str, name: &str) -> Result<Option<Made>, String
     put(
         "wrangler.jsonc",
         &format!(
-            "{{\n  \"name\": \"{}\",\n  \"main\": \"worker.js\",\n  \"no_bundle\": true,\n  \"find_additional_modules\": false,\n  \"compatibility_date\": \"2026-07-02\",\n  \"workers_dev\": true,\n  \"preview_urls\": false,\n{}  \"durable_objects\": {{ \"bindings\": [{{ \"name\": \"PROGRAM\", \"class_name\": \"Program\" }}] }},\n  \"migrations\": [{{ \"tag\": \"v1\", \"new_sqlite_classes\": [\"Program\"] }}],\n  \"observability\": {{ \"enabled\": true }}\n}}\n",
+            "{{\n  \"name\": \"{}\",\n  \"main\": \"worker.js\",\n  \"no_bundle\": true,\n  \"find_additional_modules\": false,\n  \"compatibility_date\": \"2026-07-02\",\n  \"compatibility_flags\": [\"nodejs_als\"],\n  \"workers_dev\": true,\n  \"preview_urls\": false,\n{}  \"durable_objects\": {{ \"bindings\": [{{ \"name\": \"PROGRAM\", \"class_name\": \"Program\" }}] }},\n  \"migrations\": [{{ \"tag\": \"v1\", \"new_sqlite_classes\": [\"Program\"] }}],\n  \"observability\": {{ \"enabled\": true }}\n}}\n",
             name,
             if n > 0 { "  \"assets\": { \"directory\": \"./site\", \"binding\": \"ASSETS\", \"html_handling\": \"none\" },\n" } else { "" }
         ),

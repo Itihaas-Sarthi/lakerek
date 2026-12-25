@@ -242,6 +242,7 @@ See `examples/proven.lak`.
 | `seconds()` | the clock in seconds, for timing and moving things |
 | `json(x)` `dig(t, "player.name")` `dig_all(t, "players.name")` | make JSON, take one thing out of JSON, take a list out |
 | `fetch(url)` `send(url, x)` | read a web address, send something to one |
+| `fetch(url, key)` `send(url, x, key)` | the same, with a secret key for servers that ask for one, like an AI model. Only in programs, never in a page |
 | `mix(a, b, 0.5)` `clamp(x, 0, 100)` `fill(0, 50)` | halfway from a to b, keep x between 0 and 100, a list of 50 zeros |
 | `args()` `env("NAME")` `files("folder")` `exists("a.txt")` `command("dir")` | the computer (exe only, `exists` works everywhere) |
 
@@ -505,13 +506,15 @@ serve 8080
 - `needs` lines from `import "proof"` work in routes too: `needs amount > 0`.
 - A mistake in one route answers "problem" and the server keeps going.
 - `serve 8080` only answers your own computer. `serve 8080, everyone` answers your network too, so add your own login check first.
-- Requests run one at a time, so two of them can't change a list at the same moment.
+- Requests run one at a time, so two of them can't change a list at the same moment. Only one that's waiting for the
+  internet (`fetch`, `send`, `send_email`, `human`) lets the next one in, so a slow answer doesn't hold up your other visitors.
 
 #### Logins and safety
 | word | what it does |
 |---|---|
 | `lock(password)` | turns a password into text that's safe to save. It can't be turned back |
 | `unlocks(password, locked)` | true when it's the right password |
+| `stretch(password, email)` | in a page: does the slow work on the visitor's own device, so you never send the password itself. Keep `seal(it, secret)` on the server |
 | `give_cookie "visit", ticket, 30` | the visitor's browser remembers this for 30 days. 0 days forgets it |
 | `cookie("visit")` | reads it back. It's empty if there isn't one |
 | `limit 5, 60` | at most 5 tries in 60 seconds from one visitor. Add a third part to count something else, like an email |

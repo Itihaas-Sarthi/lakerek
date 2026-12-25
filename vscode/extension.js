@@ -163,6 +163,7 @@ function activate(ctx) {
     theme: 'How the page looks: dark, light or auto, and the colour of its buttons.\n\n    theme "dark" orange',
     app: 'Lets people put the page on their home screen.\n\n    app "My shop" "icon.png"',
     limit: 'At most this many tries from one visitor.\n\n    limit 5, 60      # 5 in 60 seconds',
+    stretch: 'Turns a password into a long code on the visitor\'s own device, so the password itself is never sent.\n\n    code = stretch(password, email)',
     give_cookie: 'The visitor\'s browser remembers this for some days.\n\n    give_cookie "visit", ticket, 30',
     row: 'Puts the lines inside it side by side.',
     card: 'Puts the lines inside it in a box.',

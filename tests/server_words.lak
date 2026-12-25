@@ -53,6 +53,38 @@ test "a locked password opens only with the right word"
   expect unlocks("pencil", "lock1.600000.SaltFromPython.a934620de9c350290f2f2d766fef36dd517e99cf81e113ffc231dcf28e66cc39")
 end test
 
+test "stretching a password before it's sent"
+  # made by Node's crypto. A page gives the same answer
+  expect stretch("tiger", "sam@example.com") = "0511e11599b7036ca065372646a1be409f72a7a6f26be6d3351d7a735209fd63"
+  expect stretch("tiger", "jo@example.com") != stretch("tiger", "sam@example.com")
+end test
+
+# a web address that doesn't answer used to stop every job beside it
+beats = 0
+function beat =
+  loop 200
+    beats += 1
+    wait 0.01
+  end loop
+end function
+test "a web address that fails, with a job beside it"
+  start beat()
+  missed = 0
+  loop 5
+    try
+      t = fetch("http://127.0.0.1:1/", "a secret key")
+    if it fails
+      missed += 1
+      expect not problem has "secret key"
+    end try
+    wait 0.05
+  end loop
+  expect missed = 5
+  so_far = beats
+  wait 0.2
+  expect beats > so_far
+end test
+
 test "logging in with a cookie"
   expect dig(visit("/me"), "problem") = "Log in first"
   expect visit("/join", dictionary("word", "tiger")) = "ok"

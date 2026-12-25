@@ -111,15 +111,6 @@ async function $alarm() {
 }
 
 // ---- passwords: the same steps as on a computer, done by the machine's own fast code ----
-async function $slow(p, salt, rounds) {
-  const te = new TextEncoder();
-  let k = te.encode(p);
-  for (let i = 0; i < rounds; i++) {
-    const key = await crypto.subtle.importKey("raw", k, "PBKDF2", false, ["deriveBits"]);
-    k = new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: te.encode(salt), iterations: 100000 }, key, 256));
-  }
-  return [...k].map(b => b.toString(16).padStart(2, "0")).join("");
-}
 const $same = (a, b) => { let d = a.length ^ b.length; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
 async function lock_pass(p, line) { const salt = secret(22, line); return "lock2.6." + salt + "." + await $slow(p, salt, 6); }
 async function unlocks(p, locked) {
@@ -134,7 +125,7 @@ async function is_human(token, line) {
   if (!key) die(line, "The robot check needs its secret.", "add it once with:  lakerek secret yourfile.lak ROBOT_SECRET");
   if (!token || token.length > 2048) return false;
   try {
-    const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ secret: key, response: token, remoteip: $ip || undefined }), signal: AbortSignal.timeout(8000) });
+    const r = await $letIn(() => fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ secret: key, response: token, remoteip: $ip || undefined }), signal: AbortSignal.timeout(8000) }));
     return (await r.json()).success === true;
   } catch (e) { console.error("The robot check didn't answer: " + e); return false; }
 }
@@ -379,12 +370,31 @@ function $visitor(ip) {
   return all.slice(0, 4).join(":");
 }
 let $line = Promise.resolve();
+// one visitor at a time. This waits for your turn, and gives you what ends it
+function $turn() {
+  const before = $line;
+  let end;
+  $line = new Promise(r => end = r);
+  return before.then(() => end);
+}
+const $mine = new AsyncLocalStorage(); // which visitor this is for (nothing in a job made with  start)
+// while a visitor waits for another server (the AI, the robot check), the next ones get their turn
+async function $letIn(work) {
+  const me = $mine.getStore();
+  if (!me) return work();
+  const all = [$heads, $q, $given, $asHtml, $ip, $who, $cs];
+  $given = new Map(); $cs = [];
+  me.end();
+  try { return await work(); } finally {
+    me.end = await $turn();
+    [$heads, $q, $given, $asHtml, $ip, $who, $cs] = all;
+  }
+}
 async function $answer(req) {
   // what was sent is read before it's this visitor's turn, so a slow one doesn't hold up the rest
   const data = +(req.headers.get("content-length") || 0) > 10000000 ? null : await req.arrayBuffer();
-  const mine = $line.then(() => $one(req, data));
-  $line = mine.catch(() => { });
-  return mine;
+  const me = { end: await $turn() };
+  try { return await $mine.run(me, () => $one(req, data)); } finally { me.end(); }
 }
 async function $one(req, data) {
   const u = new URL(req.url), h = new Headers({ "X-Content-Type-Options": "nosniff", "X-Frame-Options": "SAMEORIGIN", "Referrer-Policy": "strict-origin-when-cross-origin", "Cache-Control": "no-cache" });

@@ -8,7 +8,7 @@ class LakErr extends Error {
 }
 function die(line, msg, fix) { throw new LakErr(line, msg, fix); }
 // the chain of calls, shown when there's a problem
-const $cs = [];
+let $cs = [];
 function $csPop(v) { $cs.pop(); return v; }
 function leq(a, b) { return a.length === b.length && a.every((x, i) => $eq(x, b[i])); }
 // the same value: lists and dictionaries by what's inside, things only when they're the same thing
@@ -21,6 +21,7 @@ function $eq(a, b) {
 const $where = (l, x) => x === null || typeof x !== "object" || x.$t ? l.indexOf(x) : l.findIndex(y => $eq(y, x));
 
 // ---- text output (print) ----
+const $letIn = work => work(); // the cloud does more here: it lets the next visitor in
 let $buf = [];
 const ANSI = { "91": "#ff6b6b", "92": "#4ade80", "93": "#facc15", "94": "#60a5fa", "95": "#c084fc", "96": "#22d3ee" };
 function say(s) {
@@ -209,12 +210,15 @@ function dig_all(s, path, line) {
   go(jsonOf(s, line), jpath(path));
   return out;
 }
-async function web_get(url, data, line) {
+async function web_get(url, data, line, key) {
   let r, t = "";
   flushOut();
+  const how = { headers: {} };
+  if (data !== null) { how.method = "POST"; how.headers["Content-Type"] = "application/json"; how.body = data; }
+  // only in the cloud: a page can't have a secret key
+  if (key && key.trim()) { how.headers.Authorization = "Bearer " + key.trim(); how.signal = AbortSignal.timeout(30000); }
   try {
-    r = await fetch(url.trim(), data === null ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: data });
-    t = await r.text();
+    await $letIn(async () => { r = await fetch(url.trim(), how); t = await r.text(); });
   } catch (e) { die(line, "I couldn't open " + url + ".", "check your internet and the address. Some websites don't let other pages read them."); }
   $last = performance.now();
   if (!r.ok) { let why = null; try { why = JSON.parse(t).problem; } catch (e) { } if (typeof why === "string" && why) die(line, why, "that's the answer from " + url + ". Put it inside  try ... if it fails  to show it nicely."); }
@@ -324,6 +328,20 @@ function crange(n, a, b) {
   return a > b ? [0, 0] : [a - 1, b];
 }
 // ---- small helpers for the shorter ways to write things ----
+// passwords, slow on purpose: 6 rounds of 100,000, each starting from the last one's answer
+async function $slow(p, salt, rounds) {
+  const te = new TextEncoder();
+  let k = te.encode(p);
+  for (let i = 0; i < rounds; i++) {
+    const key = await crypto.subtle.importKey("raw", k, "PBKDF2", false, ["deriveBits"]);
+    k = new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: te.encode(salt), iterations: 100000 }, key, 256));
+  }
+  return [...k].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+async function stretch(p, salt, line) {
+  if (!globalThis.crypto || !crypto.subtle) die(line, "`stretch` only works on a safe address.", "open the page with https://  or on this computer with http://localhost");
+  return $slow(p, salt, 6);
+}
 function times_text(t, n) { return t.repeat(Math.max(0, Math.min(1e7, Math.floor(n)))); }
 function lplaces(l) { return l.map((_, i) => i + 1); }
 function lw_pull(l, i, line) { lget(l, i, line); return l.splice(i - 1, 1)[0]; }

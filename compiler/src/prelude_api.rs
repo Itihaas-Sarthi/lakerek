@@ -16,14 +16,15 @@ struct ApiReq {
     keep: bool,
     who: String, // the visitor's address on the network
 }
+// these two are the same for every visitor
+static SEEN: std::sync::Mutex<Option<std::collections::HashMap<(usize, String), Vec<std::time::Instant>>>> = std::sync::Mutex::new(None);
+static SHARED: std::sync::Mutex<Vec<(std::path::PathBuf, String, Vec<String>)>> = std::sync::Mutex::new(Vec::new());
 thread_local! {
     static GIVEN: RefCell<Vec<(String, String, f64)>> = RefCell::new(Vec::new()); // cookies to send: name, value, days
     static JAR: RefCell<Vec<(String, String)>> = RefCell::new(Vec::new()); // what `visit` remembers, like a browser does
     static WHO: RefCell<String> = RefCell::new(String::new());
-    static SEEN: RefCell<std::collections::HashMap<(usize, String), Vec<std::time::Instant>>> = RefCell::new(std::collections::HashMap::new());
     static AS_HTML: Cell<bool> = Cell::new(false);
     static REFUSED: RefCell<Option<(u16, String)>> = RefCell::new(None);
-    static SHARED: RefCell<Vec<(std::path::PathBuf, String, Vec<String>)>> = RefCell::new(Vec::new());
     static HEADS: RefCell<Vec<(String, String)>> = RefCell::new(Vec::new());
 }
 
@@ -136,8 +137,9 @@ fn api_limit(g: &mut G, most: f64, secs: f64, what: Option<String>, line: usize)
     let _ = g;
     let key = (line, what.map(|w| format!("={}", w)).unwrap_or_else(|| WHO.with(|w| w.borrow().clone())));
     let now = std::time::Instant::now();
-    let wait = SEEN.with(|s| {
-        let mut s = s.borrow_mut();
+    let wait = (|| {
+        let mut s = SEEN.lock().unwrap();
+        let s = s.get_or_insert_with(Default::default);
         if s.len() > 20_000 {
             s.retain(|_, v| v.last().map_or(false, |t| now.duration_since(*t).as_secs() < 3600));
         }
@@ -148,7 +150,7 @@ fn api_limit(g: &mut G, most: f64, secs: f64, what: Option<String>, line: usize)
             return None;
         }
         Some(v.first().map_or(secs, |t| secs - now.duration_since(*t).as_secs_f64()).max(1.0).ceil())
-    });
+    })();
     if let Some(w) = wait {
         refuse(429.0, format!("Slow down. Try again in {}.", if w > 90.0 { format!("{} minutes", (w / 60.0).ceil()) } else { format!("{} second{}", w, if w == 1.0 { "" } else { "s" }) }), line);
     }
@@ -159,7 +161,7 @@ fn api_share(p: &str, at: &str, not: &str, line: usize) {
     match std::fs::canonicalize(p) {
         Ok(d) if d.is_dir() || !at.trim_matches('/').is_empty() => {
             let not = not.split(',').map(|x| x.trim().to_lowercase()).filter(|x| !x.is_empty()).collect();
-            SHARED.with(|s| s.borrow_mut().push((d, at.trim_matches('/').to_string(), not)))
+            SHARED.lock().unwrap().push((d, at.trim_matches('/').to_string(), not))
         }
         Ok(_) => die(line, format!("\"{}\" is one file, so it needs an address.", p), "like: share(\"menu.pdf\", \"/menu.pdf\")"),
         _ => die(line, format!("I can't find \"{}\" to share.", p), "check the folder's name. It's looked for next to where the program runs."),
@@ -179,8 +181,9 @@ fn shared_file(path: &str) -> Option<Out> {
     if rel.split(['/', '\\']).any(|p| p.starts_with('.') || p.contains(':')) {
         return None;
     }
-    SHARED.with(|s| {
-        for (root, at, not) in s.borrow().iter() {
+    (|| {
+        let s = SHARED.lock().unwrap();
+        for (root, at, not) in s.iter() {
             if root.is_file() {
                 if rel == at.as_str() {
                     return std::fs::read(root).ok().map(|d| Out { code: 200, kind: String::from(ctype_of(&root.to_string_lossy())), body: d });
@@ -203,7 +206,7 @@ fn shared_file(path: &str) -> Option<Out> {
             }
         }
         None
-    })
+    })()
 }
 fn fits(pattern: &str, path: &str) -> Option<Vec<(String, String)>> {
     let (a, b): (Vec<&str>, Vec<&str>) = (pattern.trim_matches('/').split('/').collect(), path.trim_matches('/').split('/').collect());
@@ -477,6 +480,22 @@ fn api_client(s: std::net::TcpStream, tx: std::sync::mpsc::SyncSender<ApiJob>, e
         }
     }
 }
+// answers visitors, one at a time. Only one that's waiting for the internet lets the next one in
+fn api_work(g: &mut G, rx: &std::sync::Mutex<std::sync::mpsc::Receiver<ApiJob>>, everyone: bool) {
+    loop {
+        let job = rx.lock().unwrap().recv();
+        let Ok((r, back)) = job else { return };
+        visit_on();
+        take_turn();
+        let o = api_answer(g, &r, !everyone);
+        flush_out();
+        // only this website gets its cookies back, and scripts can't read them
+        let more: String = GIVEN.with(|g| std::mem::take(&mut *g.borrow_mut())).iter().map(|(n, v, days)| format!("Set-Cookie: {}={}; Path=/; Max-Age={}; HttpOnly; SameSite=Strict{}\r\n", n, v, (days * 86400.0) as u64, if r.heads.iter().any(|h| h.0.eq_ignore_ascii_case("x-forwarded-proto") && h.1 == "https") { "; Secure" } else { "" })).collect();
+        gil_off();
+        visit_off();
+        let _ = back.send((o, more));
+    }
+}
 // serve 8080: answers one visitor at a time, so your variables never get mixed up; slow readers wait on their own threads
 fn api_serve(g: &mut G, port: f64, who: &str, line: usize) {
     if port.fract() != 0.0 || !(0.0..65536.0).contains(&port) {
@@ -521,15 +540,20 @@ fn api_serve(g: &mut G, port: f64, who: &str, line: usize) {
             }
         });
     }
-    loop {
-        gil_off();
-        let job = rx.recv();
-        gil_on(g);
-        let Ok((r, back)) = job else { return };
-        let o = api_answer(g, &r, !everyone);
-        flush_out();
-        // only this website gets its cookies back, and scripts can't read them
-        let more: String = GIVEN.with(|g| std::mem::take(&mut *g.borrow_mut())).iter().map(|(n, v, days)| format!("Set-Cookie: {}={}; Path=/; Max-Age={}; HttpOnly; SameSite=Strict{}\r\n", n, v, (days * 86400.0) as u64, if r.heads.iter().any(|h| h.0.eq_ignore_ascii_case("x-forwarded-proto") && h.1 == "https") { "; Secure" } else { "" })).collect();
-        let _ = back.send((o, more));
+    if !tasks_on() {
+        tasks_begin();
     }
+    let rx = std::sync::Arc::new(std::sync::Mutex::new(rx));
+    for _ in 1..12 {
+        let gp = SendBox(g as *mut G);
+        let rx = rx.clone();
+        let _ = std::thread::Builder::new().stack_size(64 << 20).spawn(move || {
+            let gp = gp;
+            let g = unsafe { &mut *gp.0 };
+            api_work(g, &rx, everyone);
+        });
+    }
+    let away = Away::go(false);
+    api_work(g, &rx, everyone);
+    away.back(g);
 }

@@ -969,6 +969,7 @@ static TURN_CV: std::sync::Condvar = std::sync::Condvar::new();
 static JOBS: std::sync::Mutex<Vec<std::thread::JoinHandle<()>>> = std::sync::Mutex::new(Vec::new());
 thread_local! {
     static SLICE: Cell<Option<std::time::Instant>> = Cell::new(None);
+    static VISITING: Cell<bool> = Cell::new(false);
 }
 fn tasks_on() -> bool {
     TASKS_ON.load(std::sync::atomic::Ordering::Relaxed)
@@ -995,6 +996,51 @@ fn gil_on(g: &mut G) {
         take_turn();
         std::hint::black_box(&mut *g); // other functions may have changed the variables
     }
+}
+// While you're away, the others get their turn. It ends by itself when something goes wrong too,
+// so a `try` around it goes on with its turn in its hands
+struct Away(bool);
+impl Away {
+    // visitors: someone being answered by `serve` lets the next visitor in as well (waiting for the internet can take long)
+    fn go(visitors: bool) -> Away {
+        let mine = visitors && VISITING.with(|v| v.get());
+        gil_off();
+        if mine {
+            visit_off();
+        }
+        Away(mine)
+    }
+    fn back(self, g: &mut G) {
+        drop(self);
+        std::hint::black_box(&mut *g); // other functions may have changed the variables
+    }
+}
+impl Drop for Away {
+    fn drop(&mut self) {
+        if self.0 {
+            visit_on();
+        }
+        if tasks_on() {
+            take_turn();
+        }
+    }
+}
+// visitors of `serve` are answered one at a time: the same kind of line as the turns above
+static VISITS: std::sync::Mutex<(u64, u64)> = std::sync::Mutex::new((0, 0));
+static VISITS_CV: std::sync::Condvar = std::sync::Condvar::new();
+fn visit_on() {
+    let mut t = VISITS.lock().unwrap();
+    let me = t.0;
+    t.0 += 1;
+    while t.1 != me {
+        t = VISITS_CV.wait(t).unwrap();
+    }
+    VISITING.with(|v| v.set(true));
+}
+fn visit_off() {
+    VISITING.with(|v| v.set(false));
+    VISITS.lock().unwrap().1 += 1;
+    VISITS_CV.notify_all();
 }
 fn gil_tick(g: &mut G) {
     let due = SLICE.with(|s| s.get().map_or(false, |t| t.elapsed().as_micros() >= 2000));

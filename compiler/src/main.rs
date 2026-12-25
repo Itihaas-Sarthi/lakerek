@@ -732,6 +732,7 @@ const SOFT: &[(&str, i32, &str)] = &[
     ("sealed", 3, "sealed(message, key, mark)"),
     ("lock", 1, "lock(password)"),
     ("unlocks", 2, "unlocks(password, locked)"),
+    ("stretch", 2, "stretch(password, email)"),
     ("roundbox", 5, "roundbox 10 10 200 80 12 blue"),
     ("starts", 2, "starts(name, \"S\")"),
     ("ends", 2, "ends(file, \".png\")"),
@@ -2061,6 +2062,9 @@ impl<'a> EP<'a> {
             _ if n == "ask" || n == "input" || n == "int.input" => args.len() <= 1,
             _ if n == "round" => args.len() == 1 || args.len() == 2, // round(price, 2)
             _ if n == "window" => args.len() == 2 || args.len() == 3,
+            // the last one is a secret key, for servers that ask for one
+            _ if n == "fetch" => args.len() == 1 || args.len() == 2,
+            _ if n == "send" => args.len() == 2 || args.len() == 3,
             _ if shape_arity(&n).is_some() => args.len() == arity as usize || args.len() == arity as usize + 1,
             a => args.len() == a as usize,
         };
@@ -4166,11 +4170,11 @@ impl C {
                 }
                 "ask" | "input" => {
                     let p = if a.is_empty() { "String::new()".to_string() } else { self.txt(one(&mut a))? };
-                    (Ty::Text, if self.tasks { format!("{{ let p = {}; gil_off(); let s = ask(p); gil_on(g); s }}", p) } else { format!("ask({})", p) })
+                    (Ty::Text, if self.tasks { format!("{{ let p = {}; let away = Away::go(false); let s = ask(p); away.back(g); s }}", p) } else { format!("ask({})", p) })
                 }
                 "int.input" => {
                     let p = if a.is_empty() { "String::new()".to_string() } else { self.txt(one(&mut a))? };
-                    (Ty::Num, if self.tasks { format!("{{ let p = {}; gil_off(); let n = ask_int(p); gil_on(g); n }}", p) } else { format!("ask_int({})", p) })
+                    (Ty::Num, if self.tasks { format!("{{ let p = {}; let away = Away::go(false); let n = ask_int(p); away.back(g); n }}", p) } else { format!("ask_int({})", p) })
                 }
                 "whole" => {
                     let x = self.num(one(&mut a))?;
@@ -4363,9 +4367,13 @@ impl C {
                     } else {
                         None
                     };
+                    let key = if a.is_empty() { None } else { Some(self.txt(one(&mut a))?) };
+                    if key.is_some() && self.js && !cloud_on() {
+                        return self.e("Anyone can read what's inside a page, so a secret key isn't safe here.", "do this part in your server program, and let the page ask your server.");
+                    }
                     (Ty::Text, match (self.js, data) {
-                        (true, d) => format!("(await web_get({}, {}, {}))", u, d.unwrap_or("null".into()), self.ln),
-                        (false, d) => format!("{{ let u = {}; let d = {}; gil_off(); let r = web_get(&u, d, {}); gil_on(g); r }}", u, d.map_or("None".into(), |d| format!("Some({})", d)), self.ln),
+                        (true, d) => format!("(await web_get({}, {}, {}, {}))", u, d.unwrap_or("null".into()), self.ln, key.unwrap_or("\"\"".into())),
+                        (false, d) => format!("{{ let u = {}; let d = {}; let k = {}; let away = Away::go(true); let r = web_get(&u, d, &k, {}); away.back(g); r }}", u, d.map_or("None".into(), |d| format!("Some({})", d)), key.unwrap_or("String::new()".into()), self.ln),
                     })
                 }
                 "env" => (Ty::Text, format!("env_get({r}{})", self.txt(one(&mut a))?)),
@@ -4437,7 +4445,7 @@ impl C {
                     (Ty::Num, format!("call_library({r}{}, {r}{}, vec![{}], {})", l, f, v.join(", "), self.ln))
                 }
                 "exists" => (Ty::Bool, format!("file_exists({r}{})", self.txt(one(&mut a))?)),
-                "command" => (Ty::Text, format!("{{ let c = {}; gil_off(); let r = run_program(&c, {}); gil_on(g); r }}", self.txt(one(&mut a))?, self.ln)),
+                "command" => (Ty::Text, format!("{{ let c = {}; let away = Away::go(true); let r = run_program(&c, {}); away.back(g); r }}", self.txt(one(&mut a))?, self.ln)),
                 "serve" => {
                     if a.is_empty() || a.len() > 2 {
                         return self.e("`serve` needs a port number.", "like: serve 8080   or, so your whole network can use it:  serve 8080 everyone");
@@ -4520,13 +4528,17 @@ impl C {
                 }
                 "lock" if self.js => (Ty::Text, format!("(await lock_pass({}, {}))", self.txt(one(&mut a))?, self.ln)),
                 "lock" => (Ty::Text, format!("lock_pass(&{}, {})", self.txt(one(&mut a))?, self.ln)),
+                "stretch" => {
+                    let (p, s) = (self.txt(one(&mut a))?, self.txt(one(&mut a))?);
+                    (Ty::Text, if self.js { format!("(await stretch({}, {}, {}))", p, s, self.ln) } else { format!("{{ let p = {}; let s = {}; slow_rounds(&p, &s, 6) }}", p, s) })
+                }
                 "human" => {
                     let t = self.txt(one(&mut a))?;
-                    (Ty::Bool, if self.js { format!("(await is_human({}, {}))", t, self.ln) } else { format!("{{ let t = {}; gil_off(); let r = is_human(&t, {}); gil_on(g); r }}", t, self.ln) })
+                    (Ty::Bool, if self.js { format!("(await is_human({}, {}))", t, self.ln) } else { format!("{{ let t = {}; let away = Away::go(true); let r = is_human(&t, {}); away.back(g); r }}", t, self.ln) })
                 }
                 "send_email" => {
                     let (t, s, m) = (self.txt(one(&mut a))?, self.txt(one(&mut a))?, self.txt(one(&mut a))?);
-                    (Ty::Unit, if self.js { format!("send_mail({}, {}, {}, {})", t, s, m, self.ln) } else { format!("{{ let t = {}; let s = {}; let m = {}; gil_off(); send_mail(&t, &s, &m, {}); gil_on(g); }}", t, s, m, self.ln) })
+                    (Ty::Unit, if self.js { format!("send_mail({}, {}, {}, {})", t, s, m, self.ln) } else { format!("{{ let t = {}; let s = {}; let m = {}; let away = Away::go(true); send_mail(&t, &s, &m, {}); away.back(g); }}", t, s, m, self.ln) })
                 }
                 "unlocks" => {
                     let (p, l) = (self.txt(one(&mut a))?, self.txt(one(&mut a))?);
@@ -4622,7 +4634,7 @@ impl C {
                 }
                 "wait" => {
                     let n = self.num(one(&mut a))?;
-                    (Ty::Unit, if self.tasks { format!("{{ let s = {}; gil_off(); wait(s); gil_on(g); }}", n) } else { format!("wait({})", n) })
+                    (Ty::Unit, if self.tasks { format!("{{ let s = {}; let away = Away::go(false); wait(s); away.back(g); }}", n) } else { format!("wait({})", n) })
                 }
                 "list" => {
                     let mut e = E::Unknown;
@@ -4714,7 +4726,7 @@ impl C {
                 "safe" => (Ty::Text, format!("tsafe({r}{})", self.txt(one(&mut a))?)),
                 "isnumber" => (Ty::Bool, format!("isnum({r}{})", self.txt(one(&mut a))?)),
                 "listen" => (Ty::Unit, format!("web_listen({}, {})", self.num(one(&mut a))?, self.ln)),
-                "visitor" => (Ty::Text, if self.tasks { format!("{{ gil_off(); let r = web_next({}); gil_on(g); r }}", self.ln) } else { format!("web_next({})", self.ln) }),
+                "visitor" => (Ty::Text, if self.tasks { format!("{{ let away = Away::go(false); let r = web_next({}); away.back(g); r }}", self.ln) } else { format!("web_next({})", self.ln) }),
                 "method" => (Ty::Text, format!("web_method({})", self.ln)),
                 "posted" => (Ty::Text, format!("web_posted({r}{}, {})", self.txt(one(&mut a))?, self.ln)),
                 "reply" => (Ty::Unit, format!("web_reply_text({}, {})", self.txt(one(&mut a))?, self.ln)),
