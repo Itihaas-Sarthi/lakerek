@@ -169,9 +169,16 @@ function activate(ctx) {
     and: 'Both sides must be true.',
     or: 'One side must be true.',
     not: 'Flips true and false.',
+    unless: 'The opposite of `if`: runs when something is not true.\n\n    unless tired, print("run")',
+    give: 'Adds one more thing to the list this function gives back.\n\n    loop 10\n      if iseven(count), give count\n    end loop',
+    choices: 'A fixed set of words. `check` tells you if you forgot one.\n\n    choices mood has happy, sad\n    today_i_am = mood.happy',
+    remember: 'A function that keeps its answers, so asking again is instant.\n\n    remember function fib n =\n      if n < 2, return n\n      return fib(n - 1) + fib(n - 2)\n    end function',
+    must: 'Stops with your message if something isn\'t true.\n\n    must money > 0, "you need money"',
+    'at the end': 'Runs when the function finishes, however it finishes.\n\n    at the end, print("bye")',
+    'or else': 'What to use if the first one fails.\n\n    age = number(answer) or else 0',
   };
   // these are only special in some places, so they can still be names
-  const SOFT = new Set(['needs', 'promise', 'always', 'shrinks', 'prove', 'result', 'when', 'refuse', 'page', 'button', 'checkbox', 'slider', 'choose', 'row', 'card', 'chart', 'progress', 'tabs', 'grid', 'model', 'theme', 'app', 'limit', 'skip', 'every', 'swap', 'between', 'then']);
+  const SOFT = new Set(['choices', 'remember', 'must', 'give', 'unless', 'needs', 'promise', 'always', 'shrinks', 'prove', 'result', 'when', 'refuse', 'page', 'button', 'checkbox', 'slider', 'choose', 'row', 'card', 'chart', 'progress', 'tabs', 'grid', 'model', 'theme', 'app', 'limit', 'skip', 'every', 'swap', 'between', 'then']);
   const SNIPPETS = {
     if: 'if ${1:score > 10}\n\t$0\nend if',
     loop: 'loop ${1:3}\n\t$0\nend loop',
@@ -184,6 +191,9 @@ function activate(ctx) {
     when: 'when get "/${1:hello}"\n\treturn $0\nend when',
     promise: 'promise ${1:result >= 0}',
     test: 'test "${1:what it checks}"\n\texpect $0\nend test',
+    choices: 'choices ${1:mood} has ${2:happy, sad}',
+    remember: 'remember function ${1:name} ${2:n} =\n\t$0\nend function',
+    must: 'must ${1:money > 0}, "${2:you need money}"',
   };
   const K = vscode.CompletionItemKind;
   const lc = s => (s || '').toLowerCase();

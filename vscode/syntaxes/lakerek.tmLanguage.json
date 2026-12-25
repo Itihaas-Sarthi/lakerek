@@ -22,11 +22,11 @@
     },
     {
       "name": "constant.numeric.lakerek",
-      "match": "\\b\\d[\\d_]*(\\.\\d+)?\\b"
+      "match": "\\b(0[xX][0-9a-fA-F_]+|0[bB][01_]+|\\d[\\d_]*(\\.\\d+)?([eE][+-]?\\d+)?)\\b"
     },
     {
       "name": "keyword.control.lakerek",
-      "match": "(?i)\\b(if|else|end|loop|loopend|return|import|as|add|remove|to|from|check|is|otherwise|try|fails|fixed|pause|start|test|expect|needs|promise|always|prove|shrinks|when|refuse|page|title|row|column|card|button|checkbox|slider|choose|picture|link|gap|chart|progress|tabs|grid|model|theme|app|limit|give_cookie|while|until|in|by|skip|swap|then|every)\\b"
+      "match": "(?i)\\b(if|else|end|loop|loopend|return|import|as|add|remove|to|from|check|is|otherwise|try|fails|fixed|pause|start|test|expect|needs|promise|always|prove|shrinks|when|refuse|page|title|row|column|card|button|checkbox|slider|choose|picture|link|gap|chart|progress|tabs|grid|model|theme|app|limit|give_cookie|while|until|in|by|skip|swap|then|every|unless|give|choices|remember|must|live|leave)\\b"
     },
     {
       "match": "(?i)\\b(function|thing)\\s+([A-Za-z_]\\w*)",
@@ -49,7 +49,7 @@
     },
     {
       "name": "support.function.lakerek",
-      "match": "(?i)\\b(print|ask|input|int\\.input|number|text|random|round|sqrt|abs|length|wait|list|pick|save|load|clear|beep|sound|red|green|blue|yellow|purple|cyan|window|color|circle|box|line|write|show|key|pressed|rightclick|floor|sin|cos|now|append|readlines|split|replace|safe|isnumber|camera|cube|listen|visitor|method|posted|reply|reply_file|notfound|mousex|mousey|click|dictionary|keys|part|sort|reverse|join|min|max|power|ceiling|upper|lower|trim|find|seconds|sum|average|biggest|smallest|unique|shuffle|starts|ends|ball|block|cone|tube|spin|light|fog|json|dig|dig_all|fetch|send|env|args|files|exists|command|serve|share|header|html|visit|every|some|whole|clamp|mix|angle|clock|fill|roundbox|today|timenow|say|secret|hash|newline|bigscreen|screenwide|screentall|sharpness|wipe|see_through|letter_size|letters_from|textwide|sprite|stamp|tapped|typed|wheel|grab_mouse|free_mouse|grabbed|movedx|movedy|make_sound|play|gpu_\\w+|before|after|inside|repeat|pad|fit|middle|capital|titlecase|words|backwards|wrap|plural|commas|rupees|dollars|pounds|euros|percent|sign|iseven|isodd|isprime|factorial|between|distance|touching|approach|smooth|chance|dice|coin|binary|hex|frombinary|fromhex|yesno|menu|weekday|days_between|add_days|nicedate)\\b"
+      "match": "(?i)\\b(print|ask|input|int\\.input|number|text|random|round|sqrt|abs|length|wait|list|pick|save|load|clear|beep|sound|red|green|blue|yellow|purple|cyan|window|color|circle|box|line|write|show|key|pressed|rightclick|floor|sin|cos|now|append|readlines|split|replace|safe|isnumber|camera|cube|listen|visitor|method|posted|reply|reply_file|notfound|mousex|mousey|click|dictionary|keys|part|sort|reverse|join|min|max|power|ceiling|upper|lower|trim|find|seconds|sum|average|biggest|smallest|unique|shuffle|starts|ends|ball|block|cone|tube|spin|light|fog|json|dig|dig_all|fetch|send|env|args|files|exists|command|serve|share|header|html|visit|every|some|whole|clamp|mix|angle|clock|fill|roundbox|today|timenow|say|secret|hash|newline|bigscreen|screenwide|screentall|sharpness|wipe|see_through|letter_size|letters_from|textwide|sprite|stamp|tapped|typed|wheel|grab_mouse|free_mouse|grabbed|movedx|movedy|make_sound|play|gpu_\\w+|before|after|inside|repeat|pad|fit|middle|capital|titlecase|words|backwards|wrap|plural|commas|rupees|dollars|pounds|euros|percent|sign|iseven|isodd|isprime|factorial|between|distance|touching|approach|smooth|chance|dice|coin|binary|hex|frombinary|fromhex|yesno|menu|weekday|days_between|add_days|nicedate|only|each|take|insert|copy|tan|code|letter|people)\\b"
     },
     {
       "name": "variable.language.lakerek",

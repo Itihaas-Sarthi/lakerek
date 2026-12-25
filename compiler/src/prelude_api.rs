@@ -23,7 +23,7 @@ thread_local! {
     static SEEN: RefCell<std::collections::HashMap<(usize, String), Vec<std::time::Instant>>> = RefCell::new(std::collections::HashMap::new());
     static AS_HTML: Cell<bool> = Cell::new(false);
     static REFUSED: RefCell<Option<(u16, String)>> = RefCell::new(None);
-    static SHARED: RefCell<Vec<std::path::PathBuf>> = RefCell::new(Vec::new());
+    static SHARED: RefCell<Vec<(std::path::PathBuf, String, Vec<String>)>> = RefCell::new(Vec::new());
     static HEADS: RefCell<Vec<(String, String)>> = RefCell::new(Vec::new());
 }
 
@@ -55,6 +55,9 @@ trait Reply {
 impl Reply for String {
     fn reply(&self) -> Out {
         let html = AS_HTML.with(|h| h.replace(false));
+        if let Some((kind, data)) = self.strip_prefix("data:").filter(|_| html).and_then(|r| r.split_once(";base64,")) {
+            return Out { code: 200, kind: kind.to_string(), body: from_b64(data) };
+        }
         Out { code: 200, kind: String::from(if html { "text/html; charset=utf-8" } else { "text/plain; charset=utf-8" }), body: self.clone().into_bytes() }
     }
 }
@@ -68,6 +71,30 @@ fn say_problem(code: u16, m: &str) -> Out {
 fn as_html(s: String) -> String {
     AS_HTML.with(|h| h.set(true));
     s
+}
+// return as_picture(words): what  photo_small  made in the page, sent back as a real picture
+fn is_photo(s: &str) -> bool {
+    ["data:image/jpeg;base64,", "data:image/png;base64,", "data:image/webp;base64,"].iter().find_map(|k| s.strip_prefix(k)).map_or(false, |d| !d.is_empty() && d.bytes().all(|c| c.is_ascii_alphanumeric() || b"+/=".contains(&c)))
+}
+fn as_photo(s: String, line: usize) -> String {
+    if !is_photo(&s) {
+        die(line, "That isn't a photo.".to_string(), "`as_picture` needs the text that  photo_small  gives in a page.");
+    }
+    as_html(s)
+}
+fn from_b64(t: &str) -> Vec<u8> {
+    let (mut out, mut have, mut n) = (Vec::with_capacity(t.len() * 3 / 4), 0u32, 0);
+    for c in t.bytes() {
+        let v = match c { b'A'..=b'Z' => c - b'A', b'a'..=b'z' => c - b'a' + 26, b'0'..=b'9' => c - b'0' + 52, b'+' => 62, b'/' => 63, _ => continue };
+        have = have << 6 | v as u32;
+        n += 6;
+        if n >= 8 {
+            n -= 8;
+            out.push((have >> n) as u8);
+            have &= (1 << n) - 1;
+        }
+    }
+    out
 }
 // refuse 404 "No such player"
 fn refuse(code: f64, m: String, line: usize) -> ! {
@@ -126,11 +153,25 @@ fn api_limit(g: &mut G, most: f64, secs: f64, what: Option<String>, line: usize)
         refuse(429.0, format!("Slow down. Try again in {}.", if w > 90.0 { format!("{} minutes", (w / 60.0).ceil()) } else { format!("{} second{}", w, if w == 1.0 { "" } else { "s" }) }), line);
     }
 }
-fn api_share(p: &str, line: usize) {
+// at: the start of the address its files get, like /photos
+// not: names that stay private, like  *.psd, notes
+fn api_share(p: &str, at: &str, not: &str, line: usize) {
     match std::fs::canonicalize(p) {
-        Ok(d) if d.is_dir() => SHARED.with(|s| s.borrow_mut().push(d)),
-        _ => die(line, format!("I can't find the folder \"{}\" to share.", p), "check the folder's name. It's looked for next to where the program runs."),
+        Ok(d) if d.is_dir() || !at.trim_matches('/').is_empty() => {
+            let not = not.split(',').map(|x| x.trim().to_lowercase()).filter(|x| !x.is_empty()).collect();
+            SHARED.with(|s| s.borrow_mut().push((d, at.trim_matches('/').to_string(), not)))
+        }
+        Ok(_) => die(line, format!("\"{}\" is one file, so it needs an address.", p), "like: share(\"menu.pdf\", \"/menu.pdf\")"),
+        _ => die(line, format!("I can't find \"{}\" to share.", p), "check the folder's name. It's looked for next to where the program runs."),
     }
+}
+// "*.psd" fits plan.psd, "draft*" fits draft 2.jpg
+fn left_out(name: &str, not: &[String]) -> bool {
+    let n = name.to_lowercase();
+    not.iter().any(|x| match x.split_once('*') {
+        Some((a, b)) => n.len() >= a.len() + b.len() && n.starts_with(a) && n.ends_with(b),
+        None => n == *x,
+    })
 }
 // a file from a shared folder. Never outside it, and never hidden files like .env
 fn shared_file(path: &str) -> Option<Out> {
@@ -139,7 +180,17 @@ fn shared_file(path: &str) -> Option<Out> {
         return None;
     }
     SHARED.with(|s| {
-        for root in s.borrow().iter() {
+        for (root, at, not) in s.borrow().iter() {
+            if root.is_file() {
+                if rel == at.as_str() {
+                    return std::fs::read(root).ok().map(|d| Out { code: 200, kind: String::from(ctype_of(&root.to_string_lossy())), body: d });
+                }
+                continue;
+            }
+            let rel = if at.is_empty() { rel } else { match rel.strip_prefix(at.as_str()).and_then(|r| r.strip_prefix('/')) { Some(r) => r, None => continue } };
+            if rel.split(['/', '\\']).any(|x| left_out(x, not)) {
+                continue;
+            }
             let mut p = root.join(rel);
             if p.is_dir() {
                 p = p.join("index.html");
@@ -191,6 +242,11 @@ fn api_answer(g: &mut G, r: &ApiReq, own: bool) -> Out {
         if method == "GET" {
             if let Some(o) = shared_file(&urldecode(&path.replace('+', "%2B"))) {
                 return o;
+            }
+            if path != "/docs" && path != "/openapi.json" && r.heads.iter().any(|h| h.0.eq_ignore_ascii_case("accept") && h.1.contains("text/html")) {
+                if let Some(o) = shared_file("404.html") {
+                    return Out { code: 404, ..o };
+                }
             }
             if path == "/docs" {
                 return Out { code: 200, kind: String::from("text/html; charset=utf-8"), body: API_DOCS.as_bytes().to_vec() };

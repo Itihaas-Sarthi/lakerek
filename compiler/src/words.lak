@@ -1,0 +1,5435 @@
+# The big book of easy words, written in Lakerek itself, like more.lak. The part after -> is what it gives back.
+# lw_ and lt_ names belong to these words; lt_ inputs take numbers too. #any words work with any kind of list.
+
+#group Maths
+
+#like square(5) -> 25
+function square lw_x = lw_x * lw_x
+
+#like cubed(3) -> 27
+function cubed lw_x = lw_x * lw_x * lw_x
+
+#like cube_root(27) -> 3
+function cube_root lw_x = sign(lw_x) * power(abs(lw_x), 1 / 3)
+
+#like root(16, 4) -> 2
+function root lw_x lw_n = power(lw_x, 1 / lw_n)
+
+#like half(9) -> 4.5
+function half lw_x = lw_x / 2
+
+#like double(9) -> 18
+function double lw_x = lw_x * 2
+
+#like triple(9) -> 27
+function triple lw_x = lw_x * 3
+
+#like opposite(4)
+function opposite lw_x = 0 - lw_x
+
+#like one_over(4) -> 0.25
+function one_over lw_x = 1 / lw_x
+
+#like percent_of(20, 50) -> 10
+function percent_of lw_p lw_x = lw_x * lw_p / 100
+
+#like add_percent(200, 10) -> 220
+function add_percent lw_x lw_p = lw_x + lw_x * lw_p / 100
+
+#like take_percent(200, 10) -> 180
+function take_percent lw_x lw_p = lw_x - lw_x * lw_p / 100
+
+#like percent_change(50, 75) -> 50
+function percent_change lw_a lw_b = (lw_b - lw_a) / lw_a * 100
+
+#like gap_between(3, 10) -> 7
+function gap_between lw_a lw_b = abs(lw_a - lw_b)
+
+#like gcd(12, 18) -> 6
+function gcd lw_a lw_b =
+  lw_a = abs(lw_a)
+  lw_b = abs(lw_b)
+  loop while lw_b != 0
+    lw_c = lw_a % lw_b
+    lw_a = lw_b
+    lw_b = lw_c
+  end loop
+  return lw_a
+end function
+
+#like lcm(4, 6) -> 12
+function lcm lw_a lw_b = abs(lw_a * lw_b) / max(1, gcd(lw_a, lw_b))
+
+#like ratio(1920, 1080) -> "16:9"
+function ratio lw_a lw_b =
+  lw_g = max(1, gcd(lw_a, lw_b))
+  return text(lw_a / lw_g) + ":" + text(lw_b / lw_g)
+end function
+
+#like fraction_text(6, 8) -> "3/4"
+function fraction_text lw_a lw_b =
+  lw_g = max(1, gcd(lw_a, lw_b))
+  if lw_b / lw_g = 1, return text(lw_a / lw_g)
+  return text(lw_a / lw_g) + "/" + text(lw_b / lw_g)
+end function
+
+#like divides(3, 12) -> true
+function divides lw_a lw_b =
+  return lw_b % lw_a = 0
+end function
+
+#like modulo(-1, 12) -> 11
+function modulo lw_a lw_b = lw_a - lw_b * floor(lw_a / lw_b)
+
+#like loop_round(370, 0, 360) -> 10
+function loop_round lw_x lw_low lw_high = lw_low + modulo(lw_x - lw_low, lw_high - lw_low)
+
+#like whole_part(-3.7)
+function whole_part lw_x =
+  return if lw_x < 0 then ceiling(lw_x) else floor(lw_x)
+end function
+
+#like fraction_part(3.75) -> 0.75
+function fraction_part lw_x = lw_x - whole_part(lw_x)
+
+#like is_whole(3.5) -> false
+function is_whole lw_x =
+  return lw_x = floor(lw_x)
+end function
+
+#like round_up(23, 5) -> 25
+function round_up lw_x lw_step = ceiling(lw_x / lw_step) * lw_step
+
+#like round_down(23, 5) -> 20
+function round_down lw_x lw_step = floor(lw_x / lw_step) * lw_step
+
+#like round_near(23, 5) -> 25
+function round_near lw_x lw_step = round(lw_x / lw_step) * lw_step
+
+#like digits_of(407) -> [4, 0, 7]
+function digits_of lw_n =
+  lw_out = []
+  loop split(text(abs(floor(lw_n))), ""), add number(item) to lw_out
+  return lw_out
+end function
+
+#like digit_sum(407) -> 11
+function digit_sum lw_n = sum(digits_of(lw_n))
+
+#like digit_count(407) -> 3
+function digit_count lw_n = length(text(abs(floor(lw_n))))
+
+#like flip_number(407) -> 704
+function flip_number lw_n = number(backwards(text(lw_n)))
+
+#like triangle_number(4) -> 10
+function triangle_number lw_n = lw_n * (lw_n + 1) / 2
+
+#like sum_to(100) -> 5050
+function sum_to lw_n = lw_n * (lw_n + 1) / 2
+
+#like sum_of_squares_to(3) -> 14
+function sum_of_squares_to lw_n = lw_n * (lw_n + 1) * (2 * lw_n + 1) / 6
+
+#like fibonacci(10) -> 55
+function fibonacci lw_n =
+  lw_a = 0
+  lw_b = 1
+  loop lw_n
+    lw_c = lw_a + lw_b
+    lw_a = lw_b
+    lw_b = lw_c
+  end loop
+  return lw_a
+end function
+
+#like collatz(27) -> 111
+function collatz lw_n =
+  lw_many = 0
+  loop while lw_n > 1
+    lw_n = if lw_n % 2 = 0 then lw_n / 2 else 3 * lw_n + 1
+    lw_many += 1
+  end loop
+  return lw_many
+end function
+
+#like next_prime(10) -> 11
+function next_prime lw_n =
+  lw_n = floor(lw_n) + 1
+  loop until isprime(lw_n), lw_n += 1
+  return lw_n
+end function
+
+#like last_prime_before(10) -> 7
+function last_prime_before lw_n =
+  lw_n = ceiling(lw_n) - 1
+  loop while lw_n > 2 and not isprime(lw_n), lw_n -= 1
+  return max(2, lw_n)
+end function
+
+#like nth_prime(5) -> 11
+function nth_prime lw_n =
+  lw_at = 1
+  loop lw_n, lw_at = next_prime(lw_at)
+  return lw_at
+end function
+
+#like primes_to(20) -> [2, 3, 5, 7, 11, 13, 17, 19]
+function primes_to lw_n =
+  lw_out = []
+  loop floor(lw_n)
+    if isprime(count), add count to lw_out
+  end loop
+  return lw_out
+end function
+
+#like prime_count(20) -> 8
+function prime_count lw_n = length(primes_to(lw_n))
+
+#like prime_factors(60) -> [2, 2, 3, 5]
+function prime_factors lw_n =
+  lw_out = []
+  lw_f = 2
+  loop while lw_f * lw_f <= lw_n
+    loop while lw_n % lw_f = 0
+      add lw_f to lw_out
+      lw_n = lw_n / lw_f
+    end loop
+    lw_f += 1
+  end loop
+  if lw_n > 1, add lw_n to lw_out
+  return lw_out
+end function
+
+#like divisors(12) -> [1, 2, 3, 4, 6, 12]
+function divisors lw_n =
+  lw_out = []
+  loop lw_n
+    if lw_n % count = 0, add count to lw_out
+  end loop
+  return lw_out
+end function
+
+#like is_perfect(28) -> true
+function is_perfect lw_n =
+  return lw_n > 1 and sum(divisors(lw_n)) = 2 * lw_n
+end function
+
+#like is_square(49) -> true
+function is_square lw_n =
+  return lw_n >= 0 and square(round(sqrt(max(0, lw_n)))) = lw_n
+end function
+
+#like is_cube(27) -> true
+function is_cube lw_n =
+  return cubed(round(cube_root(lw_n))) = lw_n
+end function
+
+#like is_power_of_two(64) -> true
+function is_power_of_two lw_n =
+  loop while lw_n > 1, lw_n = lw_n / 2
+  return lw_n = 1
+end function
+
+#like is_armstrong(153) -> true
+function is_armstrong lw_n =
+  lw_much = 0
+  loop digits_of(lw_n), lw_much += power(item, digit_count(lw_n))
+  return lw_much = lw_n
+end function
+
+#like is_happy(19) -> true
+function is_happy lw_n =
+  loop 100
+    lw_much = 0
+    loop digits_of(lw_n), lw_much += item * item
+    lw_n = lw_much
+    if lw_n = 1, return yes
+  end loop
+  return no
+end function
+
+#like combinations(5, 2) -> 10
+function combinations lw_n lw_k = round(factorial(lw_n) / (factorial(lw_k) * factorial(lw_n - lw_k)))
+
+#like arrangements(5, 2) -> 20
+function arrangements lw_n lw_k = round(factorial(lw_n) / factorial(lw_n - lw_k))
+
+#like hypotenuse(3, 4) -> 5
+function hypotenuse lw_a lw_b = sqrt(lw_a * lw_a + lw_b * lw_b)
+
+#like ln(1) -> 0
+function ln lw_x = lw_math(1, lw_x)
+
+#like exp(1) -> 2.718281828
+function exp lw_x = lw_math(2, lw_x)
+
+#like log_of(81, 3) -> 4
+function log_of lw_x lw_base = lw_math(1, lw_x) / lw_math(1, lw_base)
+
+#like log_ten(1000) -> 3
+function log_ten lw_x = lw_math(3, lw_x)
+
+#like log_two(8) -> 3
+function log_two lw_x = lw_math(4, lw_x)
+
+#like arcsin(0.5) -> 30
+function arcsin lw_x = lw_math(6, lw_x)
+
+#like arccos(0.5) -> 60
+function arccos lw_x = lw_math(7, lw_x)
+
+#like arctan(1) -> 45
+function arctan lw_x = lw_math(8, lw_x)
+
+#like sinh(1) -> 1.175201194
+function sinh lw_x = (exp(lw_x) - exp(0 - lw_x)) / 2
+
+#like cosh(1) -> 1.543080635
+function cosh lw_x = (exp(lw_x) + exp(0 - lw_x)) / 2
+
+#like tanh(1) -> 0.761594156
+function tanh lw_x = 1 - 2 / (exp(2 * lw_x) + 1)
+
+#like sigmoid(0) -> 0.5
+function sigmoid lw_x = 1 / (1 + exp(0 - lw_x))
+
+#like same_sign(-3, -8) -> true
+function same_sign lw_a lw_b =
+  return sign(lw_a) = sign(lw_b)
+end function
+
+#like is_between(5, 1, 10) -> true
+function is_between lw_x lw_low lw_high =
+  return lw_x >= lw_low and lw_x <= lw_high
+end function
+
+#like is_positive(5) -> true
+function is_positive lw_x =
+  return lw_x > 0
+end function
+
+#like is_negative(5) -> false
+function is_negative lw_x =
+  return lw_x < 0
+end function
+
+#like is_divisible(12, 5) -> false
+function is_divisible lw_a lw_b =
+  return lw_a % lw_b = 0
+end function
+
+#like nearer(7, 5, 10) -> 5
+function nearer lw_x lw_a lw_b =
+  return if abs(lw_x - lw_a) <= abs(lw_x - lw_b) then lw_a else lw_b
+end function
+
+#like biggest_of(3, 9, 4) -> 9
+function biggest_of lw_a lw_b lw_c = max(lw_a, max(lw_b, lw_c))
+
+#like smallest_of(3, 9, 4) -> 3
+function smallest_of lw_a lw_b lw_c = min(lw_a, min(lw_b, lw_c))
+
+#like middle_of(3, 9, 4) -> 4
+function middle_of lw_a lw_b lw_c = lw_a + lw_b + lw_c - max(lw_a, max(lw_b, lw_c)) - min(lw_a, min(lw_b, lw_c))
+
+#like average_of(3, 10) -> 6.5
+function average_of lw_a lw_b = (lw_a + lw_b) / 2
+
+#like remap(5, 0, 10, 0, 100) -> 50
+function remap lw_x lw_low lw_high lw_to_low lw_to_high = lw_to_low + (lw_x - lw_low) * (lw_to_high - lw_to_low) / (lw_high - lw_low)
+
+#like part_way(25, 0, 100) -> 0.25
+function part_way lw_x lw_low lw_high = clamp((lw_x - lw_low) / (lw_high - lw_low), 0, 1)
+
+#like harmonic(4) -> 2.083333333
+function harmonic lw_n =
+  lw_much = 0
+  loop lw_n, lw_much += 1 / count
+  return lw_much
+end function
+
+#like bit_and(12, 10) -> 8
+function bit_and lw_a lw_b =
+  lw_out = 0
+  lw_bit = 1
+  loop while lw_a >= 1 and lw_b >= 1
+    if lw_a % 2 = 1 and lw_b % 2 = 1, lw_out += lw_bit
+    lw_a = floor(lw_a / 2)
+    lw_b = floor(lw_b / 2)
+    lw_bit = lw_bit * 2
+  end loop
+  return lw_out
+end function
+
+#like bit_or(12, 10) -> 14
+function bit_or lw_a lw_b = lw_a + lw_b - bit_and(lw_a, lw_b)
+
+#like bit_xor(12, 10) -> 6
+function bit_xor lw_a lw_b = lw_a + lw_b - 2 * bit_and(lw_a, lw_b)
+
+#like bit_count(255) -> 8
+function bit_count lw_n =
+  lw_many = 0
+  loop while lw_n >= 1
+    lw_many += lw_n % 2
+    lw_n = floor(lw_n / 2)
+  end loop
+  return lw_many
+end function
+
+#like shift_left(3, 4) -> 48
+function shift_left lw_n lw_by = lw_n * power(2, lw_by)
+
+#like shift_right(48, 4) -> 3
+function shift_right lw_n lw_by = floor(lw_n / power(2, lw_by))
+
+#like to_base(255, 36) -> "73"
+function to_base lw_n lw_base =
+  if lw_n < 1, return "0"
+  lw_out = ""
+  loop while lw_n >= 1
+    lw_at = lw_n % lw_base + 1
+    lw_out = part("0123456789abcdefghijklmnopqrstuvwxyz", lw_at, lw_at) + lw_out
+    lw_n = floor(lw_n / lw_base)
+  end loop
+  return lw_out
+end function
+
+#like from_base("73", 36) -> 255
+function from_base lt_t lw_base =
+  lw_out = 0
+  loop split(lower(lt_t), ""), lw_out = lw_out * lw_base + find("0123456789abcdefghijklmnopqrstuvwxyz", item) - 1
+  return lw_out
+end function
+
+#like octal(64) -> "100"
+function octal lw_n = to_base(lw_n, 8)
+
+#like from_octal("100") -> 64
+function from_octal lt_t = from_base(lt_t, 8)
+
+#like roman(2026) -> "MMXXVI"
+function roman lw_n =
+  lw_marks = ["M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"]
+  lw_much = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1]
+  lw_out = ""
+  loop lw_much
+    lw_at = count
+    lw_size = item
+    loop while lw_n >= lw_size
+      lw_out = lw_out + lw_marks[lw_at]
+      lw_n -= lw_size
+    end loop
+  end loop
+  return lw_out
+end function
+
+#like from_roman("MMXXVI") -> 2026
+function from_roman lt_t =
+  lw_out = 0
+  lw_old = 0
+  loop split(upper(backwards(lt_t)), "")
+    lw_at = find("IVXLCDM", item)
+    lw_much = 0
+    if lw_at > 0, lw_much = pick_from([1, 5, 10, 50, 100, 500, 1000], lw_at)
+    if lw_much < lw_old
+      lw_out -= lw_much
+    else
+      lw_out += lw_much
+      lw_old = lw_much
+    end if
+  end loop
+  return lw_out
+end function
+
+#like number_words(1105) -> "one thousand one hundred and five"
+function number_words lw_n =
+  if lw_n < 0, return "minus " + number_words(0 - lw_n)
+  lw_small = split("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen", " ")
+  lw_tens = split("twenty thirty forty fifty sixty seventy eighty ninety", " ")
+  lw_n = floor(lw_n)
+  if lw_n < 20, return lw_small[lw_n + 1]
+  if lw_n < 100
+    lw_out = lw_tens[floor(lw_n / 10) - 1]
+    if lw_n % 10 > 0, lw_out = lw_out + "-" + lw_small[lw_n % 10 + 1]
+    return lw_out
+  end if
+  lw_size = 100
+  lw_called = "hundred"
+  if lw_n >= 1000
+    lw_size = 1000
+    lw_called = "thousand"
+  end if
+  if lw_n >= 1000000
+    lw_size = 1000000
+    lw_called = "million"
+  end if
+  if lw_n >= 1000000000
+    lw_size = 1000000000
+    lw_called = "billion"
+  end if
+  lw_out = number_words(floor(lw_n / lw_size)) + " " + lw_called
+  lw_left = lw_n % lw_size
+  if lw_left = 0, return lw_out
+  if lw_left < 100, return lw_out + " and " + number_words(lw_left)
+  return lw_out + " " + number_words(lw_left)
+end function
+
+#like indian_words(250000) -> "two lakh fifty thousand"
+function indian_words lw_n =
+  if lw_n >= 10000000
+    lw_out = indian_words(floor(lw_n / 10000000)) + " crore"
+    if lw_n % 10000000 > 0, lw_out = lw_out + " " + indian_words(lw_n % 10000000)
+    return lw_out
+  end if
+  if lw_n >= 100000
+    lw_out = number_words(floor(lw_n / 100000)) + " lakh"
+    if lw_n % 100000 > 0, lw_out = lw_out + " " + number_words(lw_n % 100000)
+    return lw_out
+  end if
+  return number_words(lw_n)
+end function
+
+#like ordinal(22) -> "22nd"
+function ordinal lw_n =
+  lw_last_two = lw_n % 100
+  if lw_last_two >= 11 and lw_last_two <= 13, return text(lw_n) + "th"
+  if lw_n % 10 = 1, return text(lw_n) + "st"
+  if lw_n % 10 = 2, return text(lw_n) + "nd"
+  if lw_n % 10 = 3, return text(lw_n) + "rd"
+  return text(lw_n) + "th"
+end function
+
+#like short_number(1500000) -> "1.5M"
+function short_number lw_n =
+  if abs(lw_n) >= 1000000000, return text(round(lw_n / 1000000000, 1)) + "B"
+  if abs(lw_n) >= 1000000, return text(round(lw_n / 1000000, 1)) + "M"
+  if abs(lw_n) >= 1000, return text(round(lw_n / 1000, 1)) + "K"
+  return text(round(lw_n, 1))
+end function
+
+#like plus_minus(5) -> "+5"
+function plus_minus lw_n =
+  return if lw_n > 0 then "+" + text(lw_n) else text(lw_n)
+end function
+
+#group Shapes
+
+#like square_area(4) -> 16
+function square_area lw_side = lw_side * lw_side
+
+#like rectangle_area(4, 5) -> 20
+function rectangle_area lw_wide lw_tall = lw_wide * lw_tall
+
+#like rectangle_edge(4, 5) -> 18
+function rectangle_edge lw_wide lw_tall = 2 * (lw_wide + lw_tall)
+
+#like triangle_area(4, 5) -> 10
+function triangle_area lw_wide lw_tall = lw_wide * lw_tall / 2
+
+#like triangle_area_sides(3, 4, 5) -> 6
+function triangle_area_sides lw_a lw_b lw_c =
+  lw_s = (lw_a + lw_b + lw_c) / 2
+  return sqrt(max(0, lw_s * (lw_s - lw_a) * (lw_s - lw_b) * (lw_s - lw_c)))
+end function
+
+#like is_triangle(1, 2, 9) -> false
+function is_triangle lw_a lw_b lw_c =
+  return lw_a + lw_b > lw_c and lw_a + lw_c > lw_b and lw_b + lw_c > lw_a
+end function
+
+#like triangle_kind(5, 5, 8) -> "isosceles"
+function triangle_kind lw_a lw_b lw_c =
+  if lw_a = lw_b and lw_b = lw_c, return "equilateral"
+  if lw_a = lw_b or lw_b = lw_c or lw_a = lw_c, return "isosceles"
+  return "scalene"
+end function
+
+#like is_right_triangle(3, 4, 5) -> true
+function is_right_triangle lw_a lw_b lw_c =
+  return abs(2 * square(biggest_of(lw_a, lw_b, lw_c)) - lw_a * lw_a - lw_b * lw_b - lw_c * lw_c) < 0.000001
+end function
+
+#like circle_area(1) -> 3.141592654
+function circle_area lw_r = pi * lw_r * lw_r
+
+#like circle_edge(1) -> 6.283185307
+function circle_edge lw_r = 2 * pi * lw_r
+
+#like circle_size_from_edge(6.283185307) -> 1
+function circle_size_from_edge lw_edge = lw_edge / (2 * pi)
+
+#like ellipse_area(2, 2) -> 3.141592654
+function ellipse_area lw_wide lw_tall = pi * lw_wide * lw_tall / 4
+
+#like ring_area(2, 1) -> 9.424777961
+function ring_area lw_outside lw_hole = pi * (lw_outside * lw_outside - lw_hole * lw_hole)
+
+#like slice_area(1, 180) -> 1.570796327
+function slice_area lw_r lw_turn = pi * lw_r * lw_r * lw_turn / 360
+
+#like arc_length(1, 180) -> 3.141592654
+function arc_length lw_r lw_turn = 2 * pi * lw_r * lw_turn / 360
+
+#like trapezoid_area(2, 4, 3) -> 9
+function trapezoid_area lw_top lw_bottom lw_tall = (lw_top + lw_bottom) / 2 * lw_tall
+
+#like kite_area(4, 6) -> 12
+function kite_area lw_wide lw_tall = lw_wide * lw_tall / 2
+
+#like hexagon_area(1) -> 2.598076211
+function hexagon_area lw_side = 3 * sqrt(3) / 2 * lw_side * lw_side
+
+#like polygon_area(4, 3) -> 9
+function polygon_area lw_sides lw_side = lw_sides * lw_side * lw_side / (4 * sin(180 / lw_sides) / cos(180 / lw_sides))
+
+#like polygon_angle(6) -> 120
+function polygon_angle lw_sides = (lw_sides - 2) * 180 / lw_sides
+
+#like diagonal(6, 8) -> 10
+function diagonal lw_wide lw_tall = sqrt(lw_wide * lw_wide + lw_tall * lw_tall)
+
+#like box_diagonal(1, 2, 2) -> 3
+function box_diagonal lw_wide lw_tall lw_deep = sqrt(lw_wide * lw_wide + lw_tall * lw_tall + lw_deep * lw_deep)
+
+#like cube_volume(3) -> 27
+function cube_volume lw_side = lw_side * lw_side * lw_side
+
+#like cube_area(3) -> 54
+function cube_area lw_side = 6 * lw_side * lw_side
+
+#like box_volume(2, 3, 4) -> 24
+function box_volume lw_wide lw_tall lw_deep = lw_wide * lw_tall * lw_deep
+
+#like box_area(2, 3, 4) -> 52
+function box_area lw_wide lw_tall lw_deep = 2 * (lw_wide * lw_tall + lw_tall * lw_deep + lw_wide * lw_deep)
+
+#like sphere_volume(1) -> 4.188790205
+function sphere_volume lw_r = 4 / 3 * pi * lw_r * lw_r * lw_r
+
+#like sphere_area(1) -> 12.566370614
+function sphere_area lw_r = 4 * pi * lw_r * lw_r
+
+#like cylinder_volume(1, 2) -> 6.283185307
+function cylinder_volume lw_r lw_tall = pi * lw_r * lw_r * lw_tall
+
+#like cylinder_area(1, 2) -> 18.849555922
+function cylinder_area lw_r lw_tall = 2 * pi * lw_r * (lw_r + lw_tall)
+
+#like cone_volume(1, 3) -> 3.141592654
+function cone_volume lw_r lw_tall = pi * lw_r * lw_r * lw_tall / 3
+
+#like cone_area(3, 4) -> 75.398223686
+function cone_area lw_r lw_tall = pi * lw_r * (lw_r + sqrt(lw_r * lw_r + lw_tall * lw_tall))
+
+#like pyramid_volume(3, 3, 4) -> 12
+function pyramid_volume lw_wide lw_deep lw_tall = lw_wide * lw_deep * lw_tall / 3
+
+#like donut_volume(3, 1) -> 59.217626406
+function donut_volume lw_ring lw_r = 2 * pi * pi * lw_ring * lw_r * lw_r
+
+#like slope(0, 0, 2, 4) -> 2
+function slope lw_x lw_y lw_x2 lw_y2 = (lw_y2 - lw_y) / (lw_x2 - lw_x)
+
+#like middle_x(0, 10) -> 5
+function middle_x lw_x lw_x2 = (lw_x + lw_x2) / 2
+
+#like circle_x(100, 50, 0) -> 150
+function circle_x lw_x lw_r lw_turn = lw_x + lw_r * cos(lw_turn)
+
+#like circle_y(100, 50, 90) -> 150
+function circle_y lw_y lw_r lw_turn = lw_y + lw_r * sin(lw_turn)
+
+#like in_box(5, 5, 0, 0, 10, 10) -> true
+function in_box lw_px lw_py lw_x lw_y lw_wide lw_tall =
+  return lw_px >= lw_x and lw_px <= lw_x + lw_wide and lw_py >= lw_y and lw_py <= lw_y + lw_tall
+end function
+
+#like in_circle(5, 5, 0, 0, 5) -> false
+function in_circle lw_px lw_py lw_x lw_y lw_r =
+  return distance(lw_px, lw_py, lw_x, lw_y) <= lw_r
+end function
+
+#like boxes_touch(0, 0, 10, 10, 5, 5, 10, 10) -> true
+function boxes_touch lw_x lw_y lw_w lw_h lw_x2 lw_y2 lw_w2 lw_h2 =
+  return lw_x < lw_x2 + lw_w2 and lw_x2 < lw_x + lw_w and lw_y < lw_y2 + lw_h2 and lw_y2 < lw_y + lw_h
+end function
+
+#like box_hits_circle(0, 0, 10, 10, 13, 5, 4) -> true
+function box_hits_circle lw_x lw_y lw_w lw_h lw_cx lw_cy lw_r =
+  return distance(clamp(lw_cx, lw_x, lw_x + lw_w), clamp(lw_cy, lw_y, lw_y + lw_h), lw_cx, lw_cy) <= lw_r
+end function
+
+#like distance3d(0, 0, 0, 1, 2, 2) -> 3
+function distance3d lw_x lw_y lw_z lw_x2 lw_y2 lw_z2 = sqrt(square(lw_x2 - lw_x) + square(lw_y2 - lw_y) + square(lw_z2 - lw_z))
+
+#like steps_apart(0, 0, 3, 4) -> 7
+function steps_apart lw_x lw_y lw_x2 lw_y2 = abs(lw_x2 - lw_x) + abs(lw_y2 - lw_y)
+
+#group Games
+
+#like move_x(0, 0, 5) -> 5
+function move_x lw_x lw_turn lw_speed = lw_x + cos(lw_turn) * lw_speed
+
+#like move_y(0, 90, 5) -> 5
+function move_y lw_y lw_turn lw_speed = lw_y + sin(lw_turn) * lw_speed
+
+#like turn_gap(350, 10) -> 20
+function turn_gap lw_a lw_b = modulo(lw_b - lw_a + 180, 360) - 180
+
+#like turn_towards(350, 90, 20) -> 10
+function turn_towards lw_a lw_b lw_speed = modulo(lw_a + clamp(turn_gap(lw_a, lw_b), 0 - lw_speed, lw_speed), 360)
+
+#like friction(10, 0.1) -> 9
+function friction lw_speed lw_much = lw_speed * (1 - lw_much)
+
+#like keep_on_screen(900, 20, 800) -> 780
+function keep_on_screen lw_x lw_size lw_wide = clamp(lw_x, lw_size, lw_wide - lw_size)
+
+#like wrap_screen(810, 800) -> 10
+function wrap_screen lw_x lw_wide = modulo(lw_x, lw_wide)
+
+#like is_off_screen(900, 5, 800, 600) -> true
+function is_off_screen lw_x lw_y lw_wide lw_tall =
+  return lw_x < 0 or lw_y < 0 or lw_x > lw_wide or lw_y > lw_tall
+end function
+
+#like snap(47, 20) -> 40
+function snap lw_x lw_size = round(lw_x / lw_size) * lw_size
+
+#like cell_of(47, 20) -> 3
+function cell_of lw_x lw_size = floor(lw_x / lw_size) + 1
+
+#like cell_middle(3, 20) -> 50
+function cell_middle lw_cell lw_size = (lw_cell - 0.5) * lw_size
+
+#like cell_number(3, 2, 10) -> 13
+function cell_number lw_across lw_down lw_wide = (lw_down - 1) * lw_wide + lw_across
+
+#like cell_across(13, 10) -> 3
+function cell_across lw_cell lw_wide = (lw_cell - 1) % lw_wide + 1
+
+#like cell_down(13, 10) -> 2
+function cell_down lw_cell lw_wide = floor((lw_cell - 1) / lw_wide) + 1
+
+#like is_dark_square(1, 1) -> true
+function is_dark_square lw_across lw_down =
+  return (lw_across + lw_down) % 2 = 0
+end function
+
+#like follow(0, 100, 0.1) -> 10
+function follow lw_x lw_target lw_speed = lw_x + (lw_target - lw_x) * lw_speed
+
+#like bounce_height(100, 0.5, 2) -> 25
+function bounce_height lw_start lw_much lw_bounces = lw_start * power(lw_much, lw_bounces)
+
+#like jump_height(1, 10, 4) -> 8
+function jump_height lw_time lw_power_up lw_gravity = lw_power_up * lw_time - lw_gravity * lw_time * lw_time / 2
+
+#like wave(0.25, 0, 10) -> 10
+function wave lw_time lw_low lw_high = lw_low + (lw_high - lw_low) * (sin(lw_time * 360) + 1) / 2
+
+#like blink(0.7, 0.5) -> false
+function blink lw_time lw_each =
+  return floor(lw_time / lw_each) % 2 = 0
+end function
+
+#like frame_of(1.5, 4, 4) -> 3
+function frame_of lw_time lw_speed lw_frames = floor(lw_time * lw_speed) % lw_frames + 1
+
+#like ease_in(0.5) -> 0.25
+function ease_in lw_x = lw_x * lw_x
+
+#like ease_out(0.5) -> 0.75
+function ease_out lw_x = 1 - (1 - lw_x) * (1 - lw_x)
+
+#like ease_both(0.75) -> 0.875
+function ease_both lw_x =
+  return if lw_x < 0.5 then 2 * lw_x * lw_x else 1 - 2 * (1 - lw_x) * (1 - lw_x)
+end function
+
+#like ease_back(1) -> 1
+function ease_back lw_x = 2.70158 * lw_x * lw_x * lw_x - 1.70158 * lw_x * lw_x
+
+#like ease_elastic(1) -> 1
+function ease_elastic lw_x =
+  if lw_x <= 0 or lw_x >= 1, return clamp(lw_x, 0, 1)
+  return 1 + power(2, 0 - 10 * lw_x) * sin((lw_x * 10 - 0.75) * 120)
+end function
+
+#like ease_bounce(1) -> 1
+function ease_bounce lw_x =
+  if lw_x < 1 / 2.75, return 7.5625 * lw_x * lw_x
+  if lw_x < 2 / 2.75, return 7.5625 * square(lw_x - 1.5 / 2.75) + 0.75
+  if lw_x < 2.5 / 2.75, return 7.5625 * square(lw_x - 2.25 / 2.75) + 0.9375
+  return 7.5625 * square(lw_x - 2.625 / 2.75) + 0.984375
+end function
+
+#like random_at(3, 4)
+function random_at lw_a lw_b =
+  lw_n = sin((lw_a * 127.1 + lw_b * 311.7) * 57.29577951308232) * 43758.5453
+  return lw_n - floor(lw_n)
+end function
+
+#like smooth_noise(2.5, 7.1)
+function smooth_noise lw_x lw_y =
+  lw_a = floor(lw_x)
+  lw_b = floor(lw_y)
+  lw_u = smooth(lw_x - lw_a)
+  lw_v = smooth(lw_y - lw_b)
+  lw_top = mix(random_at(lw_a, lw_b), random_at(lw_a + 1, lw_b), lw_u)
+  lw_low = mix(random_at(lw_a, lw_b + 1), random_at(lw_a + 1, lw_b + 1), lw_u)
+  return mix(lw_top, lw_low, lw_v)
+end function
+
+#like hills(2.5, 7.1)
+function hills lw_x lw_y = smooth_noise(lw_x, lw_y) * 0.6 + smooth_noise(lw_x * 2, lw_y * 2) * 0.28 + smooth_noise(lw_x * 4, lw_y * 4) * 0.12
+
+#like health_bar(50, 100) -> "█████░░░░░"
+function health_bar lw_now lw_full = repeat("█", round(10 * clamp(lw_now / lw_full, 0, 1))) + repeat("░", 10 - round(10 * clamp(lw_now / lw_full, 0, 1)))
+
+#like hearts(3, 5) -> "♥♥♥♡♡"
+function hearts lw_now lw_full = repeat("♥", lw_now) + repeat("♡", lw_full - lw_now)
+
+#like star_rating(4) -> "★★★★☆"
+function star_rating lw_n = repeat("★", round(lw_n)) + repeat("☆", 5 - round(lw_n))
+
+#like medal(1) -> "🥇"
+function medal lw_place =
+  return if lw_place = 1 then "🥇" else if lw_place = 2 then "🥈" else if lw_place = 3 then "🥉" else ordinal(lw_place)
+end function
+
+#like level_for(950) -> 4
+function level_for lw_xp = floor(sqrt(lw_xp / 100)) + 1
+
+#like xp_for(4) -> 900
+function xp_for lw_level = square(lw_level - 1) * 100
+
+#like damage_after(50, 100) -> 25
+function damage_after lw_hit lw_armour = lw_hit * 100 / (100 + lw_armour)
+
+#like crit_damage(10, 100, 2) -> 20
+function crit_damage lw_hit lw_chance_of lw_times =
+  return if chance(lw_chance_of) then lw_hit * lw_times else lw_hit
+end function
+
+#like elo_after(1200, 1200, 1) -> 1216
+function elo_after lw_me lw_them lw_won = round(lw_me + 32 * (lw_won - 1 / (1 + power(10, (lw_them - lw_me) / 400))))
+
+#like rock_paper_scissors("rock", "paper") -> "you lose"
+function rock_paper_scissors lt_me lt_them =
+  lt_me = lower(lt_me)
+  lt_them = lower(lt_them)
+  if lt_me = lt_them, return "draw"
+  if lt_me + lt_them = "rockscissors" or lt_me + lt_them = "paperrock" or lt_me + lt_them = "scissorspaper", return "you win"
+  return "you lose"
+end function
+
+#like wordle_check("crane", "cards") -> "🟩🟨🟨⬛⬛"
+function wordle_check lt_guess lt_answer =
+  lt_guess = lower(lt_guess)
+  lt_answer = lower(lt_answer)
+  lw_g = split(lt_guess, "")
+  lw_a = split(lt_answer, "")
+  lw_left = ""
+  loop lw_a
+    if count > length(lw_g) or lw_g[count] != item, lw_left = lw_left + item
+  end loop
+  lw_out = ""
+  loop lw_g
+    if count <= length(lw_a) and lw_a[count] = item
+      lw_out = lw_out + "🟩"
+    else if lw_left has item
+      lw_out = lw_out + "🟨"
+      lw_left = replace_first(lw_left, item, "")
+    else
+      lw_out = lw_out + "⬛"
+    end if
+  end loop
+  return lw_out
+end function
+
+#like hangman_view("banana", "an") -> "_ a n a n a"
+function hangman_view lt_secret_word lt_tried =
+  lw_out = []
+  loop split(lower(lt_secret_word), ""), add (if lower(lt_tried) has item then item else "_") to lw_out
+  return join(lw_out, " ")
+end function
+
+#like tic_tac_toe_winner("xxxoo----") -> "x"
+function tic_tac_toe_winner lt_board =
+  lw_c = split(lt_board, "")
+  loop ["123", "456", "789", "147", "258", "369", "159", "357"]
+    lw_a = lw_c[number(part(item, 1, 1))]
+    if lw_a != "-" and lw_a = lw_c[number(part(item, 2, 2))] and lw_a = lw_c[number(part(item, 3, 3))], return lw_a
+  end loop
+  return ""
+end function
+
+#like card_value("K♠") -> 10
+function card_value lt_card =
+  lw_face = drop_last(lt_card, 1)
+  if lw_face = "A", return 11
+  if "JQK" has lw_face, return 10
+  return number(lw_face)
+end function
+
+#like blackjack_total(["A♠", "K♥", "5♦"]) -> 16
+function blackjack_total lw_cards =
+  lw_much = 0
+  lw_aces = 0
+  loop lw_cards
+    lw_much += card_value(item)
+    if starts(item, "A"), lw_aces += 1
+  end loop
+  loop while lw_much > 21 and lw_aces > 0
+    lw_much -= 10
+    lw_aces -= 1
+  end loop
+  return lw_much
+end function
+
+#group Text
+
+#like first_letter("hello") -> "h"
+function first_letter lt_t = part(lt_t, 1, 1)
+
+#like last_letter("hello") -> "o"
+function last_letter lt_t = part(lt_t, length(lt_t), length(lt_t))
+
+#like first_letters("hello", 2) -> "he"
+function first_letters lt_t lw_n = part(lt_t, 1, lw_n)
+
+#like last_letters("hello", 2) -> "lo"
+function last_letters lt_t lw_n = part(lt_t, max(1, length(lt_t) - lw_n + 1), length(lt_t))
+
+#like drop_first("hello", 2) -> "llo"
+function drop_first lt_t lw_n = part(lt_t, lw_n + 1, length(lt_t))
+
+#like drop_last("hello", 2) -> "hel"
+function drop_last lt_t lw_n = part(lt_t, 1, length(lt_t) - lw_n)
+
+#like first_word("the big race") -> "the"
+function first_word lt_t = nth_word(lt_t, 1)
+
+#like last_word("the big race") -> "race"
+function last_word lt_t = nth_word(lt_t, length(words(lt_t)))
+
+#like nth_word("the big race", 2) -> "big"
+function nth_word lt_t lw_n =
+  lw_all = words(lt_t)
+  if lw_n < 1 or lw_n > length(lw_all), return ""
+  return lw_all[lw_n]
+end function
+
+#like word_count("the big race") -> 3
+function word_count lt_t = length(words(lt_t))
+
+#like line_count("one") -> 1
+function line_count lt_t = length(split(lt_t, newline))
+
+#like letter_count("Hi 5!") -> 2
+function letter_count lt_t = length(only_letters(lt_t))
+
+#like text_lines("one") -> ["one"]
+function text_lines lt_t = split(lt_t, newline)
+
+#like letters_of("abc") -> ["a", "b", "c"]
+function letters_of lt_t = split(lt_t, "")
+
+#like count_of("banana", "an") -> 2
+function count_of lt_t lt_bit =
+  return if lt_bit = "" then 0 else length(split(lt_t, lt_bit)) - 1
+end function
+
+#like remove_all("banana", "an") -> "ba"
+function remove_all lt_t lt_bit = replace(lt_t, lt_bit, "")
+
+#like remove_spaces("a b  c") -> "abc"
+function remove_spaces lt_t = join(words(lt_t), "")
+
+#like squeeze("  too   many  spaces ") -> "too many spaces"
+function squeeze lt_t = join(words(lt_t), " ")
+
+#like keep_only("a1b2", "0123456789") -> "12"
+function keep_only lt_t lt_these =
+  lw_out = ""
+  loop split(lt_t, "")
+    if lt_these has item, lw_out = lw_out + item
+  end loop
+  return lw_out
+end function
+
+#like keep_out("a1b2", "0123456789") -> "ab"
+function keep_out lt_t lt_these =
+  lw_out = ""
+  loop split(lt_t, "")
+    if not lt_these has item, lw_out = lw_out + item
+  end loop
+  return lw_out
+end function
+
+#like only_digits("a1b2") -> "12"
+function only_digits lt_t = keep_only(lt_t, "0123456789")
+
+#like only_letters("Hi 5!") -> "Hi"
+function only_letters lt_t = keep_only(lt_t, alphabet_text + upper(alphabet_text))
+
+#like only_plain("Hi, 5!") -> "Hi 5"
+function only_plain lt_t = keep_only(lt_t, alphabet_text + upper(alphabet_text) + "0123456789 ")
+
+#like no_punctuation("Hi, you!") -> "Hi you"
+function no_punctuation lt_t = keep_out(lt_t, ".,;:!?'()[]-_/&*#@%" + '"')
+
+#like strip_html("<b>hi</b> you") -> "hi you"
+function strip_html lt_t =
+  lw_out = ""
+  lw_inside_tag = no
+  loop split(lt_t, "")
+    if item = "<"
+      lw_inside_tag = yes
+    else if item = ">"
+      lw_inside_tag = no
+    else if not lw_inside_tag
+      lw_out = lw_out + item
+    end if
+  end loop
+  return lw_out
+end function
+
+#like swapcase("Hello") -> "hELLO"
+function swapcase lt_t =
+  lw_out = ""
+  loop split(lt_t, ""), lw_out = lw_out + (if item = upper(item) then lower(item) else upper(item))
+  return lw_out
+end function
+
+#like sentence_case("HELLO THERE. BYE") -> "Hello there. Bye"
+function sentence_case lt_t =
+  lw_out = []
+  loop split(lower(lt_t), ". "), add capital(item) to lw_out
+  return join(lw_out, ". ")
+end function
+
+#like plain_words("My big-Dog!") -> ["my", "big", "dog"]
+function plain_words lt_t = words(lower(only_plain(replace(replace(lt_t, "-", " "), "_", " "))))
+
+#like camelcase("my big dog") -> "myBigDog"
+function camelcase lt_t =
+  lw_out = ""
+  loop plain_words(lt_t), lw_out = lw_out + (if count = 1 then item else capital(item))
+  return lw_out
+end function
+
+#like pascalcase("my big dog") -> "MyBigDog"
+function pascalcase lt_t = join(words(titlecase(join(plain_words(lt_t), " "))), "")
+
+#like snakecase("My big dog") -> "my_big_dog"
+function snakecase lt_t = join(plain_words(lt_t), "_")
+
+#like kebabcase("My big dog") -> "my-big-dog"
+function kebabcase lt_t = join(plain_words(lt_t), "-")
+
+#like slug("Hello, World!") -> "hello-world"
+function slug lt_t = kebabcase(lt_t)
+
+#like constant_case("my big dog") -> "MY_BIG_DOG"
+function constant_case lt_t = upper(snakecase(lt_t))
+
+#like initials("Sam Lee") -> "SL"
+function initials lt_t =
+  lw_out = ""
+  loop words(lt_t), lw_out = lw_out + upper(part(item, 1, 1))
+  return lw_out
+end function
+
+#like vowel_count("hello") -> 2
+function vowel_count lt_t = length(keep_only(lower(lt_t), "aeiou"))
+
+#like consonant_count("hello") -> 3
+function consonant_count lt_t = length(keep_only(lower(lt_t), "bcdfghjklmnpqrstvwxyz"))
+
+#like is_palindrome("Never odd or even") -> true
+function is_palindrome lt_t =
+  return remove_spaces(lower(only_plain(lt_t))) = backwards(remove_spaces(lower(only_plain(lt_t))))
+end function
+
+#like is_anagram("listen", "silent") -> true
+function is_anagram lt_a lt_b =
+  return sort_letters(remove_spaces(lower(lt_a))) = sort_letters(remove_spaces(lower(lt_b)))
+end function
+
+#like is_pangram("The quick brown fox jumps over the lazy dog") -> true
+function is_pangram lt_t =
+  lt_t = lower(lt_t)
+  loop split(alphabet_text, "")
+    if not lt_t has item, return no
+  end loop
+  return yes
+end function
+
+#like sort_letters("cab") -> "abc"
+function sort_letters lt_t = join(sorted(split(lt_t, "")), "")
+
+#like sort_words("the big race") -> "big race the"
+function sort_words lt_t = join(sorted(words(lt_t)), " ")
+
+#like reverse_words("the big race") -> "race big the"
+function reverse_words lt_t = join(flipped(words(lt_t)), " ")
+
+#like unique_words("the cat, the dog") -> ["the", "cat", "dog"]
+function unique_words lt_t = unique(words(lower(no_punctuation(lt_t))))
+
+#like longest_word("the biggest race") -> "biggest"
+function longest_word lt_t = longest_in(words(no_punctuation(lt_t)))
+
+#like shortest_word("the biggest ox") -> "ox"
+function shortest_word lt_t = shortest_in(words(no_punctuation(lt_t)))
+
+#like most_common_word("the cat and the dog") -> "the"
+function most_common_word lt_t = most_common(words(lower(no_punctuation(lt_t))))
+
+#like most_common_letter("banana") -> "a"
+function most_common_letter lt_t = most_common(split(lower(only_letters(lt_t)), ""))
+
+#like shorten("hello there", 8) -> "hello..."
+function shorten lt_t lw_n =
+  if length(lt_t) <= lw_n, return lt_t
+  return trim(part(lt_t, 1, max(0, lw_n - 3))) + "..."
+end function
+
+#like mask("12345678", 4) -> "****5678"
+function mask lt_t lw_keep = repeat("*", length(lt_t) - lw_keep) + last_letters(lt_t, lw_keep)
+
+#like hide_email("sam@home.com") -> "s***@home.com"
+function hide_email lt_t = part(lt_t, 1, 1) + "***@" + after(lt_t, "@")
+
+#like add_start("lakerek.com", "www.") -> "www.lakerek.com"
+function add_start lt_t lt_bit =
+  return if starts(lt_t, lt_bit) then lt_t else lt_bit + lt_t
+end function
+
+#like add_end("photo", ".jpg") -> "photo.jpg"
+function add_end lt_t lt_bit =
+  return if ends(lt_t, lt_bit) then lt_t else lt_t + lt_bit
+end function
+
+#like remove_start("www.site.com", "www.") -> "site.com"
+function remove_start lt_t lt_bit =
+  return if starts(lt_t, lt_bit) then drop_first(lt_t, length(lt_bit)) else lt_t
+end function
+
+#like remove_end("photo.jpg", ".jpg") -> "photo"
+function remove_end lt_t lt_bit =
+  return if ends(lt_t, lt_bit) then drop_last(lt_t, length(lt_bit)) else lt_t
+end function
+
+#like replace_first("a-b-c", "-", "+") -> "a+b-c"
+function replace_first lt_t lt_old lt_fresh =
+  lw_at = find(lt_t, lt_old)
+  if lw_at = 0 or lt_old = "", return lt_t
+  return part(lt_t, 1, lw_at - 1) + lt_fresh + part(lt_t, lw_at + length(lt_old), length(lt_t))
+end function
+
+#like replace_last("a-b-c", "-", "+") -> "a-b+c"
+function replace_last lt_t lt_old lt_fresh = backwards(replace_first(backwards(lt_t), backwards(lt_old), backwards(lt_fresh)))
+
+#like find_last("a-b-c", "-") -> 4
+function find_last lt_t lt_bit =
+  lw_at = find(backwards(lt_t), backwards(lt_bit))
+  if lw_at = 0, return 0
+  return length(lt_t) - lw_at - length(lt_bit) + 2
+end function
+
+#like insert_text("helo", 3, "l") -> "hello"
+function insert_text lt_t lw_at lt_bit = part(lt_t, 1, lw_at - 1) + lt_bit + part(lt_t, lw_at, length(lt_t))
+
+#like cut_text("hello", 2, 3) -> "hlo"
+function cut_text lt_t lw_from lw_upto = part(lt_t, 1, lw_from - 1) + part(lt_t, lw_upto + 1, length(lt_t))
+
+#like before_last("a/b/c", "/") -> "a/b"
+function before_last lt_t lt_mark =
+  return if lt_t has lt_mark then part(lt_t, 1, find_last(lt_t, lt_mark) - 1) else lt_t
+end function
+
+#like after_last("a/b/c", "/") -> "c"
+function after_last lt_t lt_mark =
+  return if lt_t has lt_mark then part(lt_t, find_last(lt_t, lt_mark) + length(lt_mark), length(lt_t)) else lt_t
+end function
+
+#like left_pad("7", 3, ".") -> "..7"
+function left_pad lt_t lw_n lt_with = repeat(lt_with, lw_n - length(lt_t)) + lt_t
+
+#like right_pad("7", 3, ".") -> "7.."
+function right_pad lt_t lw_n lt_with = lt_t + repeat(lt_with, lw_n - length(lt_t))
+
+#like indent("hi", 2) -> "  hi"
+function indent lt_t lw_n =
+  lw_out = []
+  loop split(lt_t, newline), add repeat(" ", lw_n) + item to lw_out
+  return join(lw_out, newline)
+end function
+
+#like number_lines("hi") -> "1. hi"
+function number_lines lt_t =
+  lw_out = []
+  loop split(lt_t, newline), add count + ". " + item to lw_out
+  return join(lw_out, newline)
+end function
+
+#like a_or_an("apple") -> "an apple"
+function a_or_an lt_t =
+  return if "aeiou" has lower(part(lt_t, 1, 1)) and lt_t != "" then "an " + lt_t else "a " + lt_t
+end function
+
+#like join_and(["red", "green", "blue"]) -> "red, green and blue"
+function join_and lw_list = join_last(lw_list, " and ")
+
+#like join_or(["red", "green", "blue"]) -> "red, green or blue"
+function join_or lw_list = join_last(lw_list, " or ")
+
+#like join_last(["a", "b", "c"], " then ") -> "a, b then c"
+function join_last lw_list lt_mark =
+  if length(lw_list) = 0, return ""
+  if length(lw_list) = 1, return text(lw_list[1])
+  return join(part(lw_list, 1, length(lw_list) - 1), ", ") + lt_mark + lw_list[length(lw_list)]
+end function
+
+#like quote("hi") -> '"hi"'
+function quote lt_t = '"' + lt_t + '"'
+
+#like unquote('"hi"') -> "hi"
+function unquote lt_t = remove_end(remove_start(lt_t, '"'), '"')
+
+#like in_brackets("hi") -> "(hi)"
+function in_brackets lt_t = "(" + lt_t + ")"
+
+#like yes_or_no(3 > 2) -> "yes"
+function yes_or_no lw_yes_it_is =
+  return if lw_yes_it_is then "yes" else "no"
+end function
+
+#like on_or_off(3 > 4) -> "off"
+function on_or_off lw_is_on =
+  return if lw_is_on then "on" else "off"
+end function
+
+#like tick_or_cross(3 > 2) -> "✅"
+function tick_or_cross lw_right =
+  return if lw_right then "✅" else "❌"
+end function
+
+#like same_text(" Sam", "SAM") -> true
+function same_text lt_a lt_b =
+  return lower(trim(lt_a)) = lower(trim(lt_b))
+end function
+
+#like has_word("The cat sat.", "sat") -> true
+function has_word lt_t lt_word =
+  return words(lower(no_punctuation(lt_t))) has lower(lt_word)
+end function
+
+#like has_any_of("I like cats", ["dog", "cat"]) -> true
+function has_any_of lt_t lw_list =
+  loop lw_list
+    if lt_t has item, return yes
+  end loop
+  return no
+end function
+
+#like has_all_of("I like cats", ["dog", "cat"]) -> false
+function has_all_of lt_t lw_list =
+  loop lw_list
+    if not lt_t has item, return no
+  end loop
+  return yes
+end function
+
+#like spelling_gap("kitten", "sitting") -> 3
+function spelling_gap lt_a lt_b =
+  lw_x = split(lt_a, "")
+  lw_y = split(lt_b, "")
+  lw_old = []
+  loop length(lw_y) + 1, add count - 1 to lw_old
+  loop lw_x
+    lw_ch = item
+    lw_fresh = [count]
+    loop lw_y, add smallest_of(lw_old[count + 1] + 1, lw_fresh[count] + 1, lw_old[count] + lw_diff(item, lw_ch)) to lw_fresh
+    lw_old = lw_fresh
+  end loop
+  return lw_old[length(lw_old)]
+end function
+
+function lw_diff lt_a lt_b =
+  if lt_a = lt_b, return 0
+  return 1
+end function
+
+#like likeness("hello", "hallo") -> 80
+function likeness lt_a lt_b =
+  lw_most = max(length(lt_a), length(lt_b))
+  if lw_most = 0, return 100
+  return round((1 - spelling_gap(lt_a, lt_b) / lw_most) * 100)
+end function
+
+#like closest_word("helo", ["bye", "hello", "yes"]) -> "hello"
+function closest_word lt_t lw_list =
+  lw_best = lw_list[1]
+  loop lw_list
+    if spelling_gap(lt_t, item) < spelling_gap(lt_t, lw_best), lw_best = item
+  end loop
+  return lw_best
+end function
+
+#like piglatin("hello apple") -> "ellohay appleway"
+function piglatin lt_t =
+  lw_out = []
+  loop words(lower(lt_t)), add lw_pig(item) to lw_out
+  return join(lw_out, " ")
+end function
+
+function lw_pig lt_w =
+  if is_vowel(part(lt_w, 1, 1)), return lt_w + "way"
+  loop length(lt_w)
+    if is_vowel(part(lt_w, count, count)), return part(lt_w, count, length(lt_w)) + part(lt_w, 1, count - 1) + "ay"
+  end loop
+  return lt_w + "ay"
+end function
+
+#like leet("elite") -> "3l173"
+function leet lt_t = swap_each(lower(lt_t), "aeiost", "431057")
+
+#like swap_each("cab", "abc", "123") -> "312"
+function swap_each lt_t lt_old lt_fresh =
+  lw_out = ""
+  loop split(lt_t, "")
+    lw_at = find(lt_old, item)
+    lw_out = lw_out + (if lw_at = 0 then item else part(lt_fresh, lw_at, lw_at))
+  end loop
+  return lw_out
+end function
+
+#like clap("do it now") -> "do 👏 it 👏 now"
+function clap lt_t = join(words(lt_t), " 👏 ")
+
+#like spaced("wow") -> "w o w"
+function spaced lt_t = join(split(lt_t, ""), " ")
+
+#like stutter("hello") -> "h-h-hello"
+function stutter lt_t = part(lt_t, 1, 1) + "-" + part(lt_t, 1, 1) + "-" + lt_t
+
+#like mock("hello") -> "hElLo"
+function mock lt_t =
+  lw_out = ""
+  loop split(lower(lt_t), ""), lw_out = lw_out + (if count % 2 = 0 then upper(item) else item)
+  return lw_out
+end function
+
+#like box_text("hi")
+function box_text lt_t = "+" + repeat("-", length(lt_t) + 2) + "+" + newline + "| " + lt_t + " |" + newline + "+" + repeat("-", length(lt_t) + 2) + "+"
+
+#like underline("hi")
+function underline lt_t = lt_t + newline + repeat("-", length(lt_t))
+
+#like reading_minutes("just a few words") -> 1
+function reading_minutes lt_t = max(1, round(word_count(lt_t) / 200))
+
+#group Codes and secrets
+
+#like letter_code("A") -> 65
+function letter_code lt_t = lw_code(lt_t)
+
+#like letter_from(65) -> "A"
+function letter_from lw_n = lw_char(lw_n)
+
+#like letter_place("c") -> 3
+function letter_place lt_t = find(alphabet_text, lower(part(lt_t, 1, 1)))
+
+#like place_letter(3) -> "c"
+function place_letter lw_n = part(alphabet_text, lw_n, lw_n)
+
+#like caesar("abc xyz", 3) -> "def abc"
+function caesar lt_t lw_by =
+  lw_out = ""
+  loop split(lt_t, "")
+    lw_at = find(alphabet_text, lower(item))
+    lw_ch = item
+    if lw_at > 0
+      lw_ch = place_letter(modulo(lw_at - 1 + lw_by, 26) + 1)
+      if item != lower(item), lw_ch = upper(lw_ch)
+    end if
+    lw_out = lw_out + lw_ch
+  end loop
+  return lw_out
+end function
+
+#like uncaesar("def abc", 3) -> "abc xyz"
+function uncaesar lt_t lw_by = caesar(lt_t, 0 - lw_by)
+
+#like rot13("hello") -> "uryyb"
+function rot13 lt_t = caesar(lt_t, 13)
+
+#like atbash("abc") -> "zyx"
+function atbash lt_t = swap_each(lower(lt_t), alphabet_text, backwards(alphabet_text))
+
+#like vigenere("attack at dawn", "lemon") -> "lxfopv ef rnhr"
+function vigenere lt_t lt_word = lw_vigenere(lt_t, lt_word, 1)
+
+#like unvigenere("lxfopv ef rnhr", "lemon") -> "attack at dawn"
+function unvigenere lt_t lt_word = lw_vigenere(lt_t, lt_word, -1)
+
+function lw_vigenere lt_t lt_word lw_way =
+  lw_out = ""
+  lw_at = 0
+  loop split(lt_t, "")
+    if letter_place(item) = 0
+      lw_out = lw_out + item
+    else
+      lw_at += 1
+      lw_by = letter_place(part(lt_word, (lw_at - 1) % length(lt_word) + 1, (lw_at - 1) % length(lt_word) + 1)) - 1
+      lw_out = lw_out + caesar(item, lw_by * lw_way)
+    end if
+  end loop
+  return lw_out
+end function
+
+#like morse("SOS") -> "... --- ..."
+function morse lt_t =
+  lw_out = []
+  loop split(lower(lt_t), "")
+    lw_at = find("abcdefghijklmnopqrstuvwxyz0123456789", item)
+    if item = " ", add "/" to lw_out
+    if lw_at > 0, add pick_from(lw_morse, lw_at) to lw_out
+  end loop
+  return join(lw_out, " ")
+end function
+
+#like from_morse("... --- ...") -> "sos"
+function from_morse lt_t =
+  lw_out = ""
+  loop words(lt_t)
+    lw_at = find(lw_morse, item)
+    if item = "/", lw_out = lw_out + " "
+    if lw_at > 0, lw_out = lw_out + part("abcdefghijklmnopqrstuvwxyz0123456789", lw_at, lw_at)
+  end loop
+  return lw_out
+end function
+
+function lw_morse = split(".- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--. --.- .-. ... - ..- ...- .-- -..- -.-- --.. ----- .---- ..--- ...-- ....- ..... -.... --... ---.. ----.", " ")
+
+#like nato("ab") -> "Alfa Bravo"
+function nato lt_t =
+  lw_out = []
+  loop split(lower(lt_t), "")
+    if letter_place(item) > 0, add pick_from(nato_words, letter_place(item)) to lw_out
+  end loop
+  return join(lw_out, " ")
+end function
+
+#like nato_words
+function nato_words = split("Alfa Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliett Kilo Lima Mike November Oscar Papa Quebec Romeo Sierra Tango Uniform Victor Whiskey X-ray Yankee Zulu", " ")
+
+#like braille("abc") -> "⠁⠃⠉"
+function braille lt_t = swap_each(lower(lt_t), alphabet_text, "⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵")
+
+#like binary_text("Hi") -> "01001000 01101001"
+function binary_text lt_t =
+  lw_out = []
+  loop lw_bytes(lt_t), add pad(binary(item), 8) to lw_out
+  return join(lw_out, " ")
+end function
+
+#like from_binary_text("01001000 01101001") -> "Hi"
+function from_binary_text lt_t =
+  lw_out = []
+  loop words(lt_t), add frombinary(item) to lw_out
+  return lw_unbytes(lw_out)
+end function
+
+#like hex_text("Hi") -> "4869"
+function hex_text lt_t =
+  lw_out = ""
+  loop lw_bytes(lt_t), lw_out = lw_out + pad(hex(item), 2)
+  return lw_out
+end function
+
+#like from_hex_text("4869") -> "Hi"
+function from_hex_text lt_t =
+  lw_out = []
+  loop floor(length(lt_t) / 2), add fromhex(part(lt_t, count * 2 - 1, count * 2)) to lw_out
+  return lw_unbytes(lw_out)
+end function
+
+#like to_base64("Hello!") -> "SGVsbG8h"
+function to_base64 lt_t =
+  lw_set = alphabet_text + "0123456789+/"
+  lw_set = upper(alphabet_text) + lw_set
+  lw_b = lw_bytes(lt_t)
+  lw_out = ""
+  loop ceiling(length(lw_b) / 3)
+    lw_at = count * 3 - 2
+    lw_n = lw_b[lw_at] * 65536
+    if lw_at + 1 <= length(lw_b), lw_n += lw_b[lw_at + 1] * 256
+    if lw_at + 2 <= length(lw_b), lw_n += lw_b[lw_at + 2]
+    lw_out = lw_out + letter_at(lw_set, floor(lw_n / 262144) + 1) + letter_at(lw_set, floor(lw_n / 4096) % 64 + 1)
+    lw_out = lw_out + (if lw_at + 1 <= length(lw_b) then letter_at(lw_set, floor(lw_n / 64) % 64 + 1) else "=")
+    lw_out = lw_out + (if lw_at + 2 <= length(lw_b) then letter_at(lw_set, lw_n % 64 + 1) else "=")
+  end loop
+  return lw_out
+end function
+
+#like from_base64("SGVsbG8h") -> "Hello!"
+function from_base64 lt_t =
+  lw_set = upper(alphabet_text) + alphabet_text + "0123456789+/"
+  lw_out = []
+  lw_much = 0
+  lw_bits = 0
+  loop split(replace(replace(lt_t, "-", "+"), "_", "/"), "")
+    lw_at = find(lw_set, item)
+    if lw_at > 0
+      lw_much = lw_much * 64 + lw_at - 1
+      lw_bits += 6
+      if lw_bits >= 8
+        lw_bits -= 8
+        add floor(lw_much / power(2, lw_bits)) to lw_out
+        lw_much = lw_much % power(2, lw_bits)
+      end if
+    end if
+  end loop
+  return lw_unbytes(lw_out)
+end function
+
+#like url_encode("a b&c") -> "a%20b%26c"
+function url_encode lt_t =
+  lw_fine = alphabet_text + upper(alphabet_text) + "0123456789-_.~"
+  lw_out = ""
+  loop lw_bytes(lt_t)
+    lw_ch = if item < 128 then lw_char(item) else ""
+    lw_out = lw_out + (if lw_ch != "" and lw_fine has lw_ch then lw_ch else "%" + upper(pad(hex(item), 2)))
+  end loop
+  return lw_out
+end function
+
+#like url_decode("a%20b%26c") -> "a b&c"
+function url_decode lt_t =
+  lw_out = []
+  lw_bits = split(replace(lt_t, "+", " "), "%")
+  loop lw_bits
+    lw_left = item
+    if count > 1 and is_hex(part(lw_left, 1, 2)) and length(lw_left) >= 2
+      add fromhex(part(lw_left, 1, 2)) to lw_out
+      lw_left = part(lw_left, 3, length(lw_left))
+    else if count > 1
+      lw_left = "%" + lw_left
+    end if
+    loop lw_bytes(lw_left), add item to lw_out
+  end loop
+  return lw_unbytes(lw_out)
+end function
+
+#like checksum("hello") -> 532
+function checksum lt_t =
+  lw_much = 0
+  loop lw_bytes(lt_t), lw_much = (lw_much + item) % 65536
+  return lw_much
+end function
+
+#like short_code("hello") -> "2cf24dba"
+function short_code lt_t = part(hash(lt_t), 1, 8)
+
+#like letter_at("hello", 2) -> "e"
+function letter_at lt_t lw_n = part(lt_t, lw_n, lw_n)
+
+#group Checks
+
+#like is_blank("  ") -> true
+function is_blank lt_t =
+  return trim(lt_t) = ""
+end function
+
+#like is_all_caps("HELLO") -> true
+function is_all_caps lt_t =
+  return lt_t = upper(lt_t) and lt_t != lower(lt_t)
+end function
+
+#like is_all_lower("Hello") -> false
+function is_all_lower lt_t =
+  return lt_t = lower(lt_t) and lt_t != upper(lt_t)
+end function
+
+#like is_only("1010", "01") -> true
+function is_only lt_t lt_these =
+  return lt_t != "" and length(keep_only(lt_t, lt_these)) = length(lt_t)
+end function
+
+#like is_letters("Hello") -> true
+function is_letters lt_t = is_only(lower(lt_t), alphabet_text)
+
+#like is_digits("12a") -> false
+function is_digits lt_t = is_only(lt_t, "0123456789")
+
+#like is_vowel("e") -> true
+function is_vowel lt_t =
+  return length(lt_t) = 1 and "aeiou" has lower(lt_t)
+end function
+
+#like is_binary("1010") -> true
+function is_binary lt_t = is_only(lt_t, "01")
+
+#like is_hex("ff0a") -> true
+function is_hex lt_t = is_only(lower(lt_t), "0123456789abcdef")
+
+#like is_email("sam@home.com") -> true
+function is_email lt_t =
+  lw_halves = split(lt_t, "@")
+  if length(lw_halves) != 2 or lt_t has " " or length(lt_t) > 254, return no
+  if lw_halves[1] = "" or not lw_halves[2] has ".", return no
+  loop split(lw_halves[2], ".")
+    if item = "", return no
+  end loop
+  return keep_only(lt_t, "<>(),;:" + '"') = ""
+end function
+
+#like is_link("https://example.com") -> true
+function is_link lt_t =
+  return (starts(lower(lt_t), "https://") or starts(lower(lt_t), "http://")) and not trim(lt_t) has " " and after(lt_t, "://") has "."
+end function
+
+#like is_phone("+91 98765 43210") -> true
+function is_phone lt_t =
+  return is_only(lt_t, "0123456789 +-()") and length(only_digits(lt_t)) >= 7 and length(only_digits(lt_t)) <= 15
+end function
+
+#like is_indian_mobile("98765 43210") -> true
+function is_indian_mobile lt_t =
+  return length(last_letters(only_digits(lt_t), 10)) = 10 and "6789" has part(last_letters(only_digits(lt_t), 10), 1, 1) and length(only_digits(lt_t)) <= 12
+end function
+
+#like is_pin_code("313001") -> true
+function is_pin_code lt_t =
+  return is_digits(lt_t) and length(lt_t) = 6 and not starts(lt_t, "0")
+end function
+
+#like is_pan("ABCDE1234F") -> true
+function is_pan lt_t =
+  return length(lt_t) = 10 and is_letters(part(lt_t, 1, 5)) and is_digits(part(lt_t, 6, 9)) and is_letters(part(lt_t, 10, 10))
+end function
+
+#like is_ifsc("SBIN0001234") -> true
+function is_ifsc lt_t =
+  return length(lt_t) = 11 and is_letters(part(lt_t, 1, 4)) and part(lt_t, 5, 5) = "0"
+end function
+
+#like is_upi("sam@okbank") -> true
+function is_upi lt_t =
+  return length(split(lt_t, "@")) = 2 and before(lt_t, "@") != "" and is_letters(only_plain(after(lt_t, "@")))
+end function
+
+#like is_date("2026-02-30") -> false
+function is_date lt_t =
+  lw_bits = split(lt_t, "-")
+  if length(lw_bits) != 3 or length(lt_t) != 10, return no
+  if not is_digits(join(lw_bits, "")), return no
+  return add_days(lt_t, 0) = lt_t
+end function
+
+#like is_clock_time("23:59") -> true
+function is_clock_time lt_t =
+  lw_bits = split(lt_t, ":")
+  if length(lw_bits) != 2 or not is_digits(join(lw_bits, "")), return no
+  return length(lw_bits[2]) = 2 and number(lw_bits[1]) < 24 and number(lw_bits[2]) < 60
+end function
+
+#like is_ip("192.168.1.1") -> true
+function is_ip lt_t =
+  lw_bits = split(lt_t, ".")
+  if length(lw_bits) != 4, return no
+  loop lw_bits
+    if not is_digits(item) or length(item) > 3, return no
+    if number(item) > 255, return no
+  end loop
+  return yes
+end function
+
+#like is_username("sam_99") -> true
+function is_username lt_t =
+  return is_only(lower(lt_t), alphabet_text + "0123456789_.") and length(lt_t) >= 3 and length(lt_t) <= 30
+end function
+
+#like is_hashtag("#fun") -> true
+function is_hashtag lt_t =
+  return starts(lt_t, "#") and is_only(lower(drop_first(lt_t, 1)), alphabet_text + "0123456789_")
+end function
+
+#like is_hex_color("#ff8800") -> true
+function is_hex_color lt_t =
+  return starts(lt_t, "#") and is_hex(drop_first(lt_t, 1)) and length(lt_t) = 7
+end function
+
+#like is_card_number("4242 4242 4242 4242") -> true
+function is_card_number lt_t =
+  lw_d = split(only_digits(backwards(lt_t)), "")
+  if length(lw_d) < 12 or length(lw_d) > 19, return no
+  lw_much = 0
+  loop lw_d
+    lw_n = number(item)
+    if count % 2 = 0, lw_n = if lw_n > 4 then lw_n * 2 - 9 else lw_n * 2
+    lw_much += lw_n
+  end loop
+  return lw_much % 10 = 0
+end function
+
+#like is_isbn("978-0-306-40615-7") -> true
+function is_isbn lt_t =
+  lw_d = split(only_digits(lt_t), "")
+  if length(lw_d) != 13, return no
+  lw_much = 0
+  loop lw_d, lw_much += number(item) * (if count % 2 = 0 then 3 else 1)
+  return lw_much % 10 = 0
+end function
+
+#like password_score("Tiger-99-jump") -> 5
+function password_score lt_t =
+  lw_score = 0
+  if length(lt_t) >= 8, lw_score += 1
+  if length(lt_t) >= 12, lw_score += 1
+  if lt_t != lower(lt_t) and lt_t != upper(lt_t), lw_score += 1
+  if only_digits(lt_t) != "", lw_score += 1
+  if length(only_plain(lt_t)) < length(lt_t), lw_score += 1
+  return lw_score
+end function
+
+#like is_strong_password("hello") -> false
+function is_strong_password lt_t =
+  return password_score(lt_t) >= 4 and length(lt_t) >= 8
+end function
+
+#like is_even_length("abcd") -> true
+function is_even_length lt_t =
+  return length(lt_t) % 2 = 0
+end function
+
+#like is_json("[1, 2]") -> true
+function is_json lt_t =
+  return (starts(trim(lt_t), "{") and ends(trim(lt_t), "}")) or (starts(trim(lt_t), "[") and ends(trim(lt_t), "]"))
+end function
+
+#group Lists
+
+#any
+#like first(["Sam", "Jo"]) -> "Sam"
+function first lw_list = lw_list[1]
+
+#any
+#like last(["Sam", "Jo"]) -> "Jo"
+function last lw_list = lw_list[length(lw_list)]
+
+#any
+#like first_few([1, 2, 3], 2) -> [1, 2]
+function first_few lw_list lw_n = part(lw_list, 1, lw_n)
+
+#any
+#like last_few([1, 2, 3], 2) -> [2, 3]
+function last_few lw_list lw_n = part(lw_list, max(1, length(lw_list) - lw_n + 1), length(lw_list))
+
+#any
+#like all_but_first([1, 2, 3]) -> [2, 3]
+function all_but_first lw_list = part(lw_list, 2, length(lw_list))
+
+#any
+#like all_but_last([1, 2, 3]) -> [1, 2]
+function all_but_last lw_list = part(lw_list, 1, length(lw_list) - 1)
+
+#any
+#like is_empty([1]) -> false
+function is_empty lw_list =
+  return length(lw_list) = 0
+end function
+
+#any
+#like pick_from(["a", "b"], 2) -> "b"
+function pick_from lw_list lw_n = lw_list[lw_n]
+
+#any
+#like get_or([5, 6], 9, 0) -> 0
+function get_or lw_list lw_n lw_other =
+  return if lw_n >= 1 and lw_n <= length(lw_list) then lw_list[lw_n] else lw_other
+end function
+
+#any
+#like get_around(["a", "b", "c"], 4) -> "a"
+function get_around lw_list lw_n = lw_list[modulo(lw_n - 1, length(lw_list)) + 1]
+
+#any
+#like next_in(["a", "b", "c"], "c") -> "a"
+function next_in lw_list lw_x = lw_list[find(lw_list, lw_x) % length(lw_list) + 1]
+
+#any
+#like last_before(["a", "b", "c"], "a") -> "c"
+function last_before lw_list lw_x = lw_list[modulo(find(lw_list, lw_x) - 2, length(lw_list)) + 1]
+
+#any
+#like middle_one([1, 2, 3]) -> 2
+function middle_one lw_list = lw_list[ceiling(length(lw_list) / 2)]
+
+#any
+#like without([1, 2, 1], 1) -> [2]
+function without lw_list lw_x =
+  lw_out = part(lw_list, 1, 0)
+  loop lw_list
+    if item != lw_x, add item to lw_out
+  end loop
+  return lw_out
+end function
+
+#any
+#like without_place(["a", "b", "c"], 2) -> ["a", "c"]
+function without_place lw_list lw_n =
+  lw_out = part(lw_list, 1, 0)
+  loop lw_list
+    if count != lw_n, add item to lw_out
+  end loop
+  return lw_out
+end function
+
+#any
+#like insert_at(["a", "c"], 2, "b") -> ["a", "b", "c"]
+function insert_at lw_list lw_n lw_x =
+  lw_out = part(lw_list, 1, lw_n - 1)
+  add lw_x to lw_out
+  loop part(lw_list, lw_n, length(lw_list)), add item to lw_out
+  return lw_out
+end function
+
+#any
+#like add_first(["b"], "a") -> ["a", "b"]
+function add_first lw_list lw_x = insert_at(lw_list, 1, lw_x)
+
+#any
+#like swap_places([1, 2, 3], 1, 3) -> [3, 2, 1]
+function swap_places lw_list lw_a lw_b =
+  lw_out = part(lw_list, 1, length(lw_list))
+  lw_out[lw_a] = lw_list[lw_b]
+  lw_out[lw_b] = lw_list[lw_a]
+  return lw_out
+end function
+
+#any
+#like move_place(["a", "b", "c"], 1, 3) -> ["b", "c", "a"]
+function move_place lw_list lw_from lw_upto = insert_at(without_place(lw_list, lw_from), lw_upto, lw_list[lw_from])
+
+#any
+#like replace_in([1, 2, 1], 1, 9) -> [9, 2, 9]
+function replace_in lw_list lw_old lw_fresh =
+  lw_out = part(lw_list, 1, 0)
+  loop lw_list, add (if item = lw_old then lw_fresh else item) to lw_out
+  return lw_out
+end function
+
+#any
+#like count_in([1, 2, 1], 1) -> 2
+function count_in lw_list lw_x =
+  lw_many = 0
+  loop lw_list
+    if item = lw_x, lw_many += 1
+  end loop
+  return lw_many
+end function
+
+#any
+#like places_of(["a", "b", "a"], "a") -> [1, 3]
+function places_of lw_list lw_x =
+  lw_out = []
+  loop lw_list
+    if item = lw_x, add count to lw_out
+  end loop
+  return lw_out
+end function
+
+#any
+#like list_has_any([1, 2], [2, 9]) -> true
+function list_has_any lw_list lw_these =
+  loop lw_these
+    if lw_list has item, return yes
+  end loop
+  return no
+end function
+
+#any
+#like list_has_all([1, 2], [2, 9]) -> false
+function list_has_all lw_list lw_these =
+  loop lw_these
+    if not lw_list has item, return no
+  end loop
+  return yes
+end function
+
+#any
+#like every_nth([1, 2, 3, 4], 2) -> [2, 4]
+function every_nth lw_list lw_n =
+  lw_out = part(lw_list, 1, 0)
+  loop lw_list
+    if count % lw_n = 0, add item to lw_out
+  end loop
+  return lw_out
+end function
+
+#any
+#like rotate([1, 2, 3, 4], 1) -> [2, 3, 4, 1]
+function rotate lw_list lw_n =
+  lw_out = part(lw_list, 1, 0)
+  loop lw_list, add get_around(lw_list, count + lw_n) to lw_out
+  return lw_out
+end function
+
+#any
+#like joined([1, 2], [3]) -> [1, 2, 3]
+function joined lw_a lw_b =
+  lw_out = part(lw_a, 1, length(lw_a))
+  loop lw_b, add item to lw_out
+  return lw_out
+end function
+
+#any
+#like zipped([1, 2], [8, 9]) -> [1, 8, 2, 9]
+function zipped lw_a lw_b =
+  lw_out = part(lw_a, 1, 0)
+  loop max(length(lw_a), length(lw_b))
+    if count <= length(lw_a), add lw_a[count] to lw_out
+    if count <= length(lw_b), add lw_b[count] to lw_out
+  end loop
+  return lw_out
+end function
+
+#any
+#like in_both([1, 2, 3], [2, 3, 4]) -> [2, 3]
+function in_both lw_a lw_b =
+  lw_out = part(lw_a, 1, 0)
+  loop lw_a
+    if lw_b has item and not lw_out has item, add item to lw_out
+  end loop
+  return lw_out
+end function
+
+#any
+#like only_in_first([1, 2, 3], [2, 3, 4]) -> [1]
+function only_in_first lw_a lw_b =
+  lw_out = part(lw_a, 1, 0)
+  loop lw_a
+    if not lw_b has item, add item to lw_out
+  end loop
+  return lw_out
+end function
+
+#any
+#like in_either([1, 2], [2, 3]) -> [1, 2, 3]
+function in_either lw_a lw_b = unique(joined(lw_a, lw_b))
+
+#any
+#like sorted([3, 1, 2]) -> [1, 2, 3]
+function sorted lw_list =
+  lw_out = part(lw_list, 1, length(lw_list))
+  sort(lw_out)
+  return lw_out
+end function
+
+#any
+#like sorted_down([3, 1, 2]) -> [3, 2, 1]
+function sorted_down lw_list = flipped(sorted(lw_list))
+
+#any
+#like flipped([1, 2, 3]) -> [3, 2, 1]
+function flipped lw_list =
+  lw_out = part(lw_list, 1, length(lw_list))
+  reverse(lw_out)
+  return lw_out
+end function
+
+#any
+#like mixed_up([1, 2, 3])
+function mixed_up lw_list =
+  lw_out = part(lw_list, 1, length(lw_list))
+  shuffle(lw_out)
+  return lw_out
+end function
+
+#any
+#like is_sorted([1, 5, 2]) -> false
+function is_sorted lw_list =
+  loop length(lw_list) - 1
+    if lw_list[count] > lw_list[count + 1], return no
+  end loop
+  return yes
+end function
+
+#any
+#like top([3, 9, 5], 2) -> [9, 5]
+function top lw_list lw_n = first_few(sorted_down(lw_list), lw_n)
+
+#any
+#like bottom([3, 9, 5], 2) -> [3, 5]
+function bottom lw_list lw_n = first_few(sorted(lw_list), lw_n)
+
+#any
+#like repeated([1, 2], 2) -> [1, 2, 1, 2]
+function repeated lw_list lw_n =
+  lw_out = part(lw_list, 1, 0)
+  loop lw_n
+    loop lw_list, add item to lw_out
+  end loop
+  return lw_out
+end function
+
+#any
+#like duplicates([1, 2, 1, 3, 2]) -> [1, 2]
+function duplicates lw_list =
+  lw_out = part(lw_list, 1, 0)
+  loop lw_list
+    if count_in(lw_list, item) > 1 and not lw_out has item, add item to lw_out
+  end loop
+  return lw_out
+end function
+
+#any
+#like has_duplicates([1, 2, 1]) -> true
+function has_duplicates lw_list =
+  return length(unique(lw_list)) < length(lw_list)
+end function
+
+#any
+#like most_common(["a", "b", "a"]) -> "a"
+function most_common lw_list =
+  lw_best = lw_list[1]
+  lw_most = 0
+  loop unique(lw_list)
+    lw_many = count_in(lw_list, item)
+    if lw_many > lw_most
+      lw_most = lw_many
+      lw_best = item
+    end if
+  end loop
+  return lw_best
+end function
+
+#any
+#like least_common(["a", "b", "a"]) -> "b"
+function least_common lw_list =
+  lw_best = lw_list[1]
+  lw_most = length(lw_list) + 1
+  loop unique(lw_list)
+    lw_many = count_in(lw_list, item)
+    if lw_many < lw_most
+      lw_most = lw_many
+      lw_best = item
+    end if
+  end loop
+  return lw_best
+end function
+
+#any
+#like pick_some([1, 2, 3], 2)
+function pick_some lw_list lw_n = first_few(mixed_up(lw_list), lw_n)
+
+#any
+#like random_place(["a", "b"])
+function random_place lw_list = random(1, length(lw_list))
+
+#any
+#like fill_up([1], 3, 0) -> [1, 0, 0]
+function fill_up lw_list lw_n lw_x =
+  lw_out = part(lw_list, 1, length(lw_list))
+  loop while length(lw_out) < lw_n, add lw_x to lw_out
+  return lw_out
+end function
+
+#any
+#like page_of([1, 2, 3, 4, 5], 2, 3) -> [5]
+function page_of lw_list lw_size lw_n = part(lw_list, (lw_n - 1) * lw_size + 1, lw_n * lw_size)
+
+#any
+#like page_total([1, 2, 3, 4, 5], 2) -> 3
+function page_total lw_list lw_size = ceiling(length(lw_list) / lw_size)
+
+#any
+#like all_same([1, 1, 2]) -> false
+function all_same lw_list =
+  loop lw_list
+    if item != lw_list[1], return no
+  end loop
+  return yes
+end function
+
+#any
+#like numbered(["a", "b"])
+function numbered lw_list =
+  lw_out = []
+  loop lw_list, add count + ". " + item to lw_out
+  return join(lw_out, newline)
+end function
+
+#any
+#like bulleted(["a", "b"])
+function bulleted lw_list =
+  lw_out = []
+  loop lw_list, add "• " + item to lw_out
+  return join(lw_out, newline)
+end function
+
+#any
+#like join_lines(["a", "b"])
+function join_lines lw_list = join(lw_list, newline)
+
+#like longest_in(["a", "bbb", "cc"]) -> "bbb"
+function longest_in lw_list =
+  lw_best = ""
+  loop lw_list
+    if length(item) > length(lw_best), lw_best = item
+  end loop
+  return lw_best
+end function
+
+#like shortest_in(["aa", "b", "cc"]) -> "b"
+function shortest_in lw_list =
+  lw_best = lw_list[1]
+  loop lw_list
+    if length(item) < length(lw_best), lw_best = item
+  end loop
+  return lw_best
+end function
+
+#like upper_all(["a", "b"]) -> ["A", "B"]
+function upper_all lw_list =
+  lw_out = []
+  loop lw_list, add upper(item) to lw_out
+  return lw_out
+end function
+
+#like lower_all(["A", "B"]) -> ["a", "b"]
+function lower_all lw_list =
+  lw_out = []
+  loop lw_list, add lower(item) to lw_out
+  return lw_out
+end function
+
+#like capital_all(["sam", "jo"]) -> ["Sam", "Jo"]
+function capital_all lw_list =
+  lw_out = []
+  loop lw_list, add capital(item) to lw_out
+  return lw_out
+end function
+
+#like trim_all([" a", "b "]) -> ["a", "b"]
+function trim_all lw_list =
+  lw_out = []
+  loop lw_list, add trim(item) to lw_out
+  return lw_out
+end function
+
+#like lengths_of(["a", "bbb"]) -> [1, 3]
+function lengths_of lw_list =
+  lw_out = []
+  loop lw_list, add length(item) to lw_out
+  return lw_out
+end function
+
+#like starting_with(["cat", "dog", "cow"], "c") -> ["cat", "cow"]
+function starting_with lw_list lt_bit =
+  lw_out = []
+  loop lw_list
+    if starts(item, lt_bit), add item to lw_out
+  end loop
+  return lw_out
+end function
+
+#like ending_with(["a.jpg", "b.txt"], ".jpg") -> ["a.jpg"]
+function ending_with lw_list lt_bit =
+  lw_out = []
+  loop lw_list
+    if ends(item, lt_bit), add item to lw_out
+  end loop
+  return lw_out
+end function
+
+#like search_in(["Red cup", "Blue cup", "Plate"], "CUP") -> ["Red cup", "Blue cup"]
+function search_in lw_list lt_bit =
+  lw_out = []
+  loop lw_list
+    if lower(item) has lower(lt_bit), add item to lw_out
+  end loop
+  return lw_out
+end function
+
+#like without_blanks(["a", "", " "]) -> ["a"]
+function without_blanks lw_list =
+  lw_out = []
+  loop lw_list
+    if trim(item) != "", add item to lw_out
+  end loop
+  return lw_out
+end function
+
+#like sort_by_length(["ccc", "a", "bb"]) -> ["a", "bb", "ccc"]
+function sort_by_length lw_list =
+  lw_out = []
+  loop biggest(joined([0], lengths_of(lw_list))) + 1
+    lw_size = count - 1
+    loop lw_list
+      if length(item) = lw_size, add item to lw_out
+    end loop
+  end loop
+  return lw_out
+end function
+
+#like to_numbers(["1", "2.5"]) -> [1, 2.5]
+function to_numbers lw_list =
+  lw_out = []
+  loop lw_list, add number(item) to lw_out
+  return lw_out
+end function
+
+#like to_texts([1, 2]) -> ["1", "2"]
+function to_texts lw_list =
+  lw_out = []
+  loop lw_list, add text(item) to lw_out
+  return lw_out
+end function
+
+#group Numbers in a list
+
+#like median([5, 1, 9, 3]) -> 4
+function median lw_list =
+  lw_s = sorted(lw_list)
+  lw_half_way = length(lw_s) / 2
+  if length(lw_s) % 2 = 1, return lw_s[ceiling(lw_half_way)]
+  return (lw_s[lw_half_way] + lw_s[lw_half_way + 1]) / 2
+end function
+
+#like range_of([5, 1, 9]) -> 8
+function range_of lw_list = biggest(lw_list) - smallest(lw_list)
+
+#like variance([2, 4, 4, 4, 5, 5, 7, 9]) -> 4
+function variance lw_list =
+  lw_much = 0
+  lw_mid = average(lw_list)
+  loop lw_list, lw_much += square(item - lw_mid)
+  return lw_much / length(lw_list)
+end function
+
+#like deviation([2, 4, 4, 4, 5, 5, 7, 9]) -> 2
+function deviation lw_list = sqrt(variance(lw_list))
+
+#like product_of([2, 3, 4]) -> 24
+function product_of lw_list =
+  lw_much = 1
+  loop lw_list, lw_much = lw_much * item
+  return lw_much
+end function
+
+#like sum_of_squares([1, 2, 3]) -> 14
+function sum_of_squares lw_list =
+  lw_much = 0
+  loop lw_list, lw_much += item * item
+  return lw_much
+end function
+
+#like running_totals([1, 2, 3]) -> [1, 3, 6]
+function running_totals lw_list =
+  lw_out = []
+  lw_much = 0
+  loop lw_list
+    lw_much += item
+    add lw_much to lw_out
+  end loop
+  return lw_out
+end function
+
+#like changes([1, 4, 2]) -> [3, -2]
+function changes lw_list =
+  lw_out = []
+  loop length(lw_list) - 1, add lw_list[count + 1] - lw_list[count] to lw_out
+  return lw_out
+end function
+
+#like add_to_all([1, 2], 10) -> [11, 12]
+function add_to_all lw_list lw_n =
+  lw_out = []
+  loop lw_list, add item + lw_n to lw_out
+  return lw_out
+end function
+
+#like times_all([1, 2], 10) -> [10, 20]
+function times_all lw_list lw_n =
+  lw_out = []
+  loop lw_list, add item * lw_n to lw_out
+  return lw_out
+end function
+
+#like round_all([1.234, 5.678], 1) -> [1.2, 5.7]
+function round_all lw_list lw_places =
+  lw_out = []
+  loop lw_list, add round(item, lw_places) to lw_out
+  return lw_out
+end function
+
+#like add_lists([1, 2], [10, 20]) -> [11, 22]
+function add_lists lw_a lw_b =
+  lw_out = []
+  loop lw_a, add item + lw_b[count] to lw_out
+  return lw_out
+end function
+
+#like times_lists([1, 2], [10, 20]) -> [10, 40]
+function times_lists lw_a lw_b =
+  lw_out = []
+  loop lw_a, add item * lw_b[count] to lw_out
+  return lw_out
+end function
+
+#like dot_product([1, 2], [10, 20]) -> 50
+function dot_product lw_a lw_b = sum(times_lists(lw_a, lw_b))
+
+#like numbers_between(3, 6) -> [3, 4, 5, 6]
+function numbers_between lw_a lw_b =
+  lw_out = []
+  loop lw_b - lw_a + 1, add lw_a + count - 1 to lw_out
+  return lw_out
+end function
+
+#like steps_between(0, 1, 0.25) -> [0, 0.25, 0.5, 0.75, 1]
+function steps_between lw_a lw_b lw_step =
+  lw_out = []
+  loop floor((lw_b - lw_a) / lw_step + 0.0000001) + 1, add lw_a + (count - 1) * lw_step to lw_out
+  return lw_out
+end function
+
+#like countdown_list(3) -> [3, 2, 1]
+function countdown_list lw_n =
+  lw_out = []
+  loop lw_n, add lw_n - count + 1 to lw_out
+  return lw_out
+end function
+
+#like evens_to(7) -> [2, 4, 6]
+function evens_to lw_n =
+  lw_out = []
+  loop floor(lw_n / 2), add count * 2 to lw_out
+  return lw_out
+end function
+
+#like odds_to(7) -> [1, 3, 5, 7]
+function odds_to lw_n =
+  lw_out = []
+  loop ceiling(lw_n / 2), add count * 2 - 1 to lw_out
+  return lw_out
+end function
+
+#like multiples(7, 3) -> [7, 14, 21]
+function multiples lw_n lw_many =
+  lw_out = []
+  loop lw_many, add count * lw_n to lw_out
+  return lw_out
+end function
+
+#like squares_to(3) -> [1, 4, 9]
+function squares_to lw_n =
+  lw_out = []
+  loop lw_n, add count * count to lw_out
+  return lw_out
+end function
+
+#like powers_of(2, 4) -> [2, 4, 8, 16]
+function powers_of lw_n lw_many =
+  lw_out = []
+  loop lw_many, add power(lw_n, count) to lw_out
+  return lw_out
+end function
+
+#like fibonacci_list(6) -> [1, 1, 2, 3, 5, 8]
+function fibonacci_list lw_n =
+  lw_out = []
+  loop lw_n, add fibonacci(count) to lw_out
+  return lw_out
+end function
+
+#like random_numbers(5, 1, 6)
+function random_numbers lw_many lw_low lw_high =
+  lw_out = []
+  loop lw_many, add random(lw_low, lw_high) to lw_out
+  return lw_out
+end function
+
+#like numbers_above([1, 5, 9], 4) -> [5, 9]
+function numbers_above lw_list lw_n =
+  lw_out = []
+  loop lw_list
+    if item > lw_n, add item to lw_out
+  end loop
+  return lw_out
+end function
+
+#like numbers_below([1, 5, 9], 6) -> [1, 5]
+function numbers_below lw_list lw_n =
+  lw_out = []
+  loop lw_list
+    if item < lw_n, add item to lw_out
+  end loop
+  return lw_out
+end function
+
+#like evens_in([1, 2, 4]) -> [2, 4]
+function evens_in lw_list =
+  lw_out = []
+  loop lw_list
+    if item % 2 = 0, add item to lw_out
+  end loop
+  return lw_out
+end function
+
+#like odds_in([1, 2, 5]) -> [1, 5]
+function odds_in lw_list =
+  lw_out = []
+  loop lw_list
+    if item % 2 != 0, add item to lw_out
+  end loop
+  return lw_out
+end function
+
+#like count_above([1, 5, 9], 4) -> 2
+function count_above lw_list lw_n = length(numbers_above(lw_list, lw_n))
+
+#like count_below([1, 5, 9], 4) -> 1
+function count_below lw_list lw_n = length(numbers_below(lw_list, lw_n))
+
+#like biggest_place([1, 9, 5]) -> 2
+function biggest_place lw_list = find(lw_list, biggest(lw_list))
+
+#like smallest_place([4, 9, 1]) -> 3
+function smallest_place lw_list = find(lw_list, smallest(lw_list))
+
+#like second_biggest([1, 9, 5, 9]) -> 5
+function second_biggest lw_list = pick_from(sorted_down(unique(lw_list)), 2)
+
+#like rank_in([50, 90, 70], 70) -> 2
+function rank_in lw_list lw_n = count_above(lw_list, lw_n) + 1
+
+#like shares_of([1, 3]) -> [25, 75]
+function shares_of lw_list =
+  lw_out = []
+  loop lw_list, add item / sum(lw_list) * 100 to lw_out
+  return lw_out
+end function
+
+#like stretched([10, 20, 15]) -> [0, 1, 0.5]
+function stretched lw_list =
+  lw_out = []
+  loop lw_list, add part_way(item, smallest(lw_list), biggest(lw_list)) to lw_out
+  return lw_out
+end function
+
+#like moving_average([1, 2, 3, 4], 2) -> [1.5, 2.5, 3.5]
+function moving_average lw_list lw_n =
+  lw_out = []
+  loop length(lw_list) - lw_n + 1, add average(part(lw_list, count, count + lw_n - 1)) to lw_out
+  return lw_out
+end function
+
+#like weighted_average([80, 100], [3, 1]) -> 85
+function weighted_average lw_list lw_weights = dot_product(lw_list, lw_weights) / sum(lw_weights)
+
+#like percentile([1, 2, 3, 4, 5], 50) -> 3
+function percentile lw_list lw_p =
+  lw_s = sorted(lw_list)
+  lw_at = (length(lw_s) - 1) * lw_p / 100 + 1
+  lw_low = floor(lw_at)
+  return mix(lw_s[lw_low], lw_s[min(length(lw_s), lw_low + 1)], lw_at - lw_low)
+end function
+
+#like z_score([2, 4, 4, 4, 5, 5, 7, 9], 9) -> 2
+function z_score lw_list lw_n = (lw_n - average(lw_list)) / deviation(lw_list)
+
+#like geometric_mean([2, 8]) -> 4
+function geometric_mean lw_list = power(product_of(lw_list), 1 / length(lw_list))
+
+#like correlation([1, 2, 3], [2, 4, 6]) -> 1
+function correlation lw_a lw_b =
+  lw_x = add_to_all(lw_a, 0 - average(lw_a))
+  lw_y = add_to_all(lw_b, 0 - average(lw_b))
+  return dot_product(lw_x, lw_y) / sqrt(sum_of_squares(lw_x) * sum_of_squares(lw_y))
+end function
+
+#like trend([2, 4, 6, 8]) -> 2
+function trend lw_list =
+  lw_mid = (length(lw_list) + 1) / 2
+  lw_up = 0
+  lw_along = 0
+  loop lw_list
+    lw_up += (count - lw_mid) * item
+    lw_along += square(count - lw_mid)
+  end loop
+  return lw_up / lw_along
+end function
+
+#like closest_number([10, 20, 30], 22) -> 20
+function closest_number lw_list lw_n =
+  lw_best = lw_list[1]
+  loop lw_list
+    if abs(item - lw_n) < abs(lw_best - lw_n), lw_best = item
+  end loop
+  return lw_best
+end function
+
+#like sparkline([1, 5, 9]) -> "▁▅█"
+function sparkline lw_list =
+  lw_out = ""
+  loop stretched(lw_list)
+    lw_at = round(item * 7) + 1
+    lw_out = lw_out + part("▁▂▃▄▅▆▇█", lw_at, lw_at)
+  end loop
+  return lw_out
+end function
+
+#group Dictionaries
+
+#any
+#like values_of(dictionary("a", 1, "b", 2)) -> [1, 2]
+function values_of lw_d =
+  lw_out = []
+  loop lw_k in lw_d, add lw_d[lw_k] to lw_out
+  return lw_out
+end function
+
+#any
+#like key_for(dictionary("a", 1, "b", 2), 2) -> "b"
+function key_for lw_d lw_x =
+  loop lw_k in lw_d
+    if lw_d[lw_k] = lw_x, return lw_k
+  end loop
+  return ""
+end function
+
+#any
+#like look_up(dictionary("a", 1), "z", 0) -> 0
+function look_up lw_d lt_k lw_other =
+  return if lw_d has lt_k then lw_d[lt_k] else lw_other
+end function
+
+#any
+#like sorted_keys(dictionary("b", 1, "a", 2)) -> ["a", "b"]
+function sorted_keys lw_d = sorted(keys(lw_d))
+
+#any
+#like dict_lines(dictionary("a", 1)) -> "a: 1"
+function dict_lines lw_d =
+  lw_out = []
+  loop lw_k in lw_d, add lw_k + ": " + lw_d[lw_k] to lw_out
+  return join(lw_out, newline)
+end function
+
+#any
+#like dict_has_value(dictionary("a", 1), 1) -> true
+function dict_has_value lw_d lw_x =
+  return values_of(lw_d) has lw_x
+end function
+
+#any
+#like both_dicts(dictionary("a", 1), dictionary("b", 2)) -> dictionary("a", 1, "b", 2)
+function both_dicts lw_a lw_b =
+  lw_out = dictionary()
+  loop lw_k in lw_a
+    lw_out[lw_k] = lw_a[lw_k]
+  end loop
+  loop lw_k in lw_b
+    lw_out[lw_k] = lw_b[lw_k]
+  end loop
+  return lw_out
+end function
+
+#any
+#like dict_without(dictionary("a", 1, "b", 2), "a") -> dictionary("b", 2)
+function dict_without lw_d lt_k =
+  lw_out = lw_d
+  remove lt_k from lw_out
+  return lw_out
+end function
+
+#any
+#like random_key(dictionary("a", 1)) -> "a"
+function random_key lw_d = pick(keys(lw_d))
+
+#like count_each(["a", "b", "a"]) -> dictionary("a", 2, "b", 1)
+function count_each lw_list =
+  lw_out = dictionary("", 0)
+  remove "" from lw_out
+  loop lw_list
+    lw_out[item] = (if lw_out has item then lw_out[item] else 0) + 1
+  end loop
+  return lw_out
+end function
+
+#like word_counts("the cat, the dog") -> dictionary("the", 2, "cat", 1, "dog", 1)
+function word_counts lt_t = count_each(words(lower(no_punctuation(lt_t))))
+
+#like letter_counts("Anna") -> dictionary("a", 2, "n", 2)
+function letter_counts lt_t = count_each(split(lower(only_letters(lt_t)), ""))
+
+#like best_key(dictionary("Sam", 3, "Jo", 9)) -> "Jo"
+function best_key lw_d =
+  lw_best = ""
+  loop lw_k in lw_d
+    if lw_best = ""
+      lw_best = lw_k
+    else if lw_d[lw_k] > lw_d[lw_best]
+      lw_best = lw_k
+    end if
+  end loop
+  return lw_best
+end function
+
+#like worst_key(dictionary("Sam", 3, "Jo", 9)) -> "Sam"
+function worst_key lw_d =
+  lw_best = ""
+  loop lw_k in lw_d
+    if lw_best = ""
+      lw_best = lw_k
+    else if lw_d[lw_k] < lw_d[lw_best]
+      lw_best = lw_k
+    end if
+  end loop
+  return lw_best
+end function
+
+#like keys_by_value(dictionary("a", 1, "b", 9, "c", 5)) -> ["b", "c", "a"]
+function keys_by_value lw_d =
+  lw_left = lw_d
+  lw_out = []
+  loop length(lw_d)
+    lw_k = best_key(lw_left)
+    add lw_k to lw_out
+    remove lw_k from lw_left
+  end loop
+  return lw_out
+end function
+
+#like dict_total(dictionary("a", 1, "b", 2)) -> 3
+function dict_total lw_d = sum(values_of(lw_d))
+
+#like two_lists_dict(["a", "b"], [1, 2]) -> dictionary("a", 1, "b", 2)
+function two_lists_dict lw_names lw_values =
+  lw_out = dictionary("", 0)
+  remove "" from lw_out
+  loop lw_names
+    lw_out[item] = lw_values[count]
+  end loop
+  return lw_out
+end function
+
+#like to_query(dictionary("name", "Sam Lee", "age", "12")) -> "name=Sam%20Lee&age=12"
+function to_query lw_d =
+  lw_out = []
+  loop lw_k in lw_d, add url_encode(lw_k) + "=" + url_encode(lw_d[lw_k]) to lw_out
+  return join(lw_out, "&")
+end function
+
+#like from_query("name=Sam%20Lee&age=12") -> dictionary("name", "Sam Lee", "age", "12")
+function from_query lt_t =
+  lw_out = dictionary("", "")
+  remove "" from lw_out
+  loop split(after(add_start(lt_t, "?"), "?"), "&")
+    if item != ""
+      lw_out[url_decode(before(item, "="))] = url_decode(after(item, "="))
+    end if
+  end loop
+  return lw_out
+end function
+
+#group Dates
+
+#like tomorrow
+function tomorrow = add_days(today(), 1)
+
+#like yesterday
+function yesterday = add_days(today(), -1)
+
+#like year_of("2026-12-25") -> 2026
+function year_of lt_d = number(part(lt_d, 1, 4))
+
+#like month_of("2026-12-25") -> 12
+function month_of lt_d = number(part(lt_d, 6, 7))
+
+#like day_of("2026-12-25") -> 25
+function day_of lt_d = number(part(lt_d, 9, 10))
+
+#like this_year
+function this_year = year_of(today())
+
+#like this_month
+function this_month = month_of(today())
+
+#like this_day
+function this_day = day_of(today())
+
+#like make_date(2026, 1, 5) -> "2026-01-05"
+function make_date lw_y lw_m lw_d = pad(lw_y, 4) + "-" + pad(lw_m, 2) + "-" + pad(lw_d, 2)
+
+#like month_name(12) -> "December"
+function month_name lw_n = pick_from(month_names, lw_n)
+
+#like short_month(12) -> "Dec"
+function short_month lw_n = part(month_name(lw_n), 1, 3)
+
+#like short_day("2026-12-25") -> "Fri"
+function short_day lt_d = part(weekday(lt_d), 1, 3)
+
+#like is_weekend("2026-12-26") -> true
+function is_weekend lt_d = starts(weekday(lt_d), "S")
+
+#like is_workday("2026-12-26") -> false
+function is_workday lt_d =
+  return not is_weekend(lt_d)
+end function
+
+#like is_leap_year(2028) -> true
+function is_leap_year lw_y =
+  return (lw_y % 4 = 0 and lw_y % 100 != 0) or lw_y % 400 = 0
+end function
+
+#like days_in_month(2028, 2) -> 29
+function days_in_month lw_y lw_m =
+  return if lw_m = 2 then (if is_leap_year(lw_y) then 29 else 28) else (if lw_m = 4 or lw_m = 6 or lw_m = 9 or lw_m = 11 then 30 else 31)
+end function
+
+#like days_in_year(2026) -> 365
+function days_in_year lw_y =
+  return if is_leap_year(lw_y) then 366 else 365
+end function
+
+#like day_of_year("2026-02-01") -> 32
+function day_of_year lt_d = days_between(make_date(year_of(lt_d), 1, 1), lt_d) + 1
+
+#like week_number("2026-12-25") -> 52
+function week_number lt_d =
+  lw_thursday = add_days(lt_d, 4 - weekday_number(lt_d))
+  return floor((day_of_year(lw_thursday) - 1) / 7) + 1
+end function
+
+#like weekday_number("2026-12-25") -> 5
+function weekday_number lt_d = find(day_names, weekday(lt_d))
+
+#like month_start("2026-12-25") -> "2026-12-01"
+function month_start lt_d = part(lt_d, 1, 8) + "01"
+
+#like month_end("2026-02-10") -> "2026-02-28"
+function month_end lt_d = make_date(year_of(lt_d), month_of(lt_d), days_in_month(year_of(lt_d), month_of(lt_d)))
+
+#like week_start("2026-12-25") -> "2026-12-21"
+function week_start lt_d = add_days(lt_d, 1 - weekday_number(lt_d))
+
+#like week_end("2026-12-25") -> "2026-12-27"
+function week_end lt_d = add_days(lt_d, 7 - weekday_number(lt_d))
+
+#like year_start("2026-12-25") -> "2026-01-01"
+function year_start lt_d = part(lt_d, 1, 4) + "-01-01"
+
+#like year_end("2026-12-25") -> "2026-12-31"
+function year_end lt_d = part(lt_d, 1, 4) + "-12-31"
+
+#like add_weeks("2026-12-25", 1) -> "2027-01-01"
+function add_weeks lt_d lw_n = add_days(lt_d, lw_n * 7)
+
+#like add_months("2026-01-31", 1) -> "2026-02-28"
+function add_months lt_d lw_n =
+  lw_m = year_of(lt_d) * 12 + month_of(lt_d) - 1 + lw_n
+  lw_y = floor(lw_m / 12)
+  lw_m = lw_m % 12 + 1
+  return make_date(lw_y, lw_m, min(day_of(lt_d), days_in_month(lw_y, lw_m)))
+end function
+
+#like add_years("2028-02-29", 1) -> "2029-02-28"
+function add_years lt_d lw_n = add_months(lt_d, lw_n * 12)
+
+#like next_weekday("2026-12-25", "Monday") -> "2026-12-28"
+function next_weekday lt_d lt_called =
+  loop 7
+    if lower(weekday(add_days(lt_d, count))) = lower(lt_called), return add_days(lt_d, count)
+  end loop
+  return lt_d
+end function
+
+#like days_until(add_days(today(), 9)) -> 9
+function days_until lt_d = days_between(today(), lt_d)
+
+#like days_since(add_days(today(), -9)) -> 9
+function days_since lt_d = days_between(lt_d, today())
+
+#like is_past("2020-01-01") -> true
+function is_past lt_d =
+  return days_until(lt_d) < 0
+end function
+
+#like is_future("2020-01-01") -> false
+function is_future lt_d =
+  return days_until(lt_d) > 0
+end function
+
+#like is_today("2020-01-01") -> false
+function is_today lt_d =
+  return lt_d = today()
+end function
+
+#like is_same_month("2026-12-01", "2026-12-25") -> true
+function is_same_month lt_a lt_b =
+  return part(lt_a, 1, 7) = part(lt_b, 1, 7)
+end function
+
+#like age_on("2012-08-15", "2026-08-14") -> 13
+function age_on lt_born lt_d =
+  lw_years = year_of(lt_d) - year_of(lt_born)
+  if part(lt_d, 6, 10) < part(lt_born, 6, 10), lw_years -= 1
+  return lw_years
+end function
+
+#like age_now(today()) -> 0
+function age_now lt_born = age_on(lt_born, today())
+
+#like next_birthday(today()) -> today()
+function next_birthday lt_born =
+  lw_d = add_years(lt_born, age_now(lt_born))
+  if lw_d < today(), lw_d = add_years(lt_born, age_now(lt_born) + 1)
+  return lw_d
+end function
+
+#like indian_date("2026-12-25") -> "25/12/2026"
+function indian_date lt_d = part(lt_d, 9, 10) + "/" + part(lt_d, 6, 7) + "/" + part(lt_d, 1, 4)
+
+#like american_date("2026-12-25") -> "12/25/2026"
+function american_date lt_d = part(lt_d, 6, 7) + "/" + part(lt_d, 9, 10) + "/" + part(lt_d, 1, 4)
+
+#like from_indian_date("25/12/2026") -> "2026-12-25"
+function from_indian_date lt_t = part(lt_t, 7, 10) + "-" + part(lt_t, 4, 5) + "-" + part(lt_t, 1, 2)
+
+#like short_date("2026-12-25") -> "25 Dec"
+function short_date lt_d = day_of(lt_d) + " " + short_month(month_of(lt_d))
+
+#like long_date("2026-12-25") -> "Friday, 25 December 2026"
+function long_date lt_d = weekday(lt_d) + ", " + nicedate(lt_d)
+
+#like quarter_of("2026-12-25") -> 4
+function quarter_of lt_d = ceiling(month_of(lt_d) / 3)
+
+#like season_of("2026-12-25") -> "winter"
+function season_of lt_d =
+  return if month_of(lt_d) % 12 < 3 then "winter" else if month_of(lt_d) < 6 then "spring" else if month_of(lt_d) < 9 then "summer" else "autumn"
+end function
+
+#like indian_season("2026-07-25") -> "monsoon"
+function indian_season lt_d = pick_from(["winter", "winter", "summer", "summer", "summer", "monsoon", "monsoon", "monsoon", "monsoon", "autumn", "autumn", "winter"], month_of(lt_d))
+
+#like star_sign("2026-12-25") -> "Capricorn"
+function star_sign lt_d =
+  lw_at = month_of(lt_d) * 100 + day_of(lt_d)
+  lw_ends_on = [119, 218, 320, 419, 520, 620, 722, 822, 922, 1022, 1121, 1221]
+  lw_signs = split("Capricorn Aquarius Pisces Aries Taurus Gemini Cancer Leo Virgo Libra Scorpio Sagittarius", " ")
+  loop lw_ends_on
+    if lw_at <= item, return lw_signs[count]
+  end loop
+  return "Capricorn"
+end function
+
+#like year_animal(2026) -> "Horse"
+function year_animal lw_y = pick_from(split("Rat Ox Tiger Rabbit Dragon Snake Horse Goat Monkey Rooster Dog Pig", " "), modulo(lw_y - 4, 12) + 1)
+
+#like easter(2026) -> "2026-04-05"
+function easter lw_y =
+  lw_a = lw_y % 19
+  lw_b = floor(lw_y / 100)
+  lw_c = lw_y % 100
+  lw_h = (19 * lw_a + lw_b - floor(lw_b / 4) - floor((lw_b - floor((lw_b + 8) / 25) + 1) / 3) + 15) % 30
+  lw_l = (32 + 2 * (lw_b % 4) + 2 * floor(lw_c / 4) - lw_h - lw_c % 4) % 7
+  lw_m = floor((lw_a + 11 * lw_h + 22 * lw_l) / 451)
+  lw_n = lw_h + lw_l - 7 * lw_m + 114
+  return make_date(lw_y, floor(lw_n / 31), lw_n % 31 + 1)
+end function
+
+#like days_to_christmas
+function days_to_christmas =
+  return if days_until(this_year + "-12-25") >= 0 then days_until(this_year + "-12-25") else days_until((this_year + 1) + "-12-25")
+end function
+
+#like days_to_new_year
+function days_to_new_year = days_until((this_year + 1) + "-01-01")
+
+#like dates_between("2026-12-30", "2027-01-01") -> ["2026-12-30", "2026-12-31", "2027-01-01"]
+function dates_between lt_a lt_b =
+  lw_out = []
+  loop days_between(lt_a, lt_b) + 1, add add_days(lt_a, count - 1) to lw_out
+  return lw_out
+end function
+
+#like workdays_between("2026-12-21", "2026-12-27") -> 5
+function workdays_between lt_a lt_b =
+  lw_many = 0
+  loop dates_between(lt_a, lt_b)
+    if is_workday(item), lw_many += 1
+  end loop
+  return lw_many
+end function
+
+#like month_calendar(2026, 12)
+function month_calendar lw_y lw_m =
+  lw_out = middle(month_name(lw_m) + " " + lw_y, 20) + newline + "Mo Tu We Th Fr Sa Su" + newline
+  lw_out = lw_out + repeat("   ", weekday_number(make_date(lw_y, lw_m, 1)) - 1)
+  loop days_in_month(lw_y, lw_m)
+    lw_out = lw_out + left_pad(count, 2, " ")
+    lw_out = lw_out + (if weekday_number(make_date(lw_y, lw_m, count)) = 7 then newline else " ")
+  end loop
+  return lw_out
+end function
+
+#group Clock times
+
+#like hour_now
+function hour_now = number(part(timenow(), 1, 2))
+
+#like minute_now
+function minute_now = number(part(timenow(), 4, 5))
+
+#like clock_minutes("09:30") -> 570
+function clock_minutes lt_t = number(before(lt_t, ":")) * 60 + number(after(lt_t, ":"))
+
+#like minutes_clock(570) -> "09:30"
+function minutes_clock lw_n = pad(floor(modulo(lw_n, 1440) / 60), 2) + ":" + pad(floor(modulo(lw_n, 60)), 2)
+
+#like add_minutes("23:50", 20) -> "00:10"
+function add_minutes lt_t lw_n = minutes_clock(clock_minutes(lt_t) + lw_n)
+
+#like add_hours("23:50", 2) -> "01:50"
+function add_hours lt_t lw_n = add_minutes(lt_t, lw_n * 60)
+
+#like minutes_between("09:30", "11:00") -> 90
+function minutes_between lt_a lt_b = modulo(clock_minutes(lt_b) - clock_minutes(lt_a), 1440)
+
+#like twelve_hour("14:05") -> "2:05 pm"
+function twelve_hour lt_t =
+  lw_h = number(before(lt_t, ":"))
+  return text((lw_h + 11) % 12 + 1) + ":" + after(lt_t, ":") + (if lw_h >= 12 then " pm" else " am")
+end function
+
+#like from_twelve_hour("2:05 pm") -> "14:05"
+function from_twelve_hour lt_t =
+  lw_h = number(before(lt_t, ":")) % 12
+  if lower(lt_t) has "pm", lw_h += 12
+  return pad(lw_h, 2) + ":" + part(after(lt_t, ":"), 1, 2)
+end function
+
+#like part_of_day("14:05") -> "afternoon"
+function part_of_day lt_t =
+  return if lt_t < "05:00" then "night" else if lt_t < "12:00" then "morning" else if lt_t < "17:00" then "afternoon" else if lt_t < "21:00" then "evening" else "night"
+end function
+
+#like greeting
+function greeting =
+  return if part_of_day(timenow()) = "night" then "Good evening" else "Good " + part_of_day(timenow())
+end function
+
+#like timer_text(3725) -> "1:02:05"
+function timer_text lw_secs =
+  return (if lw_secs >= 3600 then floor(lw_secs / 3600) + ":" else "") + pad(floor(lw_secs % 3600 / 60), 2) + ":" + pad(floor(lw_secs % 60), 2)
+end function
+
+#like how_long(3725) -> "1 hour, 2 minutes and 5 seconds"
+function how_long lw_secs =
+  lw_out = []
+  if lw_secs >= 86400, add plural(floor(lw_secs / 86400), "day") to lw_out
+  if lw_secs % 86400 >= 3600, add plural(floor(lw_secs % 86400 / 3600), "hour") to lw_out
+  if lw_secs % 3600 >= 60, add plural(floor(lw_secs % 3600 / 60), "minute") to lw_out
+  if floor(lw_secs % 60) > 0 or length(lw_out) = 0, add plural(floor(lw_secs % 60), "second") to lw_out
+  return join_and(lw_out)
+end function
+
+#like time_ago(7300) -> "2 hours ago"
+function time_ago lw_secs =
+  if lw_secs < 60, return "just now"
+  if lw_secs < 3600, return plural(floor(lw_secs / 60), "minute") + " ago"
+  if lw_secs < 86400, return plural(floor(lw_secs / 3600), "hour") + " ago"
+  if lw_secs < 2592000, return plural(floor(lw_secs / 86400), "day") + " ago"
+  if lw_secs < 31536000, return plural(floor(lw_secs / 2592000), "month") + " ago"
+  return plural(floor(lw_secs / 31536000), "year") + " ago"
+end function
+
+#like clock_hand_hour("03:00") -> 90
+function clock_hand_hour lt_t = (clock_minutes(lt_t) % 720) / 2
+
+#like clock_hand_minute("03:15") -> 90
+function clock_hand_minute lt_t = clock_minutes(lt_t) % 60 * 6
+
+#group Money
+
+#like add_tax(100, 18) -> 118
+function add_tax lw_price lw_rate = lw_price * (1 + lw_rate / 100)
+
+#like take_tax_out(118, 18) -> 100
+function take_tax_out lw_price lw_rate = lw_price / (1 + lw_rate / 100)
+
+#like tax_in(118, 18) -> 18
+function tax_in lw_price lw_rate = lw_price - take_tax_out(lw_price, lw_rate)
+
+#like discount_price(500, 20) -> 400
+function discount_price lw_price lw_off = lw_price * (1 - lw_off / 100)
+
+#like discount_percent(500, 400) -> 20
+function discount_percent lw_old lw_fresh = (lw_old - lw_fresh) / lw_old * 100
+
+#like tip(800, 10) -> 80
+function tip lw_bill lw_rate = lw_bill * lw_rate / 100
+
+#like split_bill(100, 3) -> 33.34
+function split_bill lw_bill lw_people = ceiling(lw_bill / lw_people * 100) / 100
+
+#like profit(500, 320) -> 180
+function profit lw_earned lw_spent = lw_earned - lw_spent
+
+#like margin(200, 150) -> 25
+function margin lw_price lw_cost = (lw_price - lw_cost) / lw_price * 100
+
+#like markup(200, 150) -> 33.333333333
+function markup lw_price lw_cost = (lw_price - lw_cost) / lw_cost * 100
+
+#like price_for_margin(150, 25) -> 200
+function price_for_margin lw_cost lw_rate = lw_cost / (1 - lw_rate / 100)
+
+#like break_even(1000, 50, 30) -> 50
+function break_even lw_fixed_cost lw_price lw_cost = ceiling(lw_fixed_cost / (lw_price - lw_cost))
+
+#like simple_interest(1000, 5, 2) -> 100
+function simple_interest lw_much lw_rate lw_years = lw_much * lw_rate * lw_years / 100
+
+#like compound_interest(1000, 10, 2) -> 210
+function compound_interest lw_much lw_rate lw_years = lw_much * power(1 + lw_rate / 100, lw_years) - lw_much
+
+#like savings_after(0, 100, 12, 1) -> about 1268.25
+function savings_after lw_start lw_monthly lw_rate lw_years =
+  lw_r = lw_rate / 1200
+  lw_much = lw_start
+  loop lw_years * 12, lw_much = lw_much * (1 + lw_r) + lw_monthly
+  return lw_much
+end function
+
+#like loan_payment(100000, 12, 1) -> about 8884.879
+function loan_payment lw_much lw_rate lw_years =
+  lw_r = lw_rate / 1200
+  if lw_r = 0, return lw_much / (lw_years * 12)
+  return lw_much * lw_r * power(1 + lw_r, lw_years * 12) / (power(1 + lw_r, lw_years * 12) - 1)
+end function
+
+#like loan_total(1200, 0, 1) -> 1200
+function loan_total lw_much lw_rate lw_years = loan_payment(lw_much, lw_rate, lw_years) * lw_years * 12
+
+#like years_to_double(10) -> 7.272540897
+function years_to_double lw_rate = lw_math(1, 2) / lw_math(1, 1 + lw_rate / 100)
+
+#like worth_later(100, 10, 2) -> 121
+function worth_later lw_much lw_rate lw_years = lw_much * power(1 + lw_rate / 100, lw_years)
+
+#like worth_before(121, 10, 2) -> 100
+function worth_before lw_much lw_rate lw_years = lw_much / power(1 + lw_rate / 100, lw_years)
+
+#like growth_rate(100, 121, 2) -> 10
+function growth_rate lw_start lw_finish lw_years = (power(lw_finish / lw_start, 1 / lw_years) - 1) * 100
+
+#like unit_price(90, 12) -> 7.5
+function unit_price lw_price lw_many = lw_price / lw_many
+
+#like better_deal(90, 12, 50, 5) -> "first"
+function better_deal lw_price lw_many lw_price2 lw_many2 =
+  return if lw_price / lw_many <= lw_price2 / lw_many2 then "first" else "second"
+end function
+
+#like hourly_to_yearly(100, 40) -> 208000
+function hourly_to_yearly lw_rate lw_hours_a_week = lw_rate * lw_hours_a_week * 52
+
+#like yearly_to_hourly(208000, 40) -> 100
+function yearly_to_hourly lw_pay lw_hours_a_week = lw_pay / 52 / lw_hours_a_week
+
+#like money_change(500, 320) -> 180
+function money_change lw_paid lw_price = lw_paid - lw_price
+
+#like notes_for(780, [500, 200, 100, 50, 20, 10]) -> [500, 200, 50, 20, 10]
+function notes_for lw_much lw_notes_list =
+  lw_out = []
+  loop lw_notes_list
+    lw_size = item
+    loop while lw_much >= lw_size
+      add lw_size to lw_out
+      lw_much -= lw_size
+    end loop
+  end loop
+  return lw_out
+end function
+
+#like lakhs(250000) -> "2.5 lakh"
+function lakhs lw_n = round(lw_n / 100000, 2) + " lakh"
+
+#like crores(25000000) -> "2.5 crore"
+function crores lw_n = round(lw_n / 10000000, 2) + " crore"
+
+#like indian_commas(1234567) -> "12,34,567"
+function indian_commas lw_n =
+  lw_t = text(floor(abs(lw_n)))
+  lw_out = last_letters(lw_t, 3)
+  lw_t = drop_last(lw_t, 3)
+  loop while lw_t != ""
+    lw_out = last_letters(lw_t, 2) + "," + lw_out
+    lw_t = drop_last(lw_t, 2)
+  end loop
+  if lw_n < 0, return "-" + lw_out
+  return lw_out
+end function
+
+#like yen(1500) -> "¥1,500"
+function yen lw_n = "¥" + commas(round(lw_n))
+
+#like currency_sign("INR") -> "₹"
+function currency_sign lt_code =
+  lw_at = find(["INR", "USD", "EUR", "GBP", "JPY", "CNY", "KRW", "RUB", "AUD", "CAD", "SGD", "AED", "THB", "VND", "TRY", "NGN", "BRL", "PHP"], upper(lt_code))
+  if lw_at = 0, return lt_code + " "
+  return pick_from(["₹", "$", "€", "£", "¥", "¥", "₩", "₽", "A$", "C$", "S$", "AED ", "฿", "₫", "₺", "₦", "R$", "₱"], lw_at)
+end function
+
+#like gst_parts(100, 18) -> [9, 9]
+function gst_parts lw_price lw_rate = [round(lw_price * lw_rate / 200, 2), round(lw_price * lw_rate / 200, 2)]
+
+#group Colours
+
+#like rgb_hex(255, 136, 0) -> "#ff8800"
+function rgb_hex lw_r lw_g lw_b = "#" + lower(pad(hex(round(lw_r)), 2) + pad(hex(round(lw_g)), 2) + pad(hex(round(lw_b)), 2))
+
+#like hex_rgb("#ff8800") -> [255, 136, 0]
+function hex_rgb lt_t =
+  lt_t = remove_start(lt_t, "#")
+  if length(lt_t) = 3, lt_t = repeat(part(lt_t, 1, 1), 2) + repeat(part(lt_t, 2, 2), 2) + repeat(part(lt_t, 3, 3), 2)
+  return [fromhex(part(lt_t, 1, 2)), fromhex(part(lt_t, 3, 4)), fromhex(part(lt_t, 5, 6))]
+end function
+
+#like hex_red("#ff8800") -> 255
+function hex_red lt_t = first(hex_rgb(lt_t))
+
+#like hex_green("#ff8800") -> 136
+function hex_green lt_t = pick_from(hex_rgb(lt_t), 2)
+
+#like hex_blue("#ff8800") -> 0
+function hex_blue lt_t = last(hex_rgb(lt_t))
+
+#like mix_hex("#000000", "#ffffff", 0.5) -> "#808080"
+function mix_hex lt_a lt_b lw_much =
+  lw_x = hex_rgb(lt_a)
+  lw_y = hex_rgb(lt_b)
+  return rgb_hex(mix(lw_x[1], lw_y[1], lw_much), mix(lw_x[2], lw_y[2], lw_much), mix(lw_x[3], lw_y[3], lw_much))
+end function
+
+#like lighter("#000000", 20) -> "#333333"
+function lighter lt_t lw_much = mix_hex(lt_t, "#ffffff", lw_much / 100)
+
+#like darker("#ffffff", 20) -> "#cccccc"
+function darker lt_t lw_much = mix_hex(lt_t, "#000000", lw_much / 100)
+
+#like opposite_hex("#ff8800") -> "#0077ff"
+function opposite_hex lt_t = rgb_hex(255 - hex_red(lt_t), 255 - hex_green(lt_t), 255 - hex_blue(lt_t))
+
+#like gray_hex("#ff0000") -> "#4c4c4c"
+function gray_hex lt_t =
+  lw_much = hex_red(lt_t) * 0.299 + hex_green(lt_t) * 0.587 + hex_blue(lt_t) * 0.114
+  return rgb_hex(lw_much, lw_much, lw_much)
+end function
+
+#like brightness_of("#ffffff") -> 100
+function brightness_of lt_t = round((hex_red(lt_t) * 0.299 + hex_green(lt_t) * 0.587 + hex_blue(lt_t) * 0.114) / 2.55)
+
+#like is_dark_hex("#222222") -> true
+function is_dark_hex lt_t =
+  return brightness_of(lt_t) < 50
+end function
+
+#like text_colour_on("#ffff00") -> "#000000"
+function text_colour_on lt_t =
+  return if brightness_of(lt_t) > 55 then "#000000" else "#ffffff"
+end function
+
+#like hsl_hex(30, 100, 50) -> "#ff8000"
+function hsl_hex lw_h lw_s lw_l =
+  return rgb_hex(lw_hue(lw_h, lw_s, lw_l, 0), lw_hue(lw_h, lw_s, lw_l, 8), lw_hue(lw_h, lw_s, lw_l, 4))
+end function
+
+function lw_hue lw_h lw_s lw_l lw_n =
+  lw_k = modulo(lw_n + lw_h / 30, 12)
+  lw_a = lw_s / 100 * min(lw_l / 100, 1 - lw_l / 100)
+  return 255 * (lw_l / 100 - lw_a * max(-1, min(lw_k - 3, min(9 - lw_k, 1))))
+end function
+
+#like hue_of("#ff8000") -> 30.117647059
+function hue_of lt_t =
+  lw_r = hex_red(lt_t)
+  lw_g = hex_green(lt_t)
+  lw_b = hex_blue(lt_t)
+  lw_top = biggest_of(lw_r, lw_g, lw_b)
+  lw_gap_size = lw_top - smallest_of(lw_r, lw_g, lw_b)
+  if lw_gap_size = 0, return 0
+  if lw_top = lw_r, return modulo(60 * (lw_g - lw_b) / lw_gap_size, 360)
+  if lw_top = lw_g, return 60 * (lw_b - lw_r) / lw_gap_size + 120
+  return 60 * (lw_r - lw_g) / lw_gap_size + 240
+end function
+
+#like rainbow_hex(1, 7) -> "#ff0000"
+function rainbow_hex lw_n lw_many = hsl_hex((lw_n - 1) * 360 / lw_many, 100, 50)
+
+#like colour_steps("#000000", "#ffffff", 3) -> ["#000000", "#808080", "#ffffff"]
+function colour_steps lt_a lt_b lw_many =
+  lw_out = []
+  loop lw_many, add mix_hex(lt_a, lt_b, (count - 1) / max(1, lw_many - 1)) to lw_out
+  return lw_out
+end function
+
+#like hex_of_colour("coral") -> "#ff7f50"
+function hex_of_colour lt_called =
+  lw_at = find(colour_names, lower(lt_called))
+  if lw_at = 0, return "#000000"
+  return "#" + pick_from(split("ff0000 008000 0000ff ffff00 ffa500 800080 ffc0cb ffffff 000000 808080 a52a2a 00ffff ff00ff 00ff00 000080 008080 800000 808000 c0c0c0 ffd700 ff7f50 fa8072 40e0d0 4b0082 ee82ee f5f5dc e6e6fa f0e68c dc143c 87ceeb d2691e 98ff98", " "), lw_at)
+end function
+
+#like colour_names
+function colour_names = split("red green blue yellow orange purple pink white black gray brown cyan magenta lime navy teal maroon olive silver gold coral salmon turquoise indigo violet beige lavender khaki crimson skyblue chocolate mint", " ")
+
+#like closest_colour("#ff7040") -> "coral"
+function closest_colour lt_t =
+  lw_best = "black"
+  lw_gap_size = 9999999
+  loop colour_names
+    lw_x = hex_of_colour(item)
+    lw_much = square(hex_red(lt_t) - hex_red(lw_x)) + square(hex_green(lt_t) - hex_green(lw_x)) + square(hex_blue(lt_t) - hex_blue(lw_x))
+    if lw_much < lw_gap_size
+      lw_gap_size = lw_much
+      lw_best = item
+    end if
+  end loop
+  return lw_best
+end function
+
+#like random_hex
+function random_hex = rgb_hex(random(0, 255), random(0, 255), random(0, 255))
+
+#like random_pastel
+function random_pastel = hsl_hex(random(0, 359), 70, 80)
+
+#group Random things
+
+#like random_letter
+function random_letter = place_letter(random(1, 26))
+
+#like random_digit
+function random_digit = random(0, 9)
+
+#like random_decimal(2, 3)
+function random_decimal lw_low lw_high = lw_low + (lw_high - lw_low) * random(0, 1000000) / 1000000
+
+#like random_yes
+function random_yes =
+  return random(1, 2) = 1
+end function
+
+#like random_pin(4)
+function random_pin lw_many =
+  lw_out = ""
+  loop lw_many, lw_out = lw_out + random(0, 9)
+  return lw_out
+end function
+
+#like random_colour
+function random_colour = pick(["red", "green", "blue", "yellow", "orange", "purple", "pink", "white", "cyan"])
+
+#like random_name
+function random_name = pick(first_names)
+
+#like random_full_name
+function random_full_name = random_name + " " + pick(last_names)
+
+#like random_animal
+function random_animal = pick(animals)
+
+#like random_food
+function random_food = pick(foods)
+
+#like random_country
+function random_country = pick(countries)
+
+#like random_word_pair
+function random_word_pair = pick(["happy", "brave", "sleepy", "tiny", "golden", "silent", "clever", "cosmic", "frozen", "lucky"]) + "-" + lower(random_animal)
+
+#like random_username
+function random_username = capital(before(random_word_pair, "-")) + remove_spaces(random_animal) + random(10, 99)
+
+#like random_emoji
+function random_emoji = pick(emojis)
+
+#like random_date("2026-01-01", "2026-12-31")
+function random_date lt_a lt_b = add_days(lt_a, random(0, days_between(lt_a, lt_b)))
+
+#like random_time
+function random_time = minutes_clock(random(0, 1439))
+
+#like random_direction
+function random_direction = pick(["north", "south", "east", "west"])
+
+#like random_card
+function random_card = pick(card_deck)
+
+#like random_dice_sum(3, 6)
+function random_dice_sum lw_many lw_sides =
+  lw_much = 0
+  loop lw_many, lw_much += random(1, lw_sides)
+  return lw_much
+end function
+
+#like roll("2d6+3")
+function roll lt_t =
+  lw_many = max(1, number("0" + before(lt_t, "d")))
+  lw_left = after(lt_t, "d")
+  lw_extra = 0
+  if lw_left has "+", lw_extra = number(after(lw_left, "+"))
+  return random_dice_sum(lw_many, number(before(lw_left, "+"))) + lw_extra
+end function
+
+#like random_weighted(["a", "b"], [0, 5]) -> "b"
+function random_weighted lw_list lw_weights =
+  lw_at = random_decimal(0, sum(lw_weights))
+  loop lw_list
+    lw_at -= lw_weights[count]
+    if lw_at < 0, return item
+  end loop
+  return lw_list[length(lw_list)]
+end function
+
+#like random_password(12)
+function random_password lw_many =
+  return secret(lw_many)
+end function
+
+#like random_joke
+function random_joke = pick(["Why did the scarecrow win a prize? He was outstanding in his field.", "What do you call a fish with no eyes? A fsh.", "Why can't a bicycle stand up by itself? It's two tired.", "What do you call cheese that isn't yours? Nacho cheese.", "Why did the maths book look sad? It had too many problems.", "What do you get when you cross a snowman and a vampire? Frostbite.", "How does the moon cut its hair? Eclipse it.", "Why was the computer cold? It left its Windows open."])
+
+#like random_fact
+function random_fact = pick(["Honey never goes bad.", "An octopus has three hearts.", "Bananas are berries, but strawberries aren't.", "A day on Venus is longer than its year.", "Sharks were around before trees.", "Wombat poo is shaped like cubes.", "Your brain uses about a fifth of your energy.", "There are more ways to shuffle a pack of cards than atoms on Earth."])
+
+#like random_compliment
+function random_compliment = pick(["You're doing great!", "That was clever.", "Your ideas are worth hearing.", "You make hard things look easy.", "Nice work, keep going!", "You're a quick learner."])
+
+#like magic_8_ball
+function magic_8_ball = pick(["It is certain.", "Without a doubt.", "Yes, definitely.", "Most likely.", "Ask again later.", "Better not tell you now.", "Don't count on it.", "My answer is no.", "Very doubtful."])
+
+#like scramble("hello")
+function scramble lt_t = join(mixed_up(split(lt_t, "")), "")
+
+#like lottery(6, 49)
+function lottery lw_many lw_high = sorted(first_few(mixed_up(numbers_between(1, lw_high)), lw_many))
+
+#like teams(["Sam", "Jo", "Kim", "Ali"], 2)
+function teams lw_people lw_many =
+  lw_mixed = mixed_up(lw_people)
+  lw_out = []
+  loop lw_many
+    lw_team = count
+    lw_these = []
+    loop lw_mixed
+      if (count - 1) % lw_many + 1 = lw_team, add item to lw_these
+    end loop
+    add join(lw_these, ", ") to lw_out
+  end loop
+  return lw_out
+end function
+
+#like card_deck
+function card_deck = lw_deck()
+
+function lw_deck =
+  lw_out = []
+  loop lw_suit in ["♠", "♥", "♦", "♣"]
+    loop split("A 2 3 4 5 6 7 8 9 10 J Q K", " "), add item + lw_suit to lw_out
+  end loop
+  return lw_out
+end function
+
+#group Ready-made lists
+
+#like alphabet_text
+function alphabet_text = "abcdefghijklmnopqrstuvwxyz"
+
+#like alphabet
+function alphabet = split(alphabet_text, "")
+
+#like vowels -> ["a", "e", "i", "o", "u"]
+function vowels = split("aeiou", "")
+
+#like day_names
+function day_names = split("Monday Tuesday Wednesday Thursday Friday Saturday Sunday", " ")
+
+#like month_names
+function month_names = split("January February March April May June July August September October November December", " ")
+
+#like hindi_days
+function hindi_days = split("Somvar Mangalvar Budhvar Guruvar Shukravar Shanivar Ravivar", " ")
+
+#like planets
+function planets = split("Mercury Venus Earth Mars Jupiter Saturn Uranus Neptune", " ")
+
+#like continents
+function continents = split("Asia,Africa,North America,South America,Antarctica,Europe,Australia", ",")
+
+#like oceans
+function oceans = split("Pacific Atlantic Indian Southern Arctic", " ")
+
+#like compass
+function compass = split("N NE E SE S SW W NW", " ")
+
+#like compass_point(100) -> "E"
+function compass_point lw_turn = pick_from(compass, floor(modulo(lw_turn + 22.5, 360) / 45) + 1)
+
+#like rainbow_names
+function rainbow_names = split("red orange yellow green blue indigo violet", " ")
+
+#like zodiac_signs
+function zodiac_signs = split("Aries Taurus Gemini Cancer Leo Virgo Libra Scorpio Sagittarius Capricorn Aquarius Pisces", " ")
+
+#like animals
+function animals = split("Dog Cat Lion Tiger Elephant Monkey Giraffe Zebra Bear Wolf Fox Rabbit Horse Cow Goat Sheep Panda Koala Kangaroo Penguin Owl Eagle Parrot Peacock Dolphin Whale Shark Octopus Turtle Frog Snake Lizard Camel Deer Hedgehog Otter Sloth Raccoon Squirrel Bat", " ")
+
+#like birds
+function birds = split("Owl Eagle Parrot Peacock Sparrow Robin Crow Pigeon Swan Duck Flamingo Penguin Hawk Kingfisher Toucan", " ")
+
+#like fruits
+function fruits = split("Apple Banana Mango Orange Grape Pineapple Strawberry Watermelon Papaya Guava Kiwi Peach Pear Cherry Lemon Coconut Lychee Pomegranate", " ")
+
+#like vegetables
+function vegetables = split("Potato Tomato Onion Carrot Spinach Cabbage Cauliflower Broccoli Peas Pumpkin Cucumber Garlic Ginger Radish Beetroot Okra", " ")
+
+#like foods
+function foods = split("Pizza,Burger,Pasta,Noodles,Samosa,Dosa,Biryani,Taco,Sushi,Sandwich,Fries,Pancakes,Paneer Tikka,Momos,Soup,Salad,Ice Cream,Chocolate", ",")
+
+#like sports
+function sports = split("Football,Cricket,Tennis,Basketball,Hockey,Badminton,Swimming,Running,Cycling,Chess,Volleyball,Table Tennis,Kabaddi,Golf,Boxing,Rugby", ",")
+
+#like instruments
+function instruments = split("Guitar Piano Drums Violin Flute Trumpet Tabla Sitar Saxophone Harmonium Cello Ukulele", " ")
+
+#like school_subjects
+function school_subjects = split("Maths,Science,English,Hindi,History,Geography,Art,Music,Computing,PE", ",")
+
+#like first_names
+function first_names = split("Aarav Asha Diya Ishaan Kabir Meera Priya Rohan Simran Zara Sam Alex Mia Leo Emma Noah Ava Omar Yuki Chen Lucas Sofia Ben Ella", " ")
+
+#like last_names
+function last_names = split("Sharma Singh Patel Khan Gupta Kaur Smith Jones Brown Garcia Kim Tanaka Silva Rossi Miller Wilson", " ")
+
+#like emojis
+function emojis = split("😀 😂 😍 😎 🤔 😴 🥳 🤯 👍 👏 🙌 💪 🔥 ⭐ ❤️ 🎉 🎮 🚀 🌈 🍕 🐶 🐱 🦄 ⚽", " ")
+
+#like greek_letters
+function greek_letters = split("alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega", " ")
+
+#like countries
+function countries = lw_table_names(lw_countries)
+
+#like capital_of("Japan") -> "Tokyo"
+function capital_of lt_place = lw_table_get(lw_countries, lt_place, 2)
+
+#like money_of("Japan") -> "JPY"
+function money_of lt_place = lw_table_get(lw_countries, lt_place, 3)
+
+#like continent_of("Japan") -> "Asia"
+function continent_of lt_place = lw_table_get(lw_countries, lt_place, 4)
+
+#like phone_code_of("India") -> "+91"
+function phone_code_of lt_place = lw_table_get(lw_countries, lt_place, 5)
+
+#like country_code("India") -> "IN"
+function country_code lt_place = lw_table_get(lw_countries, lt_place, 6)
+
+#like country_with_capital("Paris") -> "France"
+function country_with_capital lt_place =
+  loop split(lw_countries, ";")
+    if lower(pick_from(split(item, ","), 2)) = lower(lt_place), return pick_from(split(item, ","), 1)
+  end loop
+  return ""
+end function
+
+#like countries_in("South America")
+function countries_in lt_place =
+  lw_out = []
+  loop split(lw_countries, ";")
+    if lower(pick_from(split(item, ","), 4)) = lower(lt_place), add pick_from(split(item, ","), 1) to lw_out
+  end loop
+  return lw_out
+end function
+
+#like flag_of("India") -> "🇮🇳"
+function flag_of lt_place =
+  lw_short = country_code(lt_place)
+  if lw_short = "", return ""
+  return lw_char(127397 + letter_code(lw_short)) + lw_char(127397 + letter_code(last_letter(lw_short)))
+end function
+
+#like indian_states
+function indian_states = lw_table_names(lw_states)
+
+#like state_capital("Rajasthan") -> "Jaipur"
+function state_capital lt_place = lw_table_get(lw_states, lt_place, 2)
+
+#like elements
+function elements = lw_table_names(lw_elements)
+
+#like element_symbol("Gold") -> "Au"
+function element_symbol lt_called = lw_table_get(lw_elements, lt_called, 2)
+
+#like element_number("Gold") -> 79
+function element_number lt_called = find(lower_all(elements), lower(lt_called))
+
+#like element_name(26) -> "Iron"
+function element_name lw_n = pick_from(elements, lw_n)
+
+#like element_with_symbol("Fe") -> "Iron"
+function element_with_symbol lt_sign_text =
+  loop split(lw_elements, ";")
+    if ends(item, "," + lt_sign_text), return before(item, ",")
+  end loop
+  return ""
+end function
+
+function lw_table_names lt_t =
+  lw_out = []
+  loop split(lt_t, ";"), add before(item, ",") to lw_out
+  return lw_out
+end function
+
+function lw_table_get lt_t lt_called lw_n =
+  loop split(lt_t, ";")
+    if lower(before(item, ",")) = lower(trim(lt_called)), return pick_from(split(item, ","), lw_n)
+  end loop
+  return ""
+end function
+
+function lw_countries = "India,New Delhi,INR,Asia,+91,IN;United States,Washington D.C.,USD,North America,+1,US;United Kingdom,London,GBP,Europe,+44,GB;Canada,Ottawa,CAD,North America,+1,CA;Australia,Canberra,AUD,Australia,+61,AU;Japan,Tokyo,JPY,Asia,+81,JP;China,Beijing,CNY,Asia,+86,CN;France,Paris,EUR,Europe,+33,FR;Germany,Berlin,EUR,Europe,+49,DE;Italy,Rome,EUR,Europe,+39,IT;Spain,Madrid,EUR,Europe,+34,ES;Portugal,Lisbon,EUR,Europe,+351,PT;Netherlands,Amsterdam,EUR,Europe,+31,NL;Belgium,Brussels,EUR,Europe,+32,BE;Switzerland,Bern,CHF,Europe,+41,CH;Austria,Vienna,EUR,Europe,+43,AT;Sweden,Stockholm,SEK,Europe,+46,SE;Norway,Oslo,NOK,Europe,+47,NO;Denmark,Copenhagen,DKK,Europe,+45,DK;Finland,Helsinki,EUR,Europe,+358,FI;Iceland,Reykjavik,ISK,Europe,+354,IS;Ireland,Dublin,EUR,Europe,+353,IE;Poland,Warsaw,PLN,Europe,+48,PL;Greece,Athens,EUR,Europe,+30,GR;Hungary,Budapest,HUF,Europe,+36,HU;Ukraine,Kyiv,UAH,Europe,+380,UA;Russia,Moscow,RUB,Europe,+7,RU;Turkey,Ankara,TRY,Asia,+90,TR;Sri Lanka,Sri Jayawardenepura Kotte,LKR,Asia,+94,LK;Saudi Arabia,Riyadh,SAR,Asia,+966,SA;United Arab Emirates,Abu Dhabi,AED,Asia,+971,AE;Qatar,Doha,QAR,Asia,+974,QA;Iran,Tehran,IRR,Asia,+98,IR;Pakistan,Islamabad,PKR,Asia,+92,PK;Bangladesh,Dhaka,BDT,Asia,+880,BD;Nepal,Kathmandu,NPR,Asia,+977,NP;Bhutan,Thimphu,BTN,Asia,+975,BT;Maldives,Male,MVR,Asia,+960,MV;Thailand,Bangkok,THB,Asia,+66,TH;Vietnam,Hanoi,VND,Asia,+84,VN;Malaysia,Kuala Lumpur,MYR,Asia,+60,MY;Singapore,Singapore,SGD,Asia,+65,SG;Indonesia,Jakarta,IDR,Asia,+62,ID;Philippines,Manila,PHP,Asia,+63,PH;South Korea,Seoul,KRW,Asia,+82,KR;Mongolia,Ulaanbaatar,MNT,Asia,+976,MN;New Zealand,Wellington,NZD,Australia,+64,NZ;Brazil,Brasilia,BRL,South America,+55,BR;Argentina,Buenos Aires,ARS,South America,+54,AR;Chile,Santiago,CLP,South America,+56,CL;Peru,Lima,PEN,South America,+51,PE;Colombia,Bogota,COP,South America,+57,CO;Mexico,Mexico City,MXN,North America,+52,MX;Cuba,Havana,CUP,North America,+53,CU;Egypt,Cairo,EGP,Africa,+20,EG;Morocco,Rabat,MAD,Africa,+212,MA;Nigeria,Abuja,NGN,Africa,+234,NG;Kenya,Nairobi,KES,Africa,+254,KE;Ethiopia,Addis Ababa,ETB,Africa,+251,ET;Ghana,Accra,GHS,Africa,+233,GH"
+
+function lw_states = "Andhra Pradesh,Amaravati;Arunachal Pradesh,Itanagar;Assam,Dispur;Bihar,Patna;Chhattisgarh,Raipur;Goa,Panaji;Gujarat,Gandhinagar;Haryana,Chandigarh;Himachal Pradesh,Shimla;Jharkhand,Ranchi;Karnataka,Bengaluru;Kerala,Thiruvananthapuram;Madhya Pradesh,Bhopal;Maharashtra,Mumbai;Manipur,Imphal;Meghalaya,Shillong;Mizoram,Aizawl;Nagaland,Kohima;Odisha,Bhubaneswar;Punjab,Chandigarh;Rajasthan,Jaipur;Sikkim,Gangtok;Tamil Nadu,Chennai;Telangana,Hyderabad;Tripura,Agartala;Uttar Pradesh,Lucknow;Uttarakhand,Dehradun;West Bengal,Kolkata"
+
+function lw_elements = "Hydrogen,H;Helium,He;Lithium,Li;Beryllium,Be;Boron,B;Carbon,C;Nitrogen,N;Oxygen,O;Fluorine,F;Neon,Ne;Sodium,Na;Magnesium,Mg;Aluminium,Al;Silicon,Si;Phosphorus,P;Sulfur,S;Chlorine,Cl;Argon,Ar;Potassium,K;Calcium,Ca;Scandium,Sc;Titanium,Ti;Vanadium,V;Chromium,Cr;Manganese,Mn;Iron,Fe;Cobalt,Co;Nickel,Ni;Copper,Cu;Zinc,Zn;Gallium,Ga;Germanium,Ge;Arsenic,As;Selenium,Se;Bromine,Br;Krypton,Kr;Rubidium,Rb;Strontium,Sr;Yttrium,Y;Zirconium,Zr;Niobium,Nb;Molybdenum,Mo;Technetium,Tc;Ruthenium,Ru;Rhodium,Rh;Palladium,Pd;Silver,Ag;Cadmium,Cd;Indium,In;Tin,Sn;Antimony,Sb;Tellurium,Te;Iodine,I;Xenon,Xe;Caesium,Cs;Barium,Ba;Lanthanum,La;Cerium,Ce;Praseodymium,Pr;Neodymium,Nd;Promethium,Pm;Samarium,Sm;Europium,Eu;Gadolinium,Gd;Terbium,Tb;Dysprosium,Dy;Holmium,Ho;Erbium,Er;Thulium,Tm;Ytterbium,Yb;Lutetium,Lu;Hafnium,Hf;Tantalum,Ta;Tungsten,W;Rhenium,Re;Osmium,Os;Iridium,Ir;Platinum,Pt;Gold,Au;Mercury,Hg;Thallium,Tl;Lead,Pb;Bismuth,Bi;Polonium,Po;Astatine,At;Radon,Rn;Francium,Fr;Radium,Ra;Actinium,Ac;Thorium,Th;Protactinium,Pa;Uranium,U;Neptunium,Np;Plutonium,Pu;Americium,Am;Curium,Cm;Berkelium,Bk;Californium,Cf;Einsteinium,Es;Fermium,Fm;Mendelevium,Md;Nobelium,No;Lawrencium,Lr;Rutherfordium,Rf;Dubnium,Db;Seaborgium,Sg;Bohrium,Bh;Hassium,Hs;Meitnerium,Mt;Darmstadtium,Ds;Roentgenium,Rg;Copernicium,Cn;Nihonium,Nh;Flerovium,Fl;Moscovium,Mc;Livermorium,Lv;Tennessine,Ts;Oganesson,Og"
+
+#group Science
+
+#like pi -> 3.141592654
+function pi = 3.141592653589793
+
+#like euler_number -> 2.718281828
+function euler_number = 2.718281828459045
+
+#like golden_ratio -> 1.618033989
+function golden_ratio = 1.618033988749895
+
+#like light_speed -> 299792458
+function light_speed = 299792458
+
+#like sound_speed -> 343
+function sound_speed = 343
+
+#like earth_gravity -> 9.81
+function earth_gravity = 9.81
+
+#like absolute_zero
+function absolute_zero = -273.15
+
+#like force_of(10, 2) -> 20
+function force_of lw_mass lw_speeding_up = lw_mass * lw_speeding_up
+
+#like gravity_on("Moon") -> 1.62
+function gravity_on lt_place =
+  lw_at = find(["mercury", "venus", "earth", "moon", "mars", "jupiter", "saturn", "uranus", "neptune", "pluto", "sun"], lower(lt_place))
+  if lw_at = 0, return 9.81
+  return pick_from([3.7, 8.87, 9.81, 1.62, 3.71, 24.79, 10.44, 8.69, 11.15, 0.62, 274], lw_at)
+end function
+
+#like weight_on(9.81, "Mars") -> 3.71
+function weight_on lw_kg lt_place = lw_kg / 9.81 * gravity_on(lt_place)
+
+#like planet_distance("Earth") -> 149.6
+function planet_distance lt_place = pick_from([57.9, 108.2, 149.6, 227.9, 778.6, 1433.5, 2872.5, 4495.1], find(lower_all(planets), lower(lt_place)))
+
+#like planet_year_days("Mars") -> 687
+function planet_year_days lt_place = pick_from([88, 225, 365.25, 687, 4333, 10759, 30687, 60190], find(lower_all(planets), lower(lt_place)))
+
+#like age_on_planet(10, "Earth") -> 10
+function age_on_planet lw_years lt_place = lw_years * 365.25 / planet_year_days(lt_place)
+
+#like moving_energy(2, 3) -> 9
+function moving_energy lw_mass lw_speed = lw_mass * lw_speed * lw_speed / 2
+
+#like height_energy(1, 10) -> 98.1
+function height_energy lw_mass lw_height = lw_mass * 9.81 * lw_height
+
+#like momentum(2, 3) -> 6
+function momentum lw_mass lw_speed = lw_mass * lw_speed
+
+#like density(10, 2) -> 5
+function density lw_mass lw_volume = lw_mass / lw_volume
+
+#like floats(10, 20) -> true
+function floats lw_mass lw_volume =
+  return lw_mass / lw_volume < 1
+end function
+
+#like speed_needed(100, 20) -> 5
+function speed_needed lw_far lw_time = lw_far / lw_time
+
+#like time_needed(100, 20) -> 5
+function time_needed lw_far lw_speed = lw_far / lw_speed
+
+#like distance_done(5, 20) -> 100
+function distance_done lw_speed lw_time = lw_speed * lw_time
+
+#like speeding_up(0, 20, 5) -> 4
+function speeding_up lw_from lw_upto lw_time = (lw_upto - lw_from) / lw_time
+
+#like stopping_distance(0, 0.7) -> 0
+function stopping_distance lw_speed lw_grip = lw_speed * lw_speed / (2 * lw_grip * 9.81)
+
+#like fall_time(4.905) -> 1
+function fall_time lw_height = sqrt(2 * lw_height / 9.81)
+
+#like fall_speed(4.905) -> 9.81
+function fall_speed lw_height = sqrt(2 * lw_height * 9.81)
+
+#like throw_distance(9.81, 45) -> 9.81
+function throw_distance lw_speed lw_turn = lw_speed * lw_speed * sin(2 * lw_turn) / 9.81
+
+#like pressure_of(100, 4) -> 25
+function pressure_of lw_push lw_area = lw_push / lw_area
+
+#like power_of(100, 4) -> 25
+function power_of lw_work lw_time = lw_work / lw_time
+
+#like volts_from(2, 6) -> 12
+function volts_from lw_amps lw_ohms = lw_amps * lw_ohms
+
+#like amps_from(12, 6) -> 2
+function amps_from lw_volts lw_ohms = lw_volts / lw_ohms
+
+#like ohms_from(12, 2) -> 6
+function ohms_from lw_volts lw_amps = lw_volts / lw_amps
+
+#like watts_from(12, 2) -> 24
+function watts_from lw_volts lw_amps = lw_volts * lw_amps
+
+#like led_resistor(5, 2, 20) -> 150
+function led_resistor lw_volts lw_led_volts lw_milliamps = (lw_volts - lw_led_volts) / lw_milliamps * 1000
+
+#like ohms_in_row([100, 200]) -> 300
+function ohms_in_row lw_list = sum(lw_list)
+
+#like ohms_side_by_side([100, 100]) -> 50
+function ohms_side_by_side lw_list =
+  lw_much = 0
+  loop lw_list, lw_much += 1 / item
+  return 1 / lw_much
+end function
+
+#like battery_hours(2000, 100) -> 20
+function battery_hours lw_milliamp_hours lw_milliamps = lw_milliamp_hours / lw_milliamps
+
+#like electricity_cost(100, 10, 8) -> 8
+function electricity_cost lw_watts lw_hours_on lw_price = lw_watts * lw_hours_on / 1000 * lw_price
+
+#like wavelength_of(299792458) -> 1
+function wavelength_of lw_hertz = 299792458 / lw_hertz
+
+#like half_life_left(100, 5, 10) -> 25
+function half_life_left lw_much lw_half_time lw_time = lw_much * power(0.5, lw_time / lw_half_time)
+
+#like thunder_distance(10) -> 3.43
+function thunder_distance lw_secs = lw_secs * 343 / 1000
+
+#like ph_kind(3) -> "acid"
+function ph_kind lw_n =
+  return if lw_n < 7 then "acid" else if lw_n > 7 then "alkali" else "neutral"
+end function
+
+#like water_state(50) -> "water"
+function water_state lw_degrees_c =
+  return if lw_degrees_c <= 0 then "ice" else if lw_degrees_c >= 100 then "steam" else "water"
+end function
+
+#like feels_like(0, 20)
+function feels_like lw_degrees_c lw_wind =
+  return if lw_wind < 4.8 then lw_degrees_c else round(13.12 + 0.6215 * lw_degrees_c - 11.37 * power(lw_wind, 0.16) + 0.3965 * lw_degrees_c * power(lw_wind, 0.16), 1)
+end function
+
+#like wind_name(30) -> "fresh breeze"
+function wind_name lw_kmh =
+  lw_names = ["calm", "light air", "light breeze", "gentle breeze", "moderate breeze", "fresh breeze", "strong breeze", "near gale", "gale", "strong gale", "storm", "violent storm"]
+  loop [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118]
+    if lw_kmh < item, return lw_names[count]
+  end loop
+  return "hurricane"
+end function
+
+#like earth_distance(0, 0, 0, 90) -> 10007.543398
+function earth_distance lw_lat lw_lon lw_lat2 lw_lon2 =
+  lw_a = square(sin((lw_lat2 - lw_lat) / 2)) + cos(lw_lat) * cos(lw_lat2) * square(sin((lw_lon2 - lw_lon) / 2))
+  return 2 * 6371 * arcsin(min(1, sqrt(lw_a))) * 3.141592653589793 / 180
+end function
+
+#group Health and food
+
+#like bmi(60, 170) -> 20.8
+function bmi lw_kg lw_cm = round(lw_kg / square(lw_cm / 100), 1)
+
+#like bmi_words(20.8) -> "healthy"
+function bmi_words lw_n =
+  return if lw_n < 18.5 then "underweight" else if lw_n < 25 then "healthy" else if lw_n < 30 then "overweight" else "obese"
+end function
+
+#like top_heart_rate(20) -> 200
+function top_heart_rate lw_years = 220 - lw_years
+
+#like walk_calories(60, 5) -> 225
+function walk_calories lw_kg lw_km = round(lw_kg * lw_km * 0.75)
+
+#like steps_to_km(10000) -> 7.62
+function steps_to_km lw_steps = round(lw_steps * 0.762 / 1000, 2)
+
+#like running_pace(5, 27.5) -> "05:30"
+function running_pace lw_km lw_time = timer_text(lw_time * 60 / lw_km)
+
+#like water_glasses(60) -> 9
+function water_glasses lw_kg = ceiling(lw_kg * 35 / 250)
+
+#like recipe_for(200, 4, 6) -> 300
+function recipe_for lw_much lw_people lw_wanted = lw_much * lw_wanted / lw_people
+
+#like eggs_needed(5, 2) -> 12
+function eggs_needed lw_people lw_each = ceiling(lw_people * lw_each / 6) * 6
+
+#like gas_mark(180) -> 4
+function gas_mark lw_degrees_c = max(1, round((lw_degrees_c - 121) / 14))
+
+#group 3D printing
+
+#like filament_metres(10) -> about 3.353
+function filament_metres lw_grams = lw_grams / (1.24 * 3.141592653589793 * 0.875 * 0.875)
+
+#like filament_grams(1) -> about 2.983
+function filament_grams lw_metres = lw_metres * 1.24 * 3.141592653589793 * 0.875 * 0.875
+
+#like filament_cost(50, 1000) -> 50
+function filament_cost lw_grams lw_price_a_kg = lw_grams / 1000 * lw_price_a_kg
+
+#like layer_count(20, 0.2) -> 100
+function layer_count lw_tall lw_layer = ceiling(lw_tall / lw_layer)
+
+#like prints_left(1000, 30) -> 33
+function prints_left lw_spool_grams lw_each = floor(lw_spool_grams / lw_each)
+
+#like print_electricity(10, 120, 8) -> 9.6
+function print_electricity lw_hours_on lw_watts lw_price = lw_hours_on * lw_watts / 1000 * lw_price
+
+#like shrink_fix(99, 1) -> 100
+function shrink_fix lw_size lw_rate = lw_size / (1 - lw_rate / 100)
+
+#like scale_to_fit(300, 220) -> 73
+function scale_to_fit lw_size lw_bed = min(100, floor(lw_bed / lw_size * 100))
+
+#like nozzle_temperature("PETG") -> 240
+function nozzle_temperature lt_plastic = pick_from([210, 210, 240, 245, 225, 260], max(1, find(["pla", "pla+", "petg", "abs", "tpu", "nylon"], lower(lt_plastic))))
+
+#like bed_temperature("PETG") -> 80
+function bed_temperature lt_plastic = pick_from([60, 60, 80, 100, 50, 80], max(1, find(["pla", "pla+", "petg", "abs", "tpu", "nylon"], lower(lt_plastic))))
+
+#group Files and saving
+
+#like file_name("photos/cat.jpg") -> "cat.jpg"
+function file_name lt_t = after_last(replace(lt_t, "\", "/"), "/")
+
+#like file_ending("photos/cat.JPG") -> "jpg"
+function file_ending lt_t =
+  return if file_name(lt_t) has "." then lower(after_last(file_name(lt_t), ".")) else ""
+end function
+
+#like name_only("photos/cat.jpg") -> "cat"
+function name_only lt_t =
+  return if file_name(lt_t) has "." then before_last(file_name(lt_t), ".") else file_name(lt_t)
+end function
+
+#like folder_of("photos/cat.jpg") -> "photos"
+function folder_of lt_t =
+  return if replace(lt_t, "\", "/") has "/" then before_last(replace(lt_t, "\", "/"), "/") else ""
+end function
+
+#like change_ending("cat.png", "jpg") -> "cat.jpg"
+function change_ending lt_t lt_ending = before_last(lt_t, ".") + "." + remove_start(lt_ending, ".")
+
+#like is_picture_name("cat.png") -> true
+function is_picture_name lt_t =
+  return ["jpg", "jpeg", "png", "gif", "webp", "svg", "bmp"] has file_ending(lt_t)
+end function
+
+#like is_song("cat.png") -> false
+function is_song lt_t =
+  return ["mp3", "wav", "ogg", "m4a", "flac"] has file_ending(lt_t)
+end function
+
+#like is_video("cat.mp4") -> true
+function is_video lt_t =
+  return ["mp4", "webm", "mov", "avi", "mkv"] has file_ending(lt_t)
+end function
+
+#like size_text(1536) -> "1.5 KB"
+function size_text lw_n =
+  return if lw_n < 1024 then text(lw_n) + " bytes" else if lw_n < 1048576 then text(round(lw_n / 1024, 1)) + " KB" else if lw_n < 1073741824 then text(round(lw_n / 1048576, 1)) + " MB" else text(round(lw_n / 1073741824, 1)) + " GB"
+end function
+
+#like save_list("lw_words_test.txt", ["Sam", "Jo"])
+function save_list lt_file lw_list = save(lt_file, join(lw_list, newline))
+
+#like load_list("lw_words_test.txt") -> ["Sam", "Jo"]
+function load_list lt_file = readlines(lt_file)
+
+#any
+#like add_line("lw_words_test2.txt", "hi")
+function add_line lt_file lt_line_text = append(lt_file, lt_line_text)
+
+#like file_lines("lw_words_test.txt") -> 2
+function file_lines lt_file = length(readlines(lt_file))
+
+#like first_line("lw_words_test.txt") -> "Sam"
+function first_line lt_file = get_or(readlines(lt_file), 1, "")
+
+#like last_line("lw_words_test.txt") -> "Jo"
+function last_line lt_file = get_or(readlines(lt_file), length(readlines(lt_file)), "")
+
+#like file_has("lw_words_test.txt", "Jo") -> true
+function file_has lt_file lt_bit =
+  return load(lt_file) has lt_bit
+end function
+
+#like copy_file("lw_words_test.txt", "lw_words_test2.txt")
+function copy_file lt_from lt_upto = save(lt_upto, load(lt_from))
+
+#like replace_in_file("lw_words_test2.txt", "Jo", "Kim")
+function replace_in_file lt_file lt_old lt_fresh = save(lt_file, replace(load(lt_file), lt_old, lt_fresh))
+
+#like remember("lw words test", 42)
+function remember lt_called lt_what = save("remember/" + slug(lt_called) + ".txt", lt_what)
+
+#like recall("lw words test") -> "42"
+function recall lt_called = load("remember/" + slug(lt_called) + ".txt")
+
+#like recall_number("lw words test") -> 42
+function recall_number lt_called = number("0" + recall(lt_called))
+
+#like high_score("lw words test", 50) -> 50
+function high_score lt_called lw_score =
+  lw_best = max(lw_score, recall_number(lt_called))
+  remember(lt_called, lw_best)
+  return lw_best
+end function
+
+#like count_visit("lw words visits")
+function count_visit lt_called =
+  lw_many = recall_number(lt_called) + 1
+  remember(lt_called, lw_many)
+  return lw_many
+end function
+
+#like csv_cells('a,"b, c",d') -> ["a", "b, c", "d"]
+function csv_cells lt_line_text =
+  lw_out = []
+  lw_cell = ""
+  lw_quoted = no
+  loop split(lt_line_text, "")
+    if item = '"'
+      lw_quoted = not lw_quoted
+    else if item = "," and not lw_quoted
+      add trim(lw_cell) to lw_out
+      lw_cell = ""
+    else
+      lw_cell = lw_cell + item
+    end if
+  end loop
+  add trim(lw_cell) to lw_out
+  return lw_out
+end function
+
+#like csv_line(["a", "b, c"]) -> 'a,"b, c"'
+function csv_line lw_list =
+  lw_out = []
+  loop lw_list
+    if item has "," or item has '"'
+      add '"' + replace(item, '"', '""') + '"' to lw_out
+    else
+      add item to lw_out
+    end if
+  end loop
+  return join(lw_out, ",")
+end function
+
+#like csv_column(["name,age", "Sam,12", "Jo,15"], "age") -> ["12", "15"]
+function csv_column lw_rows lt_called =
+  lw_at = find(csv_cells(lw_rows[1]), lt_called)
+  lw_out = []
+  loop lw_rows
+    if count > 1 and lw_at > 0, add get_or(csv_cells(item), lw_at, "") to lw_out
+  end loop
+  return lw_out
+end function
+
+#like csv_find(["name,age", "Sam,12", "Jo,15"], "name", "Jo") -> "Jo,15"
+function csv_find lw_rows lt_called lt_want =
+  lw_at = find(csv_cells(lw_rows[1]), lt_called)
+  loop lw_rows
+    if count > 1 and lw_at > 0
+      if get_or(csv_cells(item), lw_at, "") = lt_want, return item
+    end if
+  end loop
+  return ""
+end function
+
+#group Web
+
+#like domain_of("https://www.site.com/a?b=1") -> "site.com"
+function domain_of lt_t = remove_start(before(before(before(after(add_start(lt_t, "https://"), "://"), "/"), "?"), ":"), "www.")
+
+#like path_of("https://site.com/a/b?c=1") -> "/a/b"
+function path_of lt_t = "/" + before(after(after(add_start(lt_t, "https://"), "://"), "/"), "?")
+
+#like query_part("https://site.com/?a=1&b=2", "b") -> "2"
+function query_part lt_t lt_called = look_up(from_query(before(after(lt_t, "?"), "#")), lt_called, "")
+
+#like add_query("https://site.com", "q", "a b") -> "https://site.com?q=a%20b"
+function add_query lt_t lt_called lt_what =
+  return lt_t + (if lt_t has "?" then "&" else "?") + url_encode(lt_called) + "=" + url_encode(lt_what)
+end function
+
+#like whatsapp_link("+91 98765", "hi") -> "https://wa.me/9198765?text=hi"
+function whatsapp_link lt_phone lt_words_to_send = "https://wa.me/" + only_digits(lt_phone) + "?text=" + url_encode(lt_words_to_send)
+
+#like email_link("sam@home.com", "Hi") -> "mailto:sam@home.com?subject=Hi"
+function email_link lt_to lt_subject = "mailto:" + lt_to + "?subject=" + url_encode(lt_subject)
+
+#like phone_link("+91 98765") -> "tel:+9198765"
+function phone_link lt_phone = "tel:" + keep_only(lt_phone, "+0123456789")
+
+#like map_link("Taj Mahal") -> "https://www.google.com/maps/search/?api=1&query=Taj%20Mahal"
+function map_link lt_place = "https://www.google.com/maps/search/?api=1&query=" + url_encode(lt_place)
+
+#like search_link("cats") -> "https://www.google.com/search?q=cats"
+function search_link lt_what = "https://www.google.com/search?q=" + url_encode(lt_what)
+
+#like youtube_id("https://youtu.be/dQw4w9WgXcQ?t=5") -> "dQw4w9WgXcQ"
+function youtube_id lt_t =
+  return part(if lt_t has "v=" then after(lt_t, "v=") else after_last(before(lt_t, "?"), "/"), 1, 11)
+end function
+
+#like upi_link("sam@okbank", "Sam", 50) -> "upi://pay?pa=sam@okbank&pn=Sam&am=50&cu=INR"
+function upi_link lt_upi lt_called lw_much = "upi://pay?pa=" + lt_upi + "&pn=" + url_encode(lt_called) + "&am=" + lw_much + "&cu=INR"
+
+#like html_tag("b", "hi") -> "<b>hi</b>"
+function html_tag lt_called lt_inner = "<" + lt_called + ">" + lt_inner + "</" + lt_called + ">"
+
+#like html_heading("Hi") -> "<h1>Hi</h1>"
+function html_heading lt_t = html_tag("h1", safe(lt_t))
+
+#like html_text("Hi") -> "<p>Hi</p>"
+function html_text lt_t = html_tag("p", safe(lt_t))
+
+#like html_bold("Hi") -> "<b>Hi</b>"
+function html_bold lt_t = html_tag("b", safe(lt_t))
+
+#like html_link("Site", "https://a.com") -> '<a href="https://a.com">Site</a>'
+function html_link lt_t lt_url = '<a href="' + safe(lt_url) + '">' + safe(lt_t) + "</a>"
+
+#like html_picture("a.png", "A cat") -> '<img src="a.png" alt="A cat">'
+function html_picture lt_url lt_about = '<img src="' + safe(lt_url) + '" alt="' + safe(lt_about) + '">'
+
+#like html_button("Go") -> "<button>Go</button>"
+function html_button lt_t = html_tag("button", safe(lt_t))
+
+#like html_list(["a", "b"]) -> "<ul><li>a</li><li>b</li></ul>"
+function html_list lw_list =
+  lw_out = ""
+  loop lw_list, lw_out = lw_out + html_tag("li", safe(item))
+  return html_tag("ul", lw_out)
+end function
+
+#like html_numbers(["a"]) -> "<ol><li>a</li></ol>"
+function html_numbers lw_list =
+  lw_out = ""
+  loop lw_list, lw_out = lw_out + html_tag("li", safe(item))
+  return html_tag("ol", lw_out)
+end function
+
+#like html_row(["a", "b"]) -> "<tr><td>a</td><td>b</td></tr>"
+function html_row lw_cells =
+  lw_out = ""
+  loop lw_cells, lw_out = lw_out + html_tag("td", safe(item))
+  return html_tag("tr", lw_out)
+end function
+
+#like html_table(["Name,Age", "Sam,12"]) -> "<table><tr><th>Name</th><th>Age</th></tr><tr><td>Sam</td><td>12</td></tr></table>"
+function html_table lw_rows =
+  lw_out = ""
+  loop lw_rows
+    lw_line_html = html_row(csv_cells(item))
+    if count = 1, lw_line_html = replace(replace(lw_line_html, "<td>", "<th>"), "</td>", "</th>")
+    lw_out = lw_out + lw_line_html
+  end loop
+  return html_tag("table", lw_out)
+end function
+
+#like html_page("Hi", "<p>x</p>")
+function html_page lt_called lt_inner = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + safe(lt_called) + "</title></head><body>" + lt_inner + "</body></html>"
+
+#like markdown_html("# Hi") -> "<h1>Hi</h1>"
+function markdown_html lt_t =
+  lw_out = []
+  loop split(lt_t, newline)
+    lw_row_text = trim(item)
+    if starts(lw_row_text, "## ")
+      add html_tag("h2", safe(drop_first(lw_row_text, 3))) to lw_out
+    else if starts(lw_row_text, "# ")
+      add html_tag("h1", safe(drop_first(lw_row_text, 2))) to lw_out
+    else if starts(lw_row_text, "- ")
+      add html_tag("li", safe(drop_first(lw_row_text, 2))) to lw_out
+    else if lw_row_text != ""
+      add html_text(lw_row_text) to lw_out
+    end if
+  end loop
+  return join(lw_out, newline)
+end function
+
+#like status_words(404) -> "Not found"
+function status_words lw_num =
+  return if lw_num = 200 then "OK" else if lw_num = 201 then "Created" else if lw_num = 301 or lw_num = 302 then "Moved" else if lw_num = 400 then "Bad request" else if lw_num = 401 then "Not logged in" else if lw_num = 403 then "Not allowed" else if lw_num = 404 then "Not found" else if lw_num = 429 then "Too many tries" else if lw_num >= 500 then "The server broke" else "Something else"
+end function
+
+#group Music
+
+#like note_pitch("A4") -> 440
+function note_pitch lt_t =
+  lw_at = find(split("C C# D D# E F F# G G# A A# B", " "), upper(drop_last(lt_t, 1)))
+  if lw_at = 0, return 0
+  return round(440 * power(2, (lw_at - 10) / 12 + number(last_letter(lt_t)) - 4), 2)
+end function
+
+#like note_name(440) -> "A4"
+function note_name lw_pitch =
+  lw_at = round(12 * log_two(lw_pitch / 440)) + 57
+  return pick_from(split("C C# D D# E F F# G G# A A# B", " "), lw_at % 12 + 1) + floor(lw_at / 12)
+end function
+
+#like note_up("A4", 3) -> "C5"
+function note_up lt_t lw_steps =
+  return note_name(note_pitch(lt_t) * power(2, lw_steps / 12))
+end function
+
+#like major_scale("C4") -> ["C4", "D4", "E4", "F4", "G4", "A4", "B4", "C5"]
+function major_scale lt_t =
+  lw_out = []
+  loop [0, 2, 4, 5, 7, 9, 11, 12], add note_up(lt_t, item) to lw_out
+  return lw_out
+end function
+
+#like minor_scale("A4") -> ["A4", "B4", "C5", "D5", "E5", "F5", "G5", "A5"]
+function minor_scale lt_t =
+  lw_out = []
+  loop [0, 2, 3, 5, 7, 8, 10, 12], add note_up(lt_t, item) to lw_out
+  return lw_out
+end function
+
+#like major_chord("C4") -> ["C4", "E4", "G4"]
+function major_chord lt_t = [lt_t, note_up(lt_t, 4), note_up(lt_t, 7)]
+
+#like minor_chord("A4") -> ["A4", "C5", "E5"]
+function minor_chord lt_t = [lt_t, note_up(lt_t, 3), note_up(lt_t, 7)]
+
+#like beat_seconds(120) -> 0.5
+function beat_seconds lw_beats = 60 / lw_beats
+
+#like play_note("C5", 0.01)
+function play_note lt_t lw_secs = sound(note_pitch(lt_t), lw_secs)
+
+#like play_tune("C5 E5", 0.01)
+function play_tune lt_t lw_secs =
+  loop words(lt_t)
+    if item = "-"
+      wait lw_secs
+    else
+      play_note(item, lw_secs)
+    end if
+  end loop
+end function
+
+#like win_sound
+function win_sound = play_tune("C5 E5 G5 C6", 0.09)
+
+#like lose_sound
+function lose_sound = play_tune("G4 E4 C4", 0.16)
+
+#like coin_sound
+function coin_sound = play_tune("B5 E6", 0.06)
+
+#like jump_sound
+function jump_sound = play_tune("C5 G5", 0.04)
+
+#like hit_sound
+function hit_sound = sound(140, 0.08)
+
+#like level_up_sound
+function level_up_sound = play_tune("C5 D5 E5 G5 C6 G5 C6", 0.06)
+
+#like alarm_sound
+function alarm_sound = play_tune("A5 E5 A5 E5", 0.1)
+
+#group Printing and asking
+
+#like print_list(["a", "b"])
+function print_list lw_list = print(numbered(lw_list))
+
+#like print_bullets(["a", "b"])
+function print_bullets lw_list = print(bulleted(lw_list))
+
+#like print_box("Hi")
+function print_box lt_t = print(box_text(lt_t))
+
+#like print_title("Hi")
+function print_title lt_t = print(underline(lt_t))
+
+#like print_middle("Hi")
+function print_middle lt_t = print(middle(lt_t, 80))
+
+#like print_line("=")
+function print_line lt_mark = print(repeat(lt_mark, 60))
+
+#like print_dict(dictionary("a", 1))
+function print_dict lw_d = print(dict_lines(lw_d))
+
+#like print_blank(1)
+function print_blank lw_many =
+  loop lw_many, print("")
+end function
+
+#like print_steps_done(3, 10)
+function print_steps_done lw_now lw_full = print(health_bar(lw_now, lw_full) + " " + round(lw_now / lw_full * 100) + "%")
+
+#like print_bars(["Sam", "Jo"], [5, 10])
+function print_bars lw_names lw_numbers =
+  lw_wide = biggest(lengths_of(lw_names))
+  loop lw_names, print(fit(item, lw_wide) + " " + repeat("█", round(lw_numbers[count] / max(1, biggest(lw_numbers)) * 30)) + " " + lw_numbers[count])
+end function
+
+#like print_table(["name,age", "Sam,12"])
+function print_table lw_rows =
+  lw_wides = []
+  loop csv_cells(lw_rows[1]), add 0 to lw_wides
+  loop lw_rows
+    loop csv_cells(item)
+      if count <= length(lw_wides), lw_wides[count] = max(lw_wides[count], length(item))
+    end loop
+  end loop
+  loop lw_rows
+    lw_out = ""
+    loop csv_cells(item)
+      if count <= length(lw_wides), lw_out = lw_out + fit(item, lw_wides[count] + 2)
+    end loop
+    print(lw_out)
+    if count = 1, print(repeat("-", sum(lw_wides) + 2 * length(lw_wides)))
+  end loop
+end function
+
+#like print_rainbow("Hi")
+function print_rainbow lt_t =
+  loop split(lt_t, newline)
+    if count % 6 = 1, print(red(item))
+    if count % 6 = 2, print(yellow(item))
+    if count % 6 = 3, print(green(item))
+    if count % 6 = 4, print(cyan(item))
+    if count % 6 = 5, print(blue(item))
+    if count % 6 = 0, print(purple(item))
+  end loop
+end function
+
+#like print_good("Saved")
+function print_good lt_t = print(green("✔ " + lt_t))
+
+#like print_bad("Oops")
+function print_bad lt_t = print(red("✖ " + lt_t))
+
+#like print_careful("Careful")
+function print_careful lt_t = print(yellow("! " + lt_t))
+
+#like print_tip("Press enter")
+function print_tip lt_t = print(cyan("i " + lt_t))
+
+#like count_down(1)
+function count_down lw_many =
+  loop lw_many
+    print(lw_many - count + 1)
+    wait 1
+  end loop
+end function
+
+#like ask_number("Age? ", 1, 100)
+function ask_number lt_words_to_ask lw_low lw_high =
+  loop
+    lw_answer = trim(ask(lt_words_to_ask))
+    if isnumber(lw_answer)
+      if number(lw_answer) >= lw_low and number(lw_answer) <= lw_high, return number(lw_answer)
+    end if
+    print("Type a number from " + lw_low + " to " + lw_high + ".")
+  end loop
+end function
+
+#like ask_something("Your name? ")
+function ask_something lt_words_to_ask =
+  loop
+    lw_answer = trim(ask(lt_words_to_ask))
+    if lw_answer != "", return lw_answer
+    print("Type something first.")
+  end loop
+end function
+
+#like ask_email("Your email? ")
+function ask_email lt_words_to_ask =
+  loop
+    lw_answer = trim(ask(lt_words_to_ask))
+    if is_email(lw_answer), return lw_answer
+    print("That doesn't look like an email address.")
+  end loop
+end function
+
+#like ask_date("Which day? ")
+function ask_date lt_words_to_ask =
+  loop
+    lw_answer = trim(ask(lt_words_to_ask))
+    if is_date(lw_answer), return lw_answer
+    print("Write it like 2026-12-25.")
+  end loop
+end function
+
+#like ask_list("Names, with commas: ")
+function ask_list lt_words_to_ask =
+  return trim_all(split(ask(lt_words_to_ask), ","))
+end function
+
+#like ask_word("Red or blue? ", ["red", "blue"])
+function ask_word lt_words_to_ask lw_choices =
+  loop
+    lw_answer = lower(trim(ask(lt_words_to_ask)))
+    if lw_choices has lw_answer, return lw_answer
+    print("Type " + join_or(lw_choices) + ".")
+  end loop
+end function
+
+#like wait_for_enter
+function wait_for_enter =
+  lw_answer = ask("Press enter to go on. ")
+end function
+
+#like quiz("2 + 2? ", 4)
+function quiz lt_question lt_right =
+  lw_answer = ask(lt_question)
+  if same_text(lw_answer, lt_right)
+    print_good("Right!")
+    return yes
+  end if
+  print_bad("It was " + lt_right)
+  return no
+end function
+
+#group Drawing in a window
+
+#like draw_triangle(100, 100, 50)
+function draw_triangle lw_x lw_y lw_size =
+  line(lw_x, lw_y - lw_size, lw_x + lw_size, lw_y + lw_size)
+  line(lw_x + lw_size, lw_y + lw_size, lw_x - lw_size, lw_y + lw_size)
+  line(lw_x - lw_size, lw_y + lw_size, lw_x, lw_y - lw_size)
+end function
+
+#like draw_shape(6, 100, 100, 50)
+function draw_shape lw_sides lw_x lw_y lw_r =
+  loop lw_sides, line(circle_x(lw_x, lw_r, count * 360 / lw_sides - 90), circle_y(lw_y, lw_r, count * 360 / lw_sides - 90), circle_x(lw_x, lw_r, (count + 1) * 360 / lw_sides - 90), circle_y(lw_y, lw_r, (count + 1) * 360 / lw_sides - 90))
+end function
+
+#like draw_star(100, 100, 50)
+function draw_star lw_x lw_y lw_r =
+  loop 10
+    lw_a = if count % 2 = 1 then lw_r else lw_r * 0.45
+    lw_b = if count % 2 = 0 then lw_r else lw_r * 0.45
+    line(circle_x(lw_x, lw_a, (count - 1) * 36 - 90), circle_y(lw_y, lw_a, (count - 1) * 36 - 90), circle_x(lw_x, lw_b, count * 36 - 90), circle_y(lw_y, lw_b, count * 36 - 90))
+  end loop
+end function
+
+#like draw_ring(100, 100, 50)
+function draw_ring lw_x lw_y lw_r =
+  loop 60, line(circle_x(lw_x, lw_r, count * 6), circle_y(lw_y, lw_r, count * 6), circle_x(lw_x, lw_r, count * 6 + 6), circle_y(lw_y, lw_r, count * 6 + 6))
+end function
+
+#like draw_heart(100, 100, 50)
+function draw_heart lw_x lw_y lw_size =
+  loop 20
+    lw_much = count / 20
+    line(lw_x - lw_size * (1 - lw_much), lw_y + lw_size * lw_much * 1.2, lw_x + lw_size * (1 - lw_much), lw_y + lw_size * lw_much * 1.2)
+  end loop
+  circle(lw_x - lw_size / 2, lw_y, lw_size / 2)
+  circle(lw_x + lw_size / 2, lw_y, lw_size / 2)
+end function
+
+#like draw_diamond(100, 100, 50)
+function draw_diamond lw_x lw_y lw_size =
+  draw_shape(4, lw_x, lw_y, lw_size)
+end function
+
+#like draw_cross(100, 100, 50)
+function draw_cross lw_x lw_y lw_size =
+  line(lw_x - lw_size, lw_y - lw_size, lw_x + lw_size, lw_y + lw_size)
+  line(lw_x - lw_size, lw_y + lw_size, lw_x + lw_size, lw_y - lw_size)
+end function
+
+#like draw_plus(100, 100, 50)
+function draw_plus lw_x lw_y lw_size =
+  line(lw_x - lw_size, lw_y, lw_x + lw_size, lw_y)
+  line(lw_x, lw_y - lw_size, lw_x, lw_y + lw_size)
+end function
+
+#like draw_arrow(100, 100, 200, 100)
+function draw_arrow lw_x lw_y lw_x2 lw_y2 =
+  lw_turn = angle(lw_x2 - lw_x, lw_y2 - lw_y)
+  line(lw_x, lw_y, lw_x2, lw_y2)
+  line(lw_x2, lw_y2, circle_x(lw_x2, 14, lw_turn + 150), circle_y(lw_y2, 14, lw_turn + 150))
+  line(lw_x2, lw_y2, circle_x(lw_x2, 14, lw_turn - 150), circle_y(lw_y2, 14, lw_turn - 150))
+end function
+
+#like draw_grid(800, 600, 50)
+function draw_grid lw_wide lw_tall lw_size =
+  loop floor(lw_wide / lw_size) + 1, line((count - 1) * lw_size, 0, (count - 1) * lw_size, lw_tall)
+  loop floor(lw_tall / lw_size) + 1, line(0, (count - 1) * lw_size, lw_wide, (count - 1) * lw_size)
+end function
+
+#like draw_frame(10, 10, 100, 50)
+function draw_frame lw_x lw_y lw_wide lw_tall =
+  line(lw_x, lw_y, lw_x + lw_wide, lw_y)
+  line(lw_x + lw_wide, lw_y, lw_x + lw_wide, lw_y + lw_tall)
+  line(lw_x + lw_wide, lw_y + lw_tall, lw_x, lw_y + lw_tall)
+  line(lw_x, lw_y + lw_tall, lw_x, lw_y)
+end function
+
+#like draw_dots(0, 0, 100, 0, 5)
+function draw_dots lw_x lw_y lw_x2 lw_y2 lw_many =
+  loop lw_many, circle(mix(lw_x, lw_x2, (count - 1) / max(1, lw_many - 1)), mix(lw_y, lw_y2, (count - 1) / max(1, lw_many - 1)), 2)
+end function
+
+#like draw_wave(0, 100, 400, 20)
+function draw_wave lw_x lw_y lw_wide lw_tall =
+  loop floor(lw_wide / 4), line(lw_x + (count - 1) * 4, lw_y + sin((count - 1) * 12) * lw_tall, lw_x + count * 4, lw_y + sin(count * 12) * lw_tall)
+end function
+
+#like draw_spiral(100, 100, 50)
+function draw_spiral lw_x lw_y lw_r =
+  loop 90, line(circle_x(lw_x, lw_r * (count - 1) / 90, (count - 1) * 12), circle_y(lw_y, lw_r * (count - 1) / 90, (count - 1) * 12), circle_x(lw_x, lw_r * count / 90, count * 12), circle_y(lw_y, lw_r * count / 90, count * 12))
+end function
+
+#like draw_bar(10, 10, 200, 20, 0.5)
+function draw_bar lw_x lw_y lw_wide lw_tall lw_much =
+  draw_frame(lw_x, lw_y, lw_wide, lw_tall)
+  box(lw_x, lw_y, lw_wide * clamp(lw_much, 0, 1), lw_tall)
+end function
+
+#like draw_bars(10, 200, 200, 100, [3, 9, 5])
+function draw_bars lw_x lw_y lw_wide lw_tall lw_numbers =
+  lw_each = lw_wide / length(lw_numbers)
+  loop lw_numbers, box(lw_x + (count - 1) * lw_each, lw_y - lw_tall * item / max(1, biggest(lw_numbers)), lw_each * 0.8, lw_tall * item / max(1, biggest(lw_numbers)))
+end function
+
+#like draw_graph(10, 200, 200, 100, [3, 9, 5])
+function draw_graph lw_x lw_y lw_wide lw_tall lw_numbers =
+  lw_each = lw_wide / max(1, length(lw_numbers) - 1)
+  loop length(lw_numbers) - 1, line(lw_x + (count - 1) * lw_each, lw_y - lw_tall * lw_numbers[count] / max(1, biggest(lw_numbers)), lw_x + count * lw_each, lw_y - lw_tall * lw_numbers[count + 1] / max(1, biggest(lw_numbers)))
+end function
+
+#like draw_clock(200, 200, 80, "10:10")
+function draw_clock lw_x lw_y lw_r lt_time =
+  draw_ring(lw_x, lw_y, lw_r)
+  loop 12, circle(circle_x(lw_x, lw_r * 0.88, count * 30), circle_y(lw_y, lw_r * 0.88, count * 30), 2)
+  line(lw_x, lw_y, circle_x(lw_x, lw_r * 0.5, clock_hand_hour(lt_time) - 90), circle_y(lw_y, lw_r * 0.5, clock_hand_hour(lt_time) - 90))
+  line(lw_x, lw_y, circle_x(lw_x, lw_r * 0.8, clock_hand_minute(lt_time) - 90), circle_y(lw_y, lw_r * 0.8, clock_hand_minute(lt_time) - 90))
+end function
+
+#like draw_board(10, 10, 40, 8)
+function draw_board lw_x lw_y lw_size lw_many =
+  loop lw_many
+    lw_down = count
+    loop lw_many
+      if is_dark_square(count, lw_down), box(lw_x + (count - 1) * lw_size, lw_y + (lw_down - 1) * lw_size, lw_size, lw_size)
+    end loop
+  end loop
+end function
+
+#like mouse_in(10, 10, 100, 50)
+function mouse_in lw_x lw_y lw_wide lw_tall = in_box(mousex, mousey, lw_x, lw_y, lw_wide, lw_tall)
+
+#like clicked_in(10, 10, 100, 50)
+function clicked_in lw_x lw_y lw_wide lw_tall =
+  return click and in_box(mousex, mousey, lw_x, lw_y, lw_wide, lw_tall)
+end function
+
+#group Lists used as stacks and queues
+
+#any
+#like pop([4, 5, 6]) -> 6
+function pop lw_list = lw_pull(lw_list, length(lw_list))
+
+#any
+#like pop_first([4, 5, 6]) -> 4
+function pop_first lw_list = lw_pull(lw_list, 1)
+
+#any
+#like pop_at([4, 5, 6], 2) -> 5
+function pop_at lw_list lw_n = lw_pull(lw_list, lw_n)
+
+#any
+#like pop_biggest([4, 9, 6]) -> 9
+function pop_biggest lw_list = lw_pull(lw_list, find(lw_list, biggest(lw_list)))
+
+#any
+#like pop_smallest([4, 9, 6]) -> 4
+function pop_smallest lw_list = lw_pull(lw_list, find(lw_list, smallest(lw_list)))
+
+#any
+#like pop_random([4, 5, 6])
+function pop_random lw_list = lw_pull(lw_list, random(1, length(lw_list)))
+
+#any
+#like put_first([2, 3], 1)
+function put_first lw_list lw_x =
+  lw_put(lw_list, 1, lw_x)
+end function
+
+#any
+#like put_at([1, 3], 2, 2)
+function put_at lw_list lw_n lw_x =
+  lw_put(lw_list, lw_n, lw_x)
+end function
+
+#any
+#like put_sorted([1, 3], 2)
+function put_sorted lw_list lw_x =
+  lw_put(lw_list, bisect(lw_list, lw_x), lw_x)
+end function
+
+#any
+#like add_once(["a"], "a")
+function add_once lw_list lw_x =
+  if not (lw_list has lw_x), add lw_x to lw_list
+end function
+
+#any
+#like add_all([1], [2, 3])
+function add_all lw_list lw_more =
+  loop lw_more, add item to lw_list
+end function
+
+#any
+#like empty_out([1, 2])
+function empty_out lw_list =
+  loop length(lw_list), lw_gone = lw_pull(lw_list, 1)
+end function
+
+#any
+#like bisect([10, 20, 30], 25) -> 3
+function bisect lw_list lw_x =
+  lw_low = 1
+  lw_high = length(lw_list) + 1
+  loop while lw_low < lw_high
+    lw_middle_at = floor((lw_low + lw_high) / 2)
+    if lw_list[lw_middle_at] <= lw_x
+      lw_low = lw_middle_at + 1
+    else
+      lw_high = lw_middle_at
+    end if
+  end loop
+  return lw_low
+end function
+
+#any
+#like binary_find([10, 20, 30], 20) -> 2
+function binary_find lw_list lw_x =
+  lw_at = bisect(lw_list, lw_x) - 1
+  if lw_at > 0
+    if lw_list[lw_at] = lw_x, return lw_at
+  end if
+  return 0
+end function
+
+#group Patterns in text
+
+function fits_one lt_letter lt_want =
+  if lt_want = "#", return "0123456789" has lt_letter
+  if lt_want = "@", return upper(lt_letter) != lower(lt_letter)
+  return lt_want = "?" or lt_want = lt_letter
+end function
+
+#like fits("MH12AB1234", "@@##@@####") -> true
+function fits lt_t lt_pattern =
+  lw_letters = split(lt_t, "")
+  lw_marks = split(lt_pattern, "")
+  lw_a = 1
+  lw_b = 1
+  lw_star = 0
+  lw_back = 0
+  loop while lw_a <= length(lw_letters)
+    lw_mark = if lw_b <= length(lw_marks) then lw_marks[lw_b] else ""
+    if lw_mark = "*"
+      lw_star = lw_b
+      lw_back = lw_a
+      lw_b += 1
+    else if lw_mark != "" and fits_one(lw_letters[lw_a], lw_mark)
+      lw_a += 1
+      lw_b += 1
+    else if lw_star > 0
+      lw_b = lw_star + 1
+      lw_back += 1
+      lw_a = lw_back
+    else
+      return false
+    end if
+  end loop
+  loop while lw_b <= length(lw_marks)
+    if lw_marks[lw_b] != "*", return false
+    lw_b += 1
+  end loop
+  return true
+end function
+
+function pattern_size lt_t lw_at lt_pattern =
+  lw_most = length(lt_t) - lw_at + 1
+  if lt_pattern has "*"
+    loop lw_most
+      if fits(part(lt_t, lw_at, lw_at + count - 1), lt_pattern), return count
+    end loop
+    return 0
+  end if
+  lw_size = length(lt_pattern)
+  if lw_size > lw_most, return 0
+  return if fits(part(lt_t, lw_at, lw_at + lw_size - 1), lt_pattern) then lw_size else 0
+end function
+
+#like find_pattern("call 98765 now", "#####") -> "98765"
+function find_pattern lt_t lt_pattern =
+  loop length(lt_t)
+    lw_size = pattern_size(lt_t, count, lt_pattern)
+    if lw_size > 0, return part(lt_t, count, count + lw_size - 1)
+  end loop
+  return ""
+end function
+
+#like all_patterns("a1 b2 c3", "@#") -> ["a1", "b2", "c3"]
+function all_patterns lt_t lt_pattern =
+  lw_out = []
+  lw_at = 1
+  loop while lw_at <= length(lt_t)
+    lw_size = pattern_size(lt_t, lw_at, lt_pattern)
+    if lw_size > 0
+      add part(lt_t, lw_at, lw_at + lw_size - 1) to lw_out
+      lw_at += lw_size
+    else
+      lw_at += 1
+    end if
+  end loop
+  return lw_out
+end function
+
+#like replace_pattern("pin 1234", "####", "****") -> "pin ****"
+function replace_pattern lt_t lt_pattern lt_fresh =
+  lw_out = ""
+  lw_at = 1
+  loop while lw_at <= length(lt_t)
+    lw_size = pattern_size(lt_t, lw_at, lt_pattern)
+    if lw_size > 0
+      lw_out = lw_out + lt_fresh
+      lw_at += lw_size
+    else
+      lw_out = lw_out + lt_t[lw_at]
+      lw_at += 1
+    end if
+  end loop
+  return lw_out
+end function
+
+#like count_pattern("a1 b2", "@#") -> 2
+function count_pattern lt_t lt_pattern = length(all_patterns(lt_t, lt_pattern))
+
+#group Bytes
+
+#like bytes_of("Hi") -> [72, 105]
+function bytes_of lt_t = lw_bytes(lt_t)
+
+#like text_from_bytes([72, 105]) -> "Hi"
+function text_from_bytes lw_list = lw_unbytes(lw_list)
+
+#like number_bytes(258, 4) -> [2, 1, 0, 0]
+function number_bytes lw_n lw_size =
+  lw_out = []
+  loop lw_size
+    add lw_n % 256 to lw_out
+    lw_n = floor(lw_n / 256)
+  end loop
+  return lw_out
+end function
+
+#like bytes_number([2, 1, 0, 0]) -> 258
+function bytes_number lw_list =
+  lw_total = 0
+  loop lw_list, lw_total += item * power(256, count - 1)
+  return lw_total
+end function
+
+#like hex_bytes([255, 10]) -> "FF 0A"
+function hex_bytes lw_list =
+  lw_out = []
+  loop lw_list, add pad(hex(item), 2) to lw_out
+  return join(lw_out, " ")
+end function
+
+#like xor_bytes([1, 2], 3) -> [2, 1]
+function xor_bytes lw_list lw_key_number =
+  lw_out = []
+  loop lw_list, add bit_xor(item, lw_key_number) to lw_out
+  return lw_out
+end function
+
+#group Pipes between jobs
+
+#like pipe_put("jobs", "wash up")
+function pipe_put lt_pipe lt_x =
+  lw_pipe_put(lt_pipe, lt_x)
+end function
+
+#like pipe_take("jobs")
+function pipe_take lt_pipe =
+  loop while lw_pipe_size(lt_pipe) = 0, wait 0.002
+  return lw_pipe_next(lt_pipe)
+end function
+
+#like pipe_size("empty one") -> 0
+function pipe_size lt_pipe = lw_pipe_size(lt_pipe)
+
+#group Showing numbers neatly
+
+#like decimals(2.5, 2) -> "2.50"
+function decimals lw_x lw_n = lw_show(text(lw_x), text(lw_n))
+
+#like show_as(1234.5, ",2") -> "1,234.50"
+function show_as lt_x lt_how = lw_show(lt_x, lt_how)
+
+#like zero_pad(7, 3) -> "007"
+function zero_pad lw_x lw_n = lw_show(text(lw_x), "0" + lw_n)
+
+#group Converting: length
+
+#like mm_to_cm(5) -> 0.5
+function mm_to_cm lw_x = lw_x / 10
+
+#like mm_to_m(5) -> 0.005
+function mm_to_m lw_x = lw_x / 1000
+
+#like mm_to_km(5) -> 0.000005
+function mm_to_km lw_x = lw_x / 1000000
+
+#like mm_to_inches(5) -> about 0.197
+function mm_to_inches lw_x = lw_x / 25.4
+
+#like mm_to_feet(5) -> about 0.016
+function mm_to_feet lw_x = lw_x / 304.8
+
+#like mm_to_yards(5) -> about 0.005
+function mm_to_yards lw_x = lw_x / 914.4
+
+#like mm_to_miles(5) -> about 0
+function mm_to_miles lw_x = lw_x / 1609344
+
+#like cm_to_mm(5) -> 50
+function cm_to_mm lw_x = lw_x * 10
+
+#like cm_to_m(5) -> 0.05
+function cm_to_m lw_x = lw_x / 100
+
+#like cm_to_km(5) -> 0.00005
+function cm_to_km lw_x = lw_x / 100000
+
+#like cm_to_inches(5) -> about 1.969
+function cm_to_inches lw_x = lw_x / 2.54
+
+#like cm_to_feet(5) -> about 0.164
+function cm_to_feet lw_x = lw_x / 30.48
+
+#like cm_to_yards(5) -> about 0.055
+function cm_to_yards lw_x = lw_x / 91.44
+
+#like cm_to_miles(5) -> about 0
+function cm_to_miles lw_x = lw_x / 160934.4
+
+#like m_to_mm(5) -> 5000
+function m_to_mm lw_x = lw_x * 1000
+
+#like m_to_cm(5) -> 500
+function m_to_cm lw_x = lw_x * 100
+
+#like m_to_km(5) -> 0.005
+function m_to_km lw_x = lw_x / 1000
+
+#like m_to_inches(5) -> about 196.85
+function m_to_inches lw_x = lw_x * 1 / 0.0254
+
+#like m_to_feet(5) -> about 16.404
+function m_to_feet lw_x = lw_x * 1 / 0.3048
+
+#like m_to_yards(5) -> about 5.468
+function m_to_yards lw_x = lw_x * 1 / 0.9144
+
+#like m_to_miles(5) -> about 0.003
+function m_to_miles lw_x = lw_x / 1609.344
+
+#like km_to_mm(5) -> 5000000
+function km_to_mm lw_x = lw_x * 1000000
+
+#like km_to_cm(5) -> 500000
+function km_to_cm lw_x = lw_x * 100000
+
+#like km_to_m(5) -> 5000
+function km_to_m lw_x = lw_x * 1000
+
+#like km_to_inches(5) -> about 196850.394
+function km_to_inches lw_x = lw_x * 39370.0787402
+
+#like km_to_feet(5) -> about 16404.199
+function km_to_feet lw_x = lw_x * 3280.83989501
+
+#like km_to_yards(5) -> about 5468.066
+function km_to_yards lw_x = lw_x * 1093.61329834
+
+#like km_to_miles(5) -> about 3.107
+function km_to_miles lw_x = lw_x / 1.609344
+
+#like inches_to_mm(5) -> 127
+function inches_to_mm lw_x = lw_x * 25.4
+
+#like inches_to_cm(5) -> 12.7
+function inches_to_cm lw_x = lw_x * 2.54
+
+#like inches_to_m(5) -> 0.127
+function inches_to_m lw_x = lw_x / 39.3700787402
+
+#like inches_to_km(5) -> 0.000127
+function inches_to_km lw_x = lw_x / 39370.0787402
+
+#like inches_to_feet(5) -> about 0.417
+function inches_to_feet lw_x = lw_x / 12
+
+#like inches_to_yards(5) -> about 0.139
+function inches_to_yards lw_x = lw_x / 36
+
+#like inches_to_miles(5) -> about 0
+function inches_to_miles lw_x = lw_x / 63360
+
+#like feet_to_mm(5) -> 1524
+function feet_to_mm lw_x = lw_x * 304.8
+
+#like feet_to_cm(5) -> 152.4
+function feet_to_cm lw_x = lw_x * 30.48
+
+#like feet_to_m(5) -> 1.524
+function feet_to_m lw_x = lw_x / 3.28083989501
+
+#like feet_to_km(5) -> 0.001524
+function feet_to_km lw_x = lw_x / 3280.83989501
+
+#like feet_to_inches(5) -> 60
+function feet_to_inches lw_x = lw_x * 12
+
+#like feet_to_yards(5) -> about 1.667
+function feet_to_yards lw_x = lw_x / 3
+
+#like feet_to_miles(5) -> about 0.001
+function feet_to_miles lw_x = lw_x / 5280
+
+#like yards_to_mm(5) -> 4572
+function yards_to_mm lw_x = lw_x * 914.4
+
+#like yards_to_cm(5) -> 457.2
+function yards_to_cm lw_x = lw_x * 91.44
+
+#like yards_to_m(5) -> 4.572
+function yards_to_m lw_x = lw_x / 1.09361329834
+
+#like yards_to_km(5) -> 0.004572
+function yards_to_km lw_x = lw_x / 1093.61329834
+
+#like yards_to_inches(5) -> 180
+function yards_to_inches lw_x = lw_x * 36
+
+#like yards_to_feet(5) -> 15
+function yards_to_feet lw_x = lw_x * 3
+
+#like yards_to_miles(5) -> about 0.003
+function yards_to_miles lw_x = lw_x / 1760
+
+#like miles_to_mm(5) -> 8046720
+function miles_to_mm lw_x = lw_x * 1609344
+
+#like miles_to_cm(5) -> 804672
+function miles_to_cm lw_x = lw_x * 160934.4
+
+#like miles_to_m(5) -> 8046.72
+function miles_to_m lw_x = lw_x * 1609.344
+
+#like miles_to_km(5) -> 8.04672
+function miles_to_km lw_x = lw_x * 1.609344
+
+#like miles_to_inches(5) -> 316800
+function miles_to_inches lw_x = lw_x * 63360
+
+#like miles_to_feet(5) -> 26400
+function miles_to_feet lw_x = lw_x * 5280
+
+#like miles_to_yards(5) -> 8800
+function miles_to_yards lw_x = lw_x * 1760
+
+#group Converting: weight
+
+#like mg_to_g(5) -> 0.005
+function mg_to_g lw_x = lw_x / 1000
+
+#like mg_to_kg(5) -> 0.000005
+function mg_to_kg lw_x = lw_x / 1000000
+
+#like mg_to_tonnes(5) -> 0.000000005
+function mg_to_tonnes lw_x = lw_x / 1000000000
+
+#like mg_to_ounces(5) -> about 0
+function mg_to_ounces lw_x = lw_x / 28349.523125
+
+#like mg_to_pounds(5) -> about 0
+function mg_to_pounds lw_x = lw_x / 453592.37
+
+#like mg_to_stone(5) -> about 0
+function mg_to_stone lw_x = lw_x / 6350293.18
+
+#like g_to_mg(5) -> 5000
+function g_to_mg lw_x = lw_x * 1000
+
+#like g_to_kg(5) -> 0.005
+function g_to_kg lw_x = lw_x / 1000
+
+#like g_to_tonnes(5) -> 0.000005
+function g_to_tonnes lw_x = lw_x / 1000000
+
+#like g_to_ounces(5) -> about 0.176
+function g_to_ounces lw_x = lw_x / 28.349523125
+
+#like g_to_pounds(5) -> about 0.011
+function g_to_pounds lw_x = lw_x / 453.59237
+
+#like g_to_stone(5) -> about 0.001
+function g_to_stone lw_x = lw_x / 6350.29318
+
+#like kg_to_mg(5) -> 5000000
+function kg_to_mg lw_x = lw_x * 1000000
+
+#like kg_to_g(5) -> 5000
+function kg_to_g lw_x = lw_x * 1000
+
+#like kg_to_tonnes(5) -> 0.005
+function kg_to_tonnes lw_x = lw_x / 1000
+
+#like kg_to_ounces(5) -> about 176.37
+function kg_to_ounces lw_x = lw_x * 1000 / 28.349523125
+
+#like kg_to_pounds(5) -> about 11.023
+function kg_to_pounds lw_x = lw_x * 1000 / 453.59237
+
+#like kg_to_stone(5) -> about 0.787
+function kg_to_stone lw_x = lw_x / 6.35029318
+
+#like tonnes_to_mg(5) -> 5000000000
+function tonnes_to_mg lw_x = lw_x * 1000000000
+
+#like tonnes_to_g(5) -> 5000000
+function tonnes_to_g lw_x = lw_x * 1000000
+
+#like tonnes_to_kg(5) -> 5000
+function tonnes_to_kg lw_x = lw_x * 1000
+
+#like tonnes_to_ounces(5) -> about 176369.81
+function tonnes_to_ounces lw_x = lw_x * 35273.9619496
+
+#like tonnes_to_pounds(5) -> about 11023.113
+function tonnes_to_pounds lw_x = lw_x * 2204.62262185
+
+#like tonnes_to_stone(5) -> about 787.365
+function tonnes_to_stone lw_x = lw_x * 1000000 / 6350.29318
+
+#like ounces_to_mg(5) -> about 141747.616
+function ounces_to_mg lw_x = lw_x * 28349.523125
+
+#like ounces_to_g(5) -> about 141.748
+function ounces_to_g lw_x = lw_x * 28.349523125
+
+#like ounces_to_kg(5) -> about 0.142
+function ounces_to_kg lw_x = lw_x / 35.2739619496
+
+#like ounces_to_tonnes(5) -> about 0
+function ounces_to_tonnes lw_x = lw_x / 35273.9619496
+
+#like ounces_to_pounds(5) -> 0.3125
+function ounces_to_pounds lw_x = lw_x / 16
+
+#like ounces_to_stone(5) -> about 0.022
+function ounces_to_stone lw_x = lw_x / 224
+
+#like pounds_to_mg(5) -> 2267961.85
+function pounds_to_mg lw_x = lw_x * 453592.37
+
+#like pounds_to_g(5) -> 2267.96185
+function pounds_to_g lw_x = lw_x * 453.59237
+
+#like pounds_to_kg(5) -> 2.26796185
+function pounds_to_kg lw_x = lw_x / 2.20462262185
+
+#like pounds_to_tonnes(5) -> about 0.002
+function pounds_to_tonnes lw_x = lw_x / 2204.62262185
+
+#like pounds_to_ounces(5) -> 80
+function pounds_to_ounces lw_x = lw_x * 16
+
+#like pounds_to_stone(5) -> about 0.357
+function pounds_to_stone lw_x = lw_x / 14
+
+#like stone_to_mg(5) -> 31751465.9
+function stone_to_mg lw_x = lw_x * 6350293.18
+
+#like stone_to_g(5) -> 31751.4659
+function stone_to_g lw_x = lw_x * 6350.29318
+
+#like stone_to_kg(5) -> 31.7514659
+function stone_to_kg lw_x = lw_x * 6.35029318
+
+#like stone_to_tonnes(5) -> 0.0317514659
+function stone_to_tonnes lw_x = lw_x / 157.473044418
+
+#like stone_to_ounces(5) -> 1120
+function stone_to_ounces lw_x = lw_x * 224
+
+#like stone_to_pounds(5) -> 70
+function stone_to_pounds lw_x = lw_x * 14
+
+#group Converting: cooking and liquids
+
+#like ml_to_litres(5) -> 0.005
+function ml_to_litres lw_x = lw_x / 1000
+
+#like ml_to_teaspoons(5) -> 1
+function ml_to_teaspoons lw_x = lw_x / 5
+
+#like ml_to_tablespoons(5) -> about 0.333
+function ml_to_tablespoons lw_x = lw_x / 15
+
+#like ml_to_cups(5) -> 0.02
+function ml_to_cups lw_x = lw_x / 250
+
+#like ml_to_pints(5) -> about 0.011
+function ml_to_pints lw_x = lw_x / 473.176473
+
+#like ml_to_gallons(5) -> about 0.001
+function ml_to_gallons lw_x = lw_x / 3785.411784
+
+#like litres_to_ml(5) -> 5000
+function litres_to_ml lw_x = lw_x * 1000
+
+#like litres_to_teaspoons(5) -> 1000
+function litres_to_teaspoons lw_x = lw_x * 200
+
+#like litres_to_tablespoons(5) -> about 333.333
+function litres_to_tablespoons lw_x = lw_x * 1000 / 15
+
+#like litres_to_cups(5) -> 20
+function litres_to_cups lw_x = lw_x * 4
+
+#like litres_to_pints(5) -> about 10.567
+function litres_to_pints lw_x = lw_x * 1000 / 473.176473
+
+#like litres_to_gallons(5) -> about 1.321
+function litres_to_gallons lw_x = lw_x / 3.785411784
+
+#like teaspoons_to_ml(5) -> 25
+function teaspoons_to_ml lw_x = lw_x * 5
+
+#like teaspoons_to_litres(5) -> 0.025
+function teaspoons_to_litres lw_x = lw_x / 200
+
+#like teaspoons_to_tablespoons(5) -> about 1.667
+function teaspoons_to_tablespoons lw_x = lw_x / 3
+
+#like teaspoons_to_cups(5) -> 0.1
+function teaspoons_to_cups lw_x = lw_x / 50
+
+#like teaspoons_to_pints(5) -> about 0.053
+function teaspoons_to_pints lw_x = lw_x / 94.6352946
+
+#like teaspoons_to_gallons(5) -> about 0.007
+function teaspoons_to_gallons lw_x = lw_x / 757.0823568
+
+#like tablespoons_to_ml(5) -> 75
+function tablespoons_to_ml lw_x = lw_x * 15
+
+#like tablespoons_to_litres(5) -> 0.075
+function tablespoons_to_litres lw_x = lw_x / 66.6666666667
+
+#like tablespoons_to_teaspoons(5) -> 15
+function tablespoons_to_teaspoons lw_x = lw_x * 3
+
+#like tablespoons_to_cups(5) -> 0.3
+function tablespoons_to_cups lw_x = lw_x / 16.6666666667
+
+#like tablespoons_to_pints(5) -> about 0.159
+function tablespoons_to_pints lw_x = lw_x / 31.5450982
+
+#like tablespoons_to_gallons(5) -> about 0.02
+function tablespoons_to_gallons lw_x = lw_x / 252.3607856
+
+#like cups_to_ml(5) -> 1250
+function cups_to_ml lw_x = lw_x * 250
+
+#like cups_to_litres(5) -> 1.25
+function cups_to_litres lw_x = lw_x / 4
+
+#like cups_to_teaspoons(5) -> 250
+function cups_to_teaspoons lw_x = lw_x * 50
+
+#like cups_to_tablespoons(5) -> about 83.333
+function cups_to_tablespoons lw_x = lw_x * 250 / 15
+
+#like cups_to_pints(5) -> about 2.642
+function cups_to_pints lw_x = lw_x / 1.892705892
+
+#like cups_to_gallons(5) -> about 0.33
+function cups_to_gallons lw_x = lw_x / 15.141647136
+
+#like pints_to_ml(5) -> 2365.882365
+function pints_to_ml lw_x = lw_x * 473.176473
+
+#like pints_to_litres(5) -> 2.365882365
+function pints_to_litres lw_x = lw_x / 2.11337641887
+
+#like pints_to_teaspoons(5) -> 473.176473
+function pints_to_teaspoons lw_x = lw_x * 94.6352946
+
+#like pints_to_tablespoons(5) -> 157.725491
+function pints_to_tablespoons lw_x = lw_x * 31.5450982
+
+#like pints_to_cups(5) -> 9.46352946
+function pints_to_cups lw_x = lw_x * 1.892705892
+
+#like pints_to_gallons(5) -> 0.625
+function pints_to_gallons lw_x = lw_x / 8
+
+#like gallons_to_ml(5) -> 18927.05892
+function gallons_to_ml lw_x = lw_x * 3785.411784
+
+#like gallons_to_litres(5) -> 18.92705892
+function gallons_to_litres lw_x = lw_x * 3.785411784
+
+#like gallons_to_teaspoons(5) -> 3785.411784
+function gallons_to_teaspoons lw_x = lw_x * 757.0823568
+
+#like gallons_to_tablespoons(5) -> 1261.803928
+function gallons_to_tablespoons lw_x = lw_x * 252.3607856
+
+#like gallons_to_cups(5) -> 75.70823568
+function gallons_to_cups lw_x = lw_x * 15.141647136
+
+#like gallons_to_pints(5) -> 40
+function gallons_to_pints lw_x = lw_x * 8
+
+#group Converting: lengths of time
+
+#like seconds_to_minutes(5) -> about 0.083
+function seconds_to_minutes lw_x = lw_x / 60
+
+#like seconds_to_hours(5) -> about 0.001
+function seconds_to_hours lw_x = lw_x / 3600
+
+#like seconds_to_days(5) -> about 0
+function seconds_to_days lw_x = lw_x / 86400
+
+#like seconds_to_weeks(5) -> about 0
+function seconds_to_weeks lw_x = lw_x / 604800
+
+#like seconds_to_years(5) -> about 0
+function seconds_to_years lw_x = lw_x / 31536000
+
+#like minutes_to_seconds(5) -> 300
+function minutes_to_seconds lw_x = lw_x * 60
+
+#like minutes_to_hours(5) -> about 0.083
+function minutes_to_hours lw_x = lw_x / 60
+
+#like minutes_to_days(5) -> about 0.003
+function minutes_to_days lw_x = lw_x / 1440
+
+#like minutes_to_weeks(5) -> about 0
+function minutes_to_weeks lw_x = lw_x / 10080
+
+#like minutes_to_years(5) -> about 0
+function minutes_to_years lw_x = lw_x / 525600
+
+#like hours_to_seconds(5) -> 18000
+function hours_to_seconds lw_x = lw_x * 3600
+
+#like hours_to_minutes(5) -> 300
+function hours_to_minutes lw_x = lw_x * 60
+
+#like hours_to_days(5) -> about 0.208
+function hours_to_days lw_x = lw_x / 24
+
+#like hours_to_weeks(5) -> about 0.03
+function hours_to_weeks lw_x = lw_x / 168
+
+#like hours_to_years(5) -> about 0.001
+function hours_to_years lw_x = lw_x / 8760
+
+#like days_to_seconds(5) -> 432000
+function days_to_seconds lw_x = lw_x * 86400
+
+#like days_to_minutes(5) -> 7200
+function days_to_minutes lw_x = lw_x * 1440
+
+#like days_to_hours(5) -> 120
+function days_to_hours lw_x = lw_x * 24
+
+#like days_to_weeks(5) -> about 0.714
+function days_to_weeks lw_x = lw_x / 7
+
+#like days_to_years(5) -> about 0.014
+function days_to_years lw_x = lw_x / 365
+
+#like weeks_to_seconds(5) -> 3024000
+function weeks_to_seconds lw_x = lw_x * 604800
+
+#like weeks_to_minutes(5) -> 50400
+function weeks_to_minutes lw_x = lw_x * 10080
+
+#like weeks_to_hours(5) -> 840
+function weeks_to_hours lw_x = lw_x * 168
+
+#like weeks_to_days(5) -> 35
+function weeks_to_days lw_x = lw_x * 7
+
+#like weeks_to_years(5) -> about 0.096
+function weeks_to_years lw_x = lw_x / 52.1428571429
+
+#like years_to_seconds(5) -> 157680000
+function years_to_seconds lw_x = lw_x * 31536000
+
+#like years_to_minutes(5) -> 2628000
+function years_to_minutes lw_x = lw_x * 525600
+
+#like years_to_hours(5) -> 43800
+function years_to_hours lw_x = lw_x * 8760
+
+#like years_to_days(5) -> 1825
+function years_to_days lw_x = lw_x * 365
+
+#like years_to_weeks(5) -> about 260.714
+function years_to_weeks lw_x = lw_x * 31536000 / 604800
+
+#group Converting: area
+
+#like sqfeet_to_sqmetres(5) -> 0.4645152
+function sqfeet_to_sqmetres lw_x = lw_x / 10.7639104167
+
+#like sqfeet_to_acres(5) -> about 0
+function sqfeet_to_acres lw_x = lw_x / 43560
+
+#like sqfeet_to_hectares(5) -> about 0
+function sqfeet_to_hectares lw_x = lw_x / 107639.104167
+
+#like sqfeet_to_sqkm(5) -> about 0
+function sqfeet_to_sqkm lw_x = lw_x / 10763910.4167
+
+#like sqfeet_to_sqmiles(5) -> about 0
+function sqfeet_to_sqmiles lw_x = lw_x / 27878400
+
+#like sqmetres_to_sqfeet(5) -> about 53.82
+function sqmetres_to_sqfeet lw_x = lw_x * 1 / 0.09290304
+
+#like sqmetres_to_acres(5) -> about 0.001
+function sqmetres_to_acres lw_x = lw_x / 4046.8564224
+
+#like sqmetres_to_hectares(5) -> 0.0005
+function sqmetres_to_hectares lw_x = lw_x / 10000
+
+#like sqmetres_to_sqkm(5) -> 0.000005
+function sqmetres_to_sqkm lw_x = lw_x / 1000000
+
+#like sqmetres_to_sqmiles(5) -> about 0
+function sqmetres_to_sqmiles lw_x = lw_x / 2589988.11034
+
+#like acres_to_sqfeet(5) -> 217800
+function acres_to_sqfeet lw_x = lw_x * 43560
+
+#like acres_to_sqmetres(5) -> 20234.282112
+function acres_to_sqmetres lw_x = lw_x * 4046.8564224
+
+#like acres_to_hectares(5) -> 2.0234282112
+function acres_to_hectares lw_x = lw_x / 2.47105381467
+
+#like acres_to_sqkm(5) -> about 0.02
+function acres_to_sqkm lw_x = lw_x / 247.105381467
+
+#like acres_to_sqmiles(5) -> 0.0078125
+function acres_to_sqmiles lw_x = lw_x / 640
+
+#like hectares_to_sqfeet(5) -> about 538195.521
+function hectares_to_sqfeet lw_x = lw_x * 107639.104167
+
+#like hectares_to_sqmetres(5) -> 50000
+function hectares_to_sqmetres lw_x = lw_x * 10000
+
+#like hectares_to_acres(5) -> about 12.355
+function hectares_to_acres lw_x = lw_x * 10000 / 4046.8564224
+
+#like hectares_to_sqkm(5) -> 0.05
+function hectares_to_sqkm lw_x = lw_x / 100
+
+#like hectares_to_sqmiles(5) -> about 0.019
+function hectares_to_sqmiles lw_x = lw_x / 258.998811034
+
+#like sqkm_to_sqfeet(5) -> about 53819552.083
+function sqkm_to_sqfeet lw_x = lw_x * 10763910.4167
+
+#like sqkm_to_sqmetres(5) -> 5000000
+function sqkm_to_sqmetres lw_x = lw_x * 1000000
+
+#like sqkm_to_acres(5) -> about 1235.527
+function sqkm_to_acres lw_x = lw_x * 247.105381467
+
+#like sqkm_to_hectares(5) -> 500
+function sqkm_to_hectares lw_x = lw_x * 100
+
+#like sqkm_to_sqmiles(5) -> about 1.931
+function sqkm_to_sqmiles lw_x = lw_x / 2.58998811034
+
+#like sqmiles_to_sqfeet(5) -> 139392000
+function sqmiles_to_sqfeet lw_x = lw_x * 27878400
+
+#like sqmiles_to_sqmetres(5) -> about 12949940.552
+function sqmiles_to_sqmetres lw_x = lw_x * 2589988.11034
+
+#like sqmiles_to_acres(5) -> 3200
+function sqmiles_to_acres lw_x = lw_x * 640
+
+#like sqmiles_to_hectares(5) -> about 1294.994
+function sqmiles_to_hectares lw_x = lw_x * 2589988.11034 / 10000
+
+#like sqmiles_to_sqkm(5) -> about 12.95
+function sqmiles_to_sqkm lw_x = lw_x * 2589988.11034 / 1000000
+
+#group Converting: speed
+
+#like kmh_to_mph(5) -> about 3.107
+function kmh_to_mph lw_x = lw_x / 1.609344
+
+#like kmh_to_mps(5) -> about 1.389
+function kmh_to_mps lw_x = lw_x / 3.6
+
+#like kmh_to_knots(5) -> about 2.7
+function kmh_to_knots lw_x = lw_x / 1.852
+
+#like mph_to_kmh(5) -> 8.04672
+function mph_to_kmh lw_x = lw_x * 1.609344
+
+#like mph_to_mps(5) -> 2.2352
+function mph_to_mps lw_x = lw_x / 2.23693629205
+
+#like mph_to_knots(5) -> 4.3448812095
+function mph_to_knots lw_x = lw_x / 1.15077944802
+
+#like mps_to_kmh(5) -> 18
+function mps_to_kmh lw_x = lw_x * 3.6
+
+#like mps_to_mph(5) -> about 11.185
+function mps_to_mph lw_x = lw_x * 1 / 0.44704
+
+#like mps_to_knots(5) -> 9.7192224622
+function mps_to_knots lw_x = lw_x * 1 / 0.514444444444
+
+#like knots_to_kmh(5) -> 9.26
+function knots_to_kmh lw_x = lw_x * 1.852
+
+#like knots_to_mph(5) -> about 5.754
+function knots_to_mph lw_x = lw_x * 0.514444444444 / 0.44704
+
+#like knots_to_mps(5) -> about 2.572
+function knots_to_mps lw_x = lw_x / 1.94384449244
+
+#group Converting: computer sizes
+
+#like bytes_to_kb(5) -> 0.0048828125
+function bytes_to_kb lw_x = lw_x / 1024
+
+#like bytes_to_mb(5) -> about 0
+function bytes_to_mb lw_x = lw_x / 1048576
+
+#like bytes_to_gb(5) -> about 0
+function bytes_to_gb lw_x = lw_x / 1073741824
+
+#like bytes_to_tb(5) -> about 0
+function bytes_to_tb lw_x = lw_x / 1099511627776
+
+#like kb_to_bytes(5) -> 5120
+function kb_to_bytes lw_x = lw_x * 1024
+
+#like kb_to_mb(5) -> 0.0048828125
+function kb_to_mb lw_x = lw_x / 1024
+
+#like kb_to_gb(5) -> about 0
+function kb_to_gb lw_x = lw_x / 1048576
+
+#like kb_to_tb(5) -> about 0
+function kb_to_tb lw_x = lw_x / 1073741824
+
+#like mb_to_bytes(5) -> 5242880
+function mb_to_bytes lw_x = lw_x * 1048576
+
+#like mb_to_kb(5) -> 5120
+function mb_to_kb lw_x = lw_x * 1024
+
+#like mb_to_gb(5) -> 0.0048828125
+function mb_to_gb lw_x = lw_x / 1024
+
+#like mb_to_tb(5) -> about 0
+function mb_to_tb lw_x = lw_x / 1048576
+
+#like gb_to_bytes(5) -> 5368709120
+function gb_to_bytes lw_x = lw_x * 1073741824
+
+#like gb_to_kb(5) -> 5242880
+function gb_to_kb lw_x = lw_x * 1048576
+
+#like gb_to_mb(5) -> 5120
+function gb_to_mb lw_x = lw_x * 1024
+
+#like gb_to_tb(5) -> 0.0048828125
+function gb_to_tb lw_x = lw_x / 1024
+
+#like tb_to_bytes(5) -> about 5497558138880
+function tb_to_bytes lw_x = lw_x * 1099511627776
+
+#like tb_to_kb(5) -> 5368709120
+function tb_to_kb lw_x = lw_x * 1073741824
+
+#like tb_to_mb(5) -> 5242880
+function tb_to_mb lw_x = lw_x * 1048576
+
+#like tb_to_gb(5) -> 5120
+function tb_to_gb lw_x = lw_x * 1024
+
+#group Converting: pressure
+
+#like pascals_to_psi(5) -> about 0.001
+function pascals_to_psi lw_x = lw_x / 6894.75729317
+
+#like pascals_to_bar(5) -> 0.00005
+function pascals_to_bar lw_x = lw_x / 100000
+
+#like pascals_to_atm(5) -> about 0
+function pascals_to_atm lw_x = lw_x / 101325
+
+#like psi_to_pascals(5) -> about 34473.786
+function psi_to_pascals lw_x = lw_x * 6894.75729317
+
+#like psi_to_bar(5) -> about 0.345
+function psi_to_bar lw_x = lw_x / 14.503773773
+
+#like psi_to_atm(5) -> about 0.34
+function psi_to_atm lw_x = lw_x / 14.6959487755
+
+#like bar_to_pascals(5) -> 500000
+function bar_to_pascals lw_x = lw_x * 100000
+
+#like bar_to_psi(5) -> about 72.519
+function bar_to_psi lw_x = lw_x * 100000 / 6894.75729317
+
+#like bar_to_atm(5) -> about 4.935
+function bar_to_atm lw_x = lw_x / 1.01325
+
+#like atm_to_pascals(5) -> 506625
+function atm_to_pascals lw_x = lw_x * 101325
+
+#like atm_to_psi(5) -> about 73.48
+function atm_to_psi lw_x = lw_x * 101325 / 6894.75729317
+
+#like atm_to_bar(5) -> 5.06625
+function atm_to_bar lw_x = lw_x * 1.01325
+
+#group Converting: energy
+
+#like joules_to_calories(5) -> about 0.001
+function joules_to_calories lw_x = lw_x / 4184
+
+#like joules_to_kwh(5) -> about 0
+function joules_to_kwh lw_x = lw_x / 3600000
+
+#like calories_to_joules(5) -> 20920
+function calories_to_joules lw_x = lw_x * 4184
+
+#like calories_to_kwh(5) -> about 0.006
+function calories_to_kwh lw_x = lw_x / 860.420650096
+
+#like kwh_to_joules(5) -> 18000000
+function kwh_to_joules lw_x = lw_x * 3600000
+
+#like kwh_to_calories(5) -> about 4302.103
+function kwh_to_calories lw_x = lw_x * 860.420650096
+
+#group Converting: temperature
+
+#like celsius_to_fahrenheit(100) -> 212
+function celsius_to_fahrenheit lw_x = lw_x * 9 / 5 + 32
+
+#like fahrenheit_to_celsius(212) -> 100
+function fahrenheit_to_celsius lw_x = (lw_x - 32) * 5 / 9
+
+#like celsius_to_kelvin(0) -> 273.15
+function celsius_to_kelvin lw_x = lw_x + 273.15
+
+#like kelvin_to_celsius(273.15) -> 0
+function kelvin_to_celsius lw_x = lw_x - 273.15
+
+#like fahrenheit_to_kelvin(32) -> 273.15
+function fahrenheit_to_kelvin lw_x = (lw_x - 32) * 5 / 9 + 273.15
+
+#like kelvin_to_fahrenheit(273.15) -> 32
+function kelvin_to_fahrenheit lw_x = (lw_x - 273.15) * 9 / 5 + 32
+
+#group Converting: angles
+
+#like degrees_to_radians(180) -> 3.141592654
+function degrees_to_radians lw_x = lw_x * 3.141592653589793 / 180
+
+#like radians_to_degrees(3.141592653589793) -> 180
+function radians_to_degrees lw_x = lw_x * 180 / 3.141592653589793

@@ -1,0 +1,42 @@
+# Functions from C, C++ and Rust files, used like Lakerek's own
+import "fast.c"
+import "fast.cpp"
+import "fast.rs"
+
+test "C"
+  expect helper(4) = 7
+  expect hypot2(3, 4) = 5
+  expect add_up([1, 2, 3]) = 6
+  n = [3, 1, 2]
+  sort_ints n
+  expect n = [1, 2, 3]
+  double_all n
+  expect n = [2, 4, 6]
+  expect shout("hello") = "HELLO"
+  expect is_even_c(4)
+  expect not is_even_c(-3)
+  expect wrap(4294967295) = 0
+  expect helper(-10) = -7
+end test
+
+test "C++"
+  expect backwards_cpp("abc") = "cba"
+  expect squares_cpp(4) = [1, 4, 9, 16]
+  n = [3, 1, 2]
+  sort_cpp n
+  expect n = [1, 2, 3]
+  expect total_cpp(n) = 6
+  expect count_ups(3) = 3
+  expect count_ups(2) = 5
+  expect from_c_block(5, 4) = 20
+end test
+
+test "Rust"
+  expect collatz_steps(27) = 111
+  expect initials_rs("ada king lovelace") = "akl"
+  n = [1, 2]
+  scale_rs n, 10
+  expect n = [10, 20]
+  expect longer_rs(["a", "abc", "abcd"], 2) = ["abc", "abcd"]
+  expect is_big(101)
+end test

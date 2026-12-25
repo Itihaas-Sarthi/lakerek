@@ -1,0 +1,179 @@
+# lists inside lists, places deep inside things, and the words that work on whole lists
+
+thing player has name, score, bag
+thing friend has name, score, bag
+thing item_kind has name, uses
+
+function board_line b, y =
+  row = ""
+  loop length(b)
+    row = row + b[count][y]
+  end loop
+  return row
+end function
+
+function fill_up l =
+  add 1 to l
+  add 2 to l
+end function
+
+function evens n =
+  if n < 2, return []
+  return only(each(n, count), item % 2 = 0)
+end function
+
+test "a grid"
+  g = grid(3, 2, 0)
+  g[2][1] = 5
+  g 3 2 = 7
+  x = 1
+  y = 2
+  g x y = 9
+  g[x][y] += 1
+  expect g = [[0, 10], [5, 0], [0, 7]]
+  expect g[2][1] = 5
+  expect g x y = 10
+  expect g 3 2 = 7
+  expect length(g) = 3
+end test
+
+test "text grid"
+  b = grid(3, 3, ".")
+  b[2][2] = "x"
+  expect board_line(b, 2) = ".x."
+  expect board_line(b, 1) = "..."
+end test
+
+test "things hold lists"
+  p = player("Sam", 3, [])
+  add item_kind("sword", 5) to p.bag
+  add item_kind("map", 1) to p.bag
+  p.bag[1].uses -= 2
+  p.bag[2].name = "old map"
+  expect p.bag[1].uses = 3
+  expect p.bag[2].name = "old map"
+  expect length(p.bag) = 2
+  remove p.bag[1] from p.bag
+  expect length(p.bag) = 1
+end test
+
+test "a dictionary of lists"
+  d = dictionary("fruit", ["apple"], "veg", [])
+  add "pear" to d["fruit"]
+  add "leek" to d["veg"]
+  d["nuts"] = ["almond"]
+  expect d["fruit"] = ["apple", "pear"]
+  expect d["veg"][1] = "leek"
+  expect length(d) = 3
+end test
+
+test "naming what a loop goes through"
+  total = 0
+  loop a in [1, 2, 3]
+    loop c in [1, 2]
+      total += a * 10 + c
+    end loop
+  end loop
+  expect total = 129
+  names = ""
+  team = [friend("Sam", 1, ["x"]), friend("Jo", 2, ["y", "z"])]
+  loop p in team
+    loop thing_in in p.bag
+      names = names + p.name + thing_in + " "
+    end loop
+    p.score = p.score * 10
+  end loop
+  expect names = "Samx Joy Joz "
+  expect sum(each(team, item.score)) = 30
+end test
+
+test "only and each"
+  nums = [4, 9, 2, 7]
+  expect only(nums, item > 3) = [4, 9, 7]
+  expect each(nums, item * 2) = [8, 18, 4, 14]
+  expect each(4, count * count) = [1, 4, 9, 16]
+  expect length(only(nums, item > 100)) = 0
+  expect every(nums, item > 1)
+  expect not some(nums, item = 5)
+  expect only(each(nums, item + count), item % 2 = 1) = [5, 11, 5, 11]
+end test
+
+test "sort by"
+  team = [friend("Sam", 3, [""]), friend("Alex", 9, [""]), friend("Jo", 5, [""])]
+  sort team by item.score down
+  expect join(each(team, item.name), " ") = "Alex Jo Sam"
+  sort team by item.name
+  expect join(each(team, item.name), " ") = "Alex Jo Sam"
+  words = ["pear", "fig", "banana"]
+  sort words by length(item)
+  expect words = ["fig", "pear", "banana"]
+end test
+
+test "take, insert and copy"
+  l = ["a", "b", "c"]
+  expect take(l, 2) = "b"
+  insert(l, 1, "z")
+  expect l = ["z", "a", "c"]
+  m = copy(l)
+  add "q" to m
+  expect length(l) = 3
+  g = grid(2, 2, 1)
+  h = copy(g)
+  h[1][1] = 50
+  expect g[1][1] = 1
+  p = friend("Sam", 1, ["x"])
+  q = copy(p)
+  q.name = "Jo"
+  add "y" to q.bag
+  expect p.name = "Sam"
+  expect length(p.bag) = 1
+end test
+
+test "an empty list learns what a function puts in it"
+  e = []
+  fill_up e
+  expect e = [1, 2]
+  expect evens(6) = [2, 4, 6]
+  expect evens(1) = []
+end test
+
+test "lists compared and searched by what's inside"
+  g = [[1, 2], [3, 4]]
+  expect g has [3, 4]
+  expect not (g has [4, 3])
+  expect find(g, [3, 4]) = 2
+  expect length(unique([[1], [1], [2]])) = 2
+  remove [1, 2] from g
+  expect g = [[3, 4]]
+end test
+
+test "small words"
+  expect round(3.14159, 2) = 3.14
+  expect round(2.5) = 3
+  expect round(1.005, 2) = 1.01
+  expect code("A") = 65
+  expect letter(97) = "a"
+  expect length(today()) = 10
+  expect round(tan(45), 6) = 1
+end test
+
+print("run me with  lakerek test")
+
+test "+= picks its place once"
+  g = grid(3, 3, 0)
+  loop 60
+    g[random(1, 3)][random(1, 3)] += 1
+  end loop
+  expect sum(each(g, sum(item))) = 60
+  bags = dictionary("a", 0, "b", 0, "c", 0)
+  loop 30
+    bags[pick(["a", "b", "c"])] += 2
+  end loop
+  expect sum(each(keys(bags), bags[item])) = 60
+end test
+
+test "colours are values"
+  tint = red
+  expect tint = "red"
+  expect length([red, blue, darkgreen]) = 3
+end test

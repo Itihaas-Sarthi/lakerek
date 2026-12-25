@@ -107,7 +107,7 @@ pub struct Report {
 pub fn walk(e: &Expr, f: &mut dyn FnMut(&Expr)) {
     f(e);
     match e {
-        Expr::Bin(_, a, b) | Expr::Index(a, b) | Expr::Quant(_, a, b) => {
+        Expr::Bin(_, a, b) | Expr::Index(a, b) | Expr::Quant(_, a, b) | Expr::Each(_, a, b) => {
             walk(a, f);
             walk(b, f);
         }
@@ -131,7 +131,8 @@ pub fn walk_b(b: &[St], fs: &mut dyn FnMut(&St), fe: &mut dyn FnMut(&Expr, bool)
         match &st.s {
             S::Assign(_, e) | S::Do(e) | S::Add(e, _) | S::Remove(e, _) | S::SetField(_, _, e) | S::Expect(e) | S::Start(e) | S::Needs(e) | S::Promise(e) | S::Always(e) | S::Shrinks(e) | S::Prove(e) => walk(e, &mut |x| fe(x, spec)),
             S::Break(Some(e)) | S::Skip(Some(e)) | S::Return(Some(e)) => walk(e, &mut |x| fe(x, false)),
-            S::SetItem(_, a, b) => {
+            S::Live(_, e) => walk(e, &mut |x| fe(x, spec)),
+            S::SetItem(_, a, b) | S::Put(a, b) | S::AddAt(a, b, _) | S::SortBy(a, b, _) | S::Leave(a, b) => {
                 walk(a, &mut |x| fe(x, false));
                 walk(b, &mut |x| fe(x, false));
             }
@@ -171,6 +172,7 @@ fn sub(e: &Expr, f: &dyn Fn(&Expr) -> Option<Expr>) -> Expr {
         Expr::Bin(o, a, b) => Expr::Bin(o, s(a), s(b)),
         Expr::Index(a, b) => Expr::Index(s(a), s(b)),
         Expr::Quant(q, a, b) => Expr::Quant(*q, s(a), s(b)),
+        Expr::Each(q, a, b) => Expr::Each(*q, s(a), s(b)),
         Expr::Not(a) => Expr::Not(s(a)),
         Expr::Neg(a) => Expr::Neg(s(a)),
         Expr::Call(n, v) => Expr::Call(n.clone(), v.iter().map(|x| sub(x, f)).collect()),
@@ -213,6 +215,7 @@ fn list_kind(e: E) -> Option<Sort> {
         E::Text => Some(Sort::Text),
         E::Bool => Some(Sort::Bool),
         E::Thing(t) => Some(Sort::Thing(t)),
+        E::Of(_) => None,
     }
 }
 
@@ -461,6 +464,7 @@ impl Pv {
                     _ => unreachable!(),
                 }
             }
+            Expr::Each(pick, ..) => return self.hard(format!("I can't follow `{}` yet", if *pick { "only" } else { "each" }), "use a loop that adds to a new list instead."),
             Expr::Quant(all, r, body) => {
                 let r = self.ev(r, s, code, false)?;
                 let (hi, list) = match r {
@@ -1225,6 +1229,10 @@ impl Pv {
             }
             S::Loop(c, body) => return self.exec_loop(line, c.as_ref(), body, s),
             S::Ui(..) => return self.hard("pages can't be followed", "keep the page outside functions that make promises."),
+            S::Put(..) | S::AddAt(..) => return self.hard("I can only follow changes to a list or thing by its own name", "put the inner list or thing in a function of its own."),
+            S::SortBy(..) => return self.hard("I can't follow  sort ... by", "use  sort(nums)  on a list of numbers, or keep this outside functions that make promises."),
+            S::Name(n) => return self.hard(format!("I can't follow a named loop yet (`{}`)", n), "use  loop nums  with  item  and  count  here."),
+            S::Live(..) | S::Leave(..) => return self.hard("Other people can change shared values at any moment", "keep this outside functions that make promises."),
             S::Skip(_) => return self.hard("I can't follow `skip` in a proof yet", "put the rest of the loop inside an  if  instead."),
             S::Try(..) => return self.hard("I can't follow  try  blocks", "a proven function never has problems, so take out the try."),
             S::Start(_) | S::WaitAll => return self.hard("things running at the same time can't be followed", "use `start` outside functions that make promises."),
@@ -1253,7 +1261,7 @@ impl Pv {
                         }
                     }
                 },
-                S::Try(..) | S::Start(_) | S::WaitAll | S::Ui(..) | S::Import(..) => all = true,
+                S::Try(..) | S::Start(_) | S::WaitAll | S::Ui(..) | S::Import(..) | S::Put(..) | S::AddAt(..) | S::SortBy(..) | S::Name(_) | S::Live(..) | S::Leave(..) => all = true,
                 _ => {}
             },
             &mut |e, spec| {
@@ -1261,7 +1269,7 @@ impl Pv {
                     return;
                 }
                 if let Expr::Call(n, a) = e {
-                    if let (true, Some(Expr::Var(l))) = (n == "sort" || n == "reverse" || n == "shuffle", a.first()) {
+                    if let (true, Some(Expr::Var(l))) = (["sort", "reverse", "shuffle", "take", "insert"].contains(&n.as_str()), a.first()) {
                         v.borrow_mut().insert(l.clone());
                     }
                     // making a thing gives its parts a value
@@ -1970,6 +1978,7 @@ pub fn show_expr(e: &Expr) -> String {
         Expr::Dot(o, n, Some(v)) => format!("{}.{}({})", show_expr(o), n, v.iter().map(show_expr).collect::<Vec<_>>().join(", ")),
         Expr::Index(a, b) => format!("{} {}", show_expr(a), if lvl(b) < 8 { format!("({})", show_expr(b)) } else { show_expr(b) }),
         Expr::Quant(all, r, b) => format!("{}({}, {})", if *all { "every" } else { "some" }, show_expr(r), show_expr(b)),
+        Expr::Each(pick, r, b) => format!("{}({}, {})", if *pick { "only" } else { "each" }, show_expr(r), show_expr(b)),
     }
 }
 
@@ -2004,7 +2013,7 @@ fn one_name_each(f: &Fun, funs: &HashMap<String, Rc<Fun>>, main: bool) -> R<()> 
                     return;
                 }
                 if let Expr::Call(n, a) = e {
-                    if let (true, Some(Expr::Var(l))) = (n == "sort" || n == "reverse" || n == "shuffle", a.first()) {
+                    if let (true, Some(Expr::Var(l))) = (["sort", "reverse", "shuffle", "take", "insert"].contains(&n.as_str()), a.first()) {
                         ch.borrow_mut().insert(l.clone());
                     }
                 }
@@ -2166,7 +2175,7 @@ fn build(i: &Input) -> World {
         let mut sorts = Vec::new();
         walk_b(&f.body, &mut |_| {}, &mut |e, _| {
             if let Expr::Call(c, a) = e {
-                if let ("sort" | "reverse" | "shuffle", Some(Expr::Var(l))) = (c.as_str(), a.first()) {
+                if let ("sort" | "reverse" | "shuffle" | "take" | "insert", Some(Expr::Var(l))) = (c.as_str(), a.first()) {
                     sorts.push(l.clone());
                 }
             }

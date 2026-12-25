@@ -44,6 +44,7 @@ body.lak-page[data-theme=dark]{--bg:#171513;--card:#221f1c;--ink:#f3eee8;--soft:
 @media (prefers-reduced-motion:reduce){#page i{transition:none!important}}
 .lak-page #out{color:var(--ink);width:min(680px,100% - 32px)}
 .lak-page #out:empty{display:none}
+#lak-off{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#ffb020;color:#111;padding:10px 16px;border-radius:8px;z-index:9;font-weight:600}
 
 #page .ui-theme,#page .ui-app{display:none}
 #page .ui-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:14px;align-items:stretch}

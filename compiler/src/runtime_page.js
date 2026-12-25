@@ -7,15 +7,20 @@ function $ui(kind, props) {
   $vs[$vs.length - 1].push(v);
   return v;
 }
-function $open(kind, props) { const v = $ui(kind, props); v.kids = []; $vs.push(v.kids); }
-function $close() { $vs.pop(); }
-const $TAG = { text: "p", title: "h1", button: "button", input: "label", checkbox: "label", slider: "label", choose: "label", picture: "img", link: "a", row: "div", column: "div", card: "div", gap: "div", chart: "figure", progress: "div", grid: "div", tabs: "nav", model: "div", theme: "div", app: "div" };
-async function $makePage(title, fn) {
+function $open(kind, props) { const v = $ui(kind, props); v.kids = []; $vs.push(v.kids); $tags.push(v); }
+function $close() { $vs.pop(); $tags.pop(); }
+const $TAG = { text: "p", title: "h1", button: "button", input: "label", checkbox: "label", slider: "label", choose: "label", picture: "img", link: "a", row: "div", column: "div", card: "div", gap: "div", chart: "figure", progress: "div", grid: "div", tabs: "nav", model: "div", theme: "div", app: "div", robot_check: "div" };
+async function $makePage(title, fn, about) {
+  if (globalThis.$PRE) return $PRE.done(title, about, async () => { const root = []; $vs = [root]; $tags = []; await fn(); $vs = null; return root; });
   if (title) document.title = title;
-  document.body.classList.add("lak-page");
-  $pageEl = document.createElement("main");
-  $pageEl.id = "page";
-  document.body.insertBefore($pageEl, document.body.firstChild);
+  if (about) $head("<meta name=\"description\" content=\"" + $esc(about) + "\">");
+  $pageEl = document.getElementById("page");
+  if (!$pageEl) {
+    if (!globalThis.$SITE) document.body.classList.add("lak-page");
+    $pageEl = document.createElement("main");
+    $pageEl.id = "page";
+    document.body.insertBefore($pageEl, document.body.firstChild);
+  }
   $page = fn;
   await $draw();
 }
@@ -29,6 +34,7 @@ async function $draw() {
       $again = false;
       const root = [];
       $vs = [root];
+      $tags = [];
       const d = $cs.length;
       await $page();
       $cs.length = d;
@@ -39,7 +45,10 @@ async function $draw() {
 function $patch(parent, list) {
   list.forEach((v, i) => {
     let el = parent.childNodes[i];
-    if (!el || el.$kind !== v.kind) {
+    const kind = $key(v);
+    // the page's HTML may already be there, made before anyone asked for it: keep it, and bring it to life
+    if (el && el.$kind === undefined && (v.kind === "drawing" ? el.localName === "svg" : (v.kind === "tag" || v.kind === "field") && (el.nodeType === 3 ? "" : el.localName) === $sel(v.props.sel).tag)) { el.$kind = kind; el.$adopted = true; }
+    if (!el || el.$kind !== kind) {
       const made = $make(v);
       if (el) parent.replaceChild(made, el); else parent.appendChild(made);
       el = made;
@@ -51,9 +60,10 @@ function $patch(parent, list) {
 }
 // runs your code after a click or typing, then redraws
 async function $do(fn) {
-  try { $last = performance.now(); await fn(); await $draw(); flushOut(); } catch (e) { if (e !== $HALT) showProblem(e); }
+  try { $last = performance.now(); if ($live) await $liveDo(fn); else { await fn(); await $draw(); } flushOut(); } catch (e) { if (e !== $HALT) showProblem(e); }
 }
 function $make(v) {
+  if (v.kind === "tag" || v.kind === "field" || v.kind === "drawing") return Object.assign($siteMake(v), { $kind: $key(v) });
   const el = document.createElement($TAG[v.kind]);
   el.$kind = v.kind;
   const field = (tag, type) => {
@@ -64,7 +74,7 @@ function $make(v) {
     return box;
   };
   const p = () => el.$p;
-  if (v.kind === "model") $modelMake(el);
+  if (v.kind === "model") v.props.wire ? $wireMake(el) : $modelMake(el);
   else if (v.kind === "app") $appSetup(v.props);
   else if (v.kind === "tabs") el.addEventListener("click", e => {
     const i = [...el.childNodes].indexOf(e.target.closest("button"));
@@ -128,7 +138,28 @@ function $theme(p, col) {
   if (c) { b.style.setProperty("--go", "rgb(" + c.join(",") + ")"); b.style.setProperty("--go-ink", c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114 > 125 ? "#17110c" : "#fff"); }
 }
 const $set = (o, k, x) => { if (o[k] !== x) o[k] = x; };
+// Cloudflare's robot check. Its answer works once, so setting the variable back to "" asks for a new one
+let $robots = null;
+function $robot(el, p) {
+  const put = t => $do(() => el.$p.set(t));
+  if (el.$id !== undefined && el.$id !== null) {
+    if (el.$had && p.get() === "") { el.$had = false; turnstile.reset(el.$id); }
+    return;
+  }
+  if (el.$id === null || !p.text) return;
+  el.$id = null;
+  $robots ||= new Promise((ok, no) => {
+    const s = document.createElement("script");
+    s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    s.onload = ok; s.onerror = no;
+    document.head.appendChild(s);
+  });
+  $robots.then(() => {
+    el.$id = turnstile.render(el, { sitekey: p.text, callback: t => { el.$had = true; put(t); }, "expired-callback": () => put("") });
+  }, () => { el.textContent = "The robot check couldn't load. Check your internet, then reload the page."; });
+}
 function $update(el, v) {
+  if (v.kind === "tag" || v.kind === "field" || v.kind === "drawing") return $siteUpdate(el, v);
   const p = el.$p = v.props;
   const look = p.look || [];
   $set(el, "className", ["ui-" + v.kind, ...look.filter(x => $LOOK[x]).map(x => "is-" + x)].join(" "));
@@ -141,8 +172,9 @@ function $update(el, v) {
   }
   if ($BARS[v.kind]) el.style.setProperty("--bar", col && COLS[col] ? "rgb(" + COLS[col].join(",") + ")" : "var(--go)");
   if (v.kind === "chart") $chart(el, p);
-  else if (v.kind === "model") $modelShow(el, p);
+  else if (v.kind === "model") p.wire ? $wireShow(el, p) : $modelShow(el, p);
   else if (v.kind === "theme") $theme(p, col);
+  else if (v.kind === "robot_check") $robot(el, p);
   else if (v.kind === "app") { if (document.title !== p.name) document.title = p.name; }
   else if (v.kind === "tabs") {
     const now = p.get();

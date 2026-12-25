@@ -1,0 +1,4 @@
+import "fast.c"
+print("Lakerek first")
+say_it "Sam"
+print("Lakerek last")

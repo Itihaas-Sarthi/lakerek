@@ -1,0 +1,34 @@
+# a chat room. Everyone who opens this page shares the same `chat`, because it says `live`
+#   lakerek run examples/live_chat.lak      then open the link in a second tab too
+#   lakerek share examples/live_chat.lak    phones on your wifi can join with a QR code
+
+thing message has who, words
+
+live chat = []
+name = ""
+words = ""
+
+function send_it =
+  if trim(words) = "", return
+  who = name
+  if who = "", who = "Someone"
+  add message(who, words) to chat
+  words = ""
+end function
+
+page "Chat"
+  title "Chat"
+  text "People here now: {people()}" gray
+  loop chat
+    text "{item.who}: {item.words}"
+  end loop
+  if length(chat) = 0, text "Nobody has said anything yet."
+  card
+    input name "Your name"
+    input words "Message"
+    row
+      button "Send", send_it()
+      button "Clear the chat" gray, chat = []
+    end row
+  end card
+end page

@@ -402,3 +402,71 @@ fn run_program(s: &str, line: usize) -> String {
 fn html_safe(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&#39;")
 }
+
+// ---- the robot check and emails ----
+fn curl_with(settings: &str, args: &[&str], line: usize) -> (bool, String, String) {
+    let mut c = std::process::Command::new("curl");
+    // passwords go in quietly, so other programs on this computer can't see them in the command
+    c.args(["-q", "-sS", "--max-time", "30", "-K", "-"]).args(args).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
+    let Ok(mut p) = c.spawn() else { die(line, "I need the program `curl` for this, and it isn't on this computer.".to_string(), "install curl, then try again.") };
+    let _ = p.stdin.take().unwrap().write_all(settings.as_bytes());
+    match p.wait_with_output() {
+        Ok(o) => (o.status.success(), String::from_utf8_lossy(&o.stdout).into_owned(), String::from_utf8_lossy(&o.stderr).into_owned()),
+        Err(_) => (false, String::new(), String::new()),
+    }
+}
+fn curl_quote(s: &str) -> String { format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"").replace(['\r', '\n'], "")) }
+fn is_human(token: &str, line: usize) -> bool {
+    let key = env_get("ROBOT_SECRET");
+    if key.is_empty() {
+        die(line, "The robot check needs its secret.".to_string(), "put it in the computer's setting ROBOT_SECRET, or online with:  lakerek secret yourfile.lak ROBOT_SECRET");
+    }
+    if token.is_empty() || token.len() > 2048 {
+        return false;
+    }
+    let body = format!("{{\"secret\":{},\"response\":{}}}", jquote(&key), jquote(token));
+    let (ok, out, _) = curl_with(&format!("url = \"https://challenges.cloudflare.com/turnstile/v0/siteverify\"\nheader = \"Content-Type: application/json\"\ndata-raw = {}\n", curl_quote(&body)), &[], line);
+    ok && matches!(jparse(&out), Some(J::Obj(v)) if v.iter().any(|(k, x)| k == "success" && matches!(x, J::Bool(true))))
+}
+fn b64(d: &[u8]) -> String {
+    let set = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut o = String::new();
+    for c in d.chunks(3) {
+        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        for i in 0..4 {
+            o.push(if i <= c.len() { set[(n >> (18 - 6 * i) & 63) as usize] as char } else { '=' });
+        }
+    }
+    o
+}
+fn mail_head(s: &str) -> String {
+    let s = s.split(['\r', '\n']).filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" ");
+    if s.bytes().all(|b| (32..127).contains(&b)) { s } else { format!("=?UTF-8?B?{}?=", b64(s.as_bytes())) }
+}
+fn send_mail(to: &str, subject: &str, body: &str, line: usize) {
+    let to = to.trim();
+    let bad = |c: char| c.is_whitespace() || c.is_control() || "@<>(),;:\\\"".contains(c);
+    let ok = to.len() <= 254 && to.split_once('@').map_or(false, |(a, b)| !a.is_empty() && !a.contains(bad) && !b.contains(bad) && b.split('.').count() > 1 && b.split('.').all(|x| !x.is_empty()));
+    if !ok {
+        die(line, format!("\"{}\" isn't an email address.", to), "it looks like: sam@example.com");
+    }
+    let (user, pass) = (env_get("EMAIL_USER").trim().to_string(), env_get("EMAIL_PASS").trim().to_string());
+    if user.is_empty() || pass.is_empty() {
+        die(line, "There's no email account to send from.".to_string(), "put yours in the computer's settings EMAIL_USER and EMAIL_PASS, or online with:  lakerek secret yourfile.lak EMAIL_USER");
+    }
+    let server = Some(env_get("EMAIL_SERVER").trim().to_string()).filter(|s| !s.is_empty()).unwrap_or("smtp.gmail.com".into());
+    let name = env_get("EMAIL_NAME");
+    let words = b64(body.replace("\r\n", "\n").replace('\n', "\r\n").as_bytes());
+    let words: Vec<&str> = words.as_bytes().chunks(76).map(|c| std::str::from_utf8(c).unwrap()).collect();
+    let id = secret(24.0, line);
+    let msg = format!("From: {}<{}>\r\nTo: <{}>\r\nSubject: {}\r\nMessage-ID: <{}@{}>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n{}\r\n", if name.is_empty() { String::new() } else { mail_head(&name) + " " }, user, to, mail_head(subject), id, user.rsplit('@').next().unwrap_or("lakerek"), words.join("\r\n"));
+    let f = std::env::temp_dir().join(format!("lakerek-mail-{}.txt", id));
+    if std::fs::write(&f, msg).is_err() {
+        die(line, "I couldn't get the email ready.".to_string(), "check that this computer has space left.");
+    }
+    let (ok, _, why) = curl_with(&format!("url = {}\nuser = {}\nmail-from = {}\nmail-rcpt = {}\nupload-file = {}\n", curl_quote(&if server.starts_with("localhost:") || server.starts_with("127.0.0.1:") { format!("smtp://{}", server) } else { format!("smtps://{}:465", server) }), curl_quote(&format!("{}:{}", user, pass)), curl_quote(&user), curl_quote(to), curl_quote(&f.to_string_lossy())), &[], line);
+    let _ = std::fs::remove_file(&f);
+    if !ok {
+        die(line, format!("The email didn't go out ({}).", why.trim().splitn(2, ") ").last().unwrap_or("").trim()), "check your internet, and EMAIL_USER and EMAIL_PASS. Gmail needs an app password.");
+    }
+}

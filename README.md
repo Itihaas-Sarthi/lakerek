@@ -35,7 +35,12 @@ and add that folder to your PATH, so you can type `lakerek` anywhere. Now try:
 lakerek run examples/hello.lak
 ```
 
-New to it? Start with [TUTORIAL.md](TUTORIAL.md): 18 short lessons.
+New to it? Type `lakerek play`: a page opens where you write programs and see them run
+as you type, with 14 short lessons. Or read [TUTORIAL.md](TUTORIAL.md).
+
+New in 2.0: [the playground](#the-playground), [programs people share live](#live-share-it-with-everyone),
+[lists of anything](#lists-of-anything), [whole websites](#websites), [putting your program online](#put-it-online),
+[C, C++, Rust and JavaScript files](#c-c-rust-and-javascript-files), and [over 1,000 more words](WORDS.md).
 
 New in 1.0: code that's [proven right](#proven-code), [web APIs](#web-apis), [pages](#pages)
 that redraw themselves, and [3D shapes](#3d) drawn by your graphics card.
@@ -43,6 +48,9 @@ that redraw themselves, and [3D shapes](#3d) drawn by your graphics card.
 ## Run a program
 
 ```
+lakerek play                        # the playground: write, run and learn in your browser
+lakerek play game.lak               # open your own file in it (Ctrl+S saves)
+lakerek share examples/live_chat.lak  # let phones and friends on your wifi join, with a QR code
 lakerek run examples/hello.lak      # compile + run (reruns are instant, it caches)
 lakerek run tidy.lak photos fast    # words after the file go to args()
 lakerek build examples/hello.lak    # makes hello.exe you can share
@@ -56,6 +64,13 @@ lakerek get <name, link or folder>  # get a package
 lakerek packages                    # list the packages you can import
 lakerek check examples/hello.lak    # only look for mistakes
 ```
+
+## The playground
+`lakerek play` opens a page with your program on the left and what it does on the right.
+It runs again every time you stop typing. Mistakes go red with a **Fix it** button, Tab finishes
+words, Enter writes the `end loop` for you, and **Save** gives you a `.lak` file or one
+`.html` page you can send to anyone. It works without internet, only this computer can open it,
+and programs in it run shut in a frame of their own, so they can't touch your files.
 
 ## Mistakes, in plain English
 
@@ -262,6 +277,8 @@ program only carries the ones it uses. A name of your own always wins.
 | `secret(12)` | 12 letters and digits nobody can guess, for passwords and codes |
 | `hash(t)` | a fingerprint of some text (SHA-256). Not enough on its own to store passwords |
 
+**There are about 1,100 more**, for maths, text, lists, dates, money, colours, science, games, music and changing units. See [WORDS.md](WORDS.md), or type `lakerek words money` to see the ones about money.
+
 `every` does something again and again inside a loop, without stopping the rest of it:
 ```
 loop
@@ -294,6 +311,67 @@ add 10 to scores
 Square brackets work too: `names = ["Sam", "Alex"]`, `names[1]`, `names[1] = "Bo"`, `split(line, ",")[2]`.
 A list holds one kind of thing (all numbers, or all text). `word 1` gives the
 first letter of some text, and `word has "a"` checks inside text too.
+
+### Lists of anything
+Lists can hold lists, things and dictionaries, as deep as you like.
+```
+thing friend has name, score, bag
+team = [friend("Sam", 4, ["map"]), friend("Asha", 9, [])]
+
+add "rope" to team[1].bag          # change something deep inside
+team[2].score += 5
+loop p in team                     # name what the loop goes through
+  print(p.name, length(p.bag))
+end loop
+
+board = grid(3, 3, "")             # 3 across, 3 down, all empty
+board[2][3] = "X"                  # row 2, place 3
+ages = dictionary("Sam", [4, 5])   # lists inside a dictionary
+```
+Words that look at a whole list. After the comma, `item` is each thing in turn:
+```
+good = only(team, item.score > 5)      # just the ones that fit
+names = each(team, item.name)          # a new list made from this one
+if every(team, item.score > 0), print("Everyone scored")
+if some(team, item.name = "Sam"), print("Sam is here")
+sort team by item.score down           # best first. Leave out  down  for smallest first
+card = take(cards, 1)                  # takes it out of the list and gives it to you
+insert(names, 1, "Jo")                 # puts it at place 1
+mine = copy(team)                      # a list of its own, so changes don't touch the first
+```
+More small words: `tan(45)`, `code("A")` is 65, `letter(65)` is A, and colours are values
+too: `tint = red`, `pick([red, blue])`, `circle x y 10 tint`.
+
+### live: share it with everyone
+Put `live` in front of a value and everyone who has the program open shares it. That's all
+it takes to make a chat, a vote or a game for many players.
+```
+live votes = 0
+
+page "Vote"
+  text "Votes: {votes}" big
+  text "People here: {people()}"
+  button "Vote", votes += 1
+end page
+```
+```
+lakerek run vote.lak      # opens it here. Open the link in a second tab to be two people
+lakerek share vote.lak    # shows a QR code: phones and computers on your wifi can join
+lakerek build vote.lak    # vote.exe runs on any Windows PC, and  vote.exe share  shares it
+```
+- `live` goes in the main program, near the top. Lists, dictionaries and things can be live too.
+- Everything else is each person's own, like the words they're typing.
+- Two people clicking at the same moment both count. Nothing gets lost.
+- `remove me from players when i leave` tidies up when someone closes the page.
+- What's shared is saved next to the program (`vote.saved`), so it's still there tomorrow.
+  Delete that file to start again.
+- Save your `.lak` file and every open page gets the new version.
+- With `run`, only this computer can open it. With `share`, anyone on your wifi who has the link
+  can see and change what's shared, so only share it with people you trust.
+- After a `wait`, others may have changed things, so check again before you use them.
+- The values go to every page. Don't put secrets in a live value.
+
+Try `examples/live_chat.lak` and `examples/live_game.lak`.
 
 ### Save + load
 ```
@@ -497,6 +575,64 @@ There's nothing to update by hand: when a variable changes, the page redraws the
 same server and use addresses like `fetch("/players")`.
 See `examples/easy_words.lak`, `examples/click_page.lak` and `examples/todo_page.lak`.
 
+### Websites
+`lakerek web folder` makes a whole website: every `.lak` file in the folder becomes a page in `folder/ready`, already
+filled in, so Google and people with slow phones see the words straight away. Add `--from http://localhost:8080` to fill
+the pages in with what your own server says.
+
+```
+style "/look.css"
+menu_open = no
+email = ""
+
+page "Cubes"
+  tag "header.top"
+    tag "a[href=/]" "Cubes"
+    tag "button.menu"
+      set "aria-expanded" menu_open
+      on "click", menu_open = not menu_open
+    end tag
+  end tag
+  tag "h1.big" "We make **cubes**"
+  tag "p" "Read [how it works](/how.html)."
+  tag "strong[counts]" "1200"
+  field email "input.wide[type=email]" "you@example.com"
+end page
+```
+
+| word | what it does |
+|---|---|
+| `tag "h2.big#top[lang=en]" "words"` | any piece of a page. `**bold**` and `[words](/address)` work in its words. A block ends with `end tag` |
+| `set "name" value` `on "click", ...` | inside a tag: one of its settings, and what happens |
+| `field name "input.wide"` | a box, tick or list that changes a variable |
+| `style "/look.css"` `head '<meta ...>'` `drawing "icons/cart.svg"` | a style sheet, a line for the top of the page, a drawing you can colour |
+| `[seen=class]` `[scrolled=class]` `[scrolled=class down]` `[counts]` | add a class when it's seen, or after scrolling, or while scrolling down. Count a number up |
+| `reveal("h2, .card", "rise")` | adds a class to each one as it comes on screen |
+| `address_part("id")` `go_to("/cart.html")` `for_address(t)` | reads `?id=5`, opens another page, makes text safe for an address |
+| `scroll_to("#prices")` `scroll_down("#messages")` `focus_on("#name")` `copy_text(t)` | small page helpers |
+| `on_phone()` `online()` | true or false |
+| `can_install()` `install_it()` | "button", "share" (iPhone) or "". With a `manifest.json` in the folder the site also opens without internet |
+| `save_file(name, t)` `file_size(f)` `file_url(f)` `photo_small(f, 800)` | downloads and chosen files |
+| `read_shape(f)` `measure_shape(s)` `save_stl(name, s)` `model s "words" orange yes` | 3D files. Add `wires` to draw only the lines |
+| `qr("https://...")` `robot_check token "site key"` | a QR code, and Cloudflare's "are you human" box (`human(token)` checks it on the server) |
+| `analytics("G-123", said_yes)` `track("add_to_cart")` | Google Analytics, only after a yes |
+
+A `_headers` or `_redirects` file in the folder is used online. `{code in /page.html}` in `_headers` becomes the
+fingerprints of that page's scripts, for a strict safety rule.
+
+### Put it online
+A server program can run on Cloudflare for free, so your computer can be off:
+
+```
+lakerek cloud server.lak            try it on this computer first
+lakerek publish server.lak          put it online (asks before the first time)
+lakerek secret server.lak EMAIL_PASS   give it a password that only it can read
+```
+
+Files you `save` are kept online too. `share "photos", "/photos", "*.zip, notes.txt"` gives out a folder, and never the
+files named at the end. `send_email to subject words` sends email through your own account.
+<!-- /Websites -->
+
 ### Web server
 For full control, answer every visitor yourself:
 ```
@@ -524,6 +660,107 @@ In `projects/`:
   worlds that go on forever. `lakerek run projects/emberwild/emberwild.lak`. No Rust yet? Download `emberwild.html` and open it.
   To share a world, run its server: `lakerek run projects/emberwild/server.lak`, then open http://localhost:4871.
   That only answers your own computer. Add `"Our world" friends` at the end to let others on your Wi-Fi join with a code.
+
+### Ideas from other languages
+Handy things people like in Python, JavaScript, Rust, Java, Kotlin, Go, Ruby, C and C++, in plain words.
+
+```
+# an input with a ready-made value, and inputs by name
+function greet person, times or 2 =
+  loop times, print("hi " + person)
+end function
+greet("Sam")
+greet("Sam", times = 5)
+
+# more than one value at once
+a, b = 1, 2
+a, b = b, a
+first, last = split("Sam Lee", " ")
+function low_high nums =
+  return smallest(nums), biggest(nums)
+end function
+
+# a thing built on another thing. The old one is still there as  me.monster_shout
+thing monster has name, health or 10
+thing boss is a monster has rage or 5
+function monster.shout = return me.name + "!"
+function boss.shout = return me.monster_shout + "!!"
+
+# a fixed set of words. `check` tells you if you forgot one
+choices mood has happy, sad, angry
+today_i_am = mood.happy
+check today_i_am
+  is mood.happy, print(":)")
+  is mood.sad or mood.angry, print(":(")
+end check
+
+# collects a list to give back
+function evens n =
+  loop n
+    if count % 2 = 0, give count
+  end loop
+end function
+
+# keeps its answers, so asking again is instant
+remember function fib n =
+  if n < 2, return n
+  return fib(n - 1) + fib(n - 2)
+end function
+print(fib(80))
+```
+
+| write | what it does |
+|---|---|
+| `age = number(answer) or else 0` | uses the second one if the first one fails |
+| `try 3 times` ... `if it fails` ... `end try` | tries again before giving up |
+| `must money > 0, "you need money"` | stops with your message if it isn't true. `fail("oh no")` always stops |
+| `at the end, print("bye")` | runs when the function finishes, however it finishes |
+| `unless tired, print("run")` | the opposite of `if`. It can also be a block with `end unless` |
+| `lives--` `score++` | one less, one more |
+| `loop 10 down` | `count` goes 10, 9, 8 ... 1 |
+| `loop food, price in prices` | the key and the value of a dictionary. On a list: the place and the thing |
+| `is 1 to 9` `is over 90` `is under 0` | in a `check` |
+| `if 3 in nums` `if x not in nums` `if 0 < x < 10` | checks |
+| `names[-1]` `names[2 to 4]` `names[3 to end]` | the last one, a piece, the rest. Works on text too |
+| `names.sorted().first()` `"  sam ".trim().upper()` | any word can go after a dot |
+| `"{price:2}"` `"{n:,}"` `"{share:%}"` `"{name:>10}"` `"{n:03}"` | 2.50, 1,234,567, 45%, lined up on the right, 007 |
+| `"ha" * 3` `2 ** 10` `7 // 2` | "hahaha", 1024, 3 |
+| `0xff` `0b101` `1.5e3` | 255, 5, 1500 |
+| `if changed(score), beep()` | true only when it's different from last time |
+| `seed 5` | makes `random` give the same numbers every time |
+| `function spot.plus other =` | makes `a + b` work for your thing. Also `minus` `times` `over` `same` `less` |
+| `function spot.text =` | the words `print` shows for your thing |
+
+Stacks, queues, patterns, bytes and pipes are words: `pop(list)`, `pop_first(list)`, `pop_biggest(list)`,
+`put_sorted list, x`, `fits(plate, "@@##@@####")` (`@` a letter, `#` a digit, `?` anything, `*` any amount),
+`find_pattern(text, "####")`, `read_bytes(file)`, `pipe_put "jobs", x` and `pipe_take("jobs")` between jobs made with `start`.
+
+### C, C++, Rust and JavaScript files
+Put the file next to your program and import it. Its functions work like your own:
+
+```c
+// fast.c
+int add_up(const int *nums, int how_many) {
+  int total = 0;
+  for (int i = 0; i < how_many; i++) total += nums[i];
+  return total;
+}
+```
+```lakerek
+import "fast.c"
+print(add_up([1, 2, 3]))
+```
+
+- **C and C++** (`.c` `.cpp`): numbers, `bool`, `char*`, `std::string`, `std::vector` of numbers, and a list written as
+  `double *nums, int how_many`. A list that isn't `const` comes back changed. You need a C compiler: gcc, clang, zig or
+  Visual Studio Build Tools. Lakerek finds it by itself. The finished `.exe` has the C part packed inside.
+- **Rust** (`.rs`): every `pub fn` with numbers, `bool`, `&str`, `String` and `Vec`. Nothing extra to install.
+- **JavaScript** (`.js`), on pages: every `function`. Say what it gives back in the note above it: `/** @returns {number} */`.
+- **Python**: `import numpy as np`, see below.
+- **A .dll** that's already on the computer: `call_library("user32.dll", "GetSystemMetrics", 0)`. Whole numbers and text only.
+
+C can do anything to your program's memory, so a mistake there can close the program without a message.
+<!-- /Ideas from other languages -->
 
 ### Python libraries
 ```

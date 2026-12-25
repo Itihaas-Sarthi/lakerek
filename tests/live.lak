@@ -1,0 +1,18 @@
+# live values act like any others in tests: each test run has its own, and nobody else is there
+thing player has name, score
+live scores = [1]
+live players = []
+live best = 0
+me = player("Sam", 0)
+add me to players
+remove me from players when i leave
+
+test "live values"
+  add 5 to scores
+  best += 2
+  me.score += 1
+  expect scores = [1, 5]
+  expect best = 2
+  expect players[1].score = 1
+  expect people() = 1
+end test

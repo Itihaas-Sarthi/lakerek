@@ -3,7 +3,7 @@
   "displayName": "Lakerek",
   "description": "Lakerek language: colours, live mistake checking in plain English, proofs, suggestions, hover info, go to definition, rename, auto-format, and a Run button.",
   "publisher": "lakerek",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "engines": {
     "vscode": "^1.60.0"
   },

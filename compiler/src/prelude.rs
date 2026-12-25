@@ -308,7 +308,8 @@ fn beep() {
 // ---- text + file helpers ----
 fn round_to(x: f64, n: f64) -> f64 {
     let m = 10f64.powi(n as i32);
-    let y = (x * m).round() / m;
+    // 1.005 is stored as a tiny bit less, so give it a nudge the right way
+    let y = (x * m * if n > 0.0 { 1.0 + 1e-15 } else { 1.0 }).round() / m;
     if y.is_finite() { y } else { x }
 }
 // this computer's own date and time: year, month, day, hour, minute, second
@@ -523,14 +524,15 @@ fn hmac(k: &([u32; 8], [u32; 8]), m: &[u8]) -> [u8; 32] { sha_from(k.1, 64, &sha
 fn same_bytes(a: &[u8], b: &[u8]) -> bool { a.len() == b.len() && a.iter().zip(b).fold(0, |d, (x, y)| d | (x ^ y)) == 0 }
 fn sign_txt(m: &str, key: &str, line: usize) -> String {
     if key.is_empty() {
-        die(line, "`sign` needs a secret key, but this one is empty.".into(), "make one once with  secret(40)  and keep it in a file only the server reads.");
+        die(line, "`seal` needs a secret key, but this one is empty.".into(), "make one once with  secret(40)  and keep it in a file only the server reads.");
     }
     hex_of(&hmac(&hmac_key(key.as_bytes()), m.as_bytes()))
 }
 fn signed_ok(m: &str, key: &str, mark: &str, line: usize) -> bool { same_bytes(sign_txt(m, key, line).as_bytes(), mark.trim().to_lowercase().as_bytes()) }
 // PBKDF2: slow on purpose, so a stolen file of locked passwords is very hard to guess from
-fn slow_lock(p: &str, salt: &str, times: u32) -> String {
-    let k = hmac_key(p.as_bytes());
+fn slow_lock(p: &str, salt: &str, times: u32) -> String { hex_of(&slow_bytes(p.as_bytes(), salt, times)) }
+fn slow_bytes(p: &[u8], salt: &str, times: u32) -> [u8; 32] {
+    let k = hmac_key(p);
     let mut u = hmac(&k, &[salt.as_bytes(), &[0, 0, 0, 1]].concat());
     let mut t = u;
     // the same as  u = hmac(&k, &u)  each time, but with nothing copied around
@@ -551,15 +553,24 @@ fn slow_lock(p: &str, salt: &str, times: u32) -> String {
             t[i] ^= u[i];
         }
     }
-    hex_of(&t)
+    t
 }
 fn lock_pass(p: &str, line: usize) -> String {
-    let (salt, times) = (secret(22.0, line), 600_000);
-    format!("lock1.{}.{}.{}", times, salt, slow_lock(p, &salt, times))
+    let salt = secret(22.0, line);
+    format!("lock2.6.{}.{}", salt, slow_rounds(p, &salt, 6))
+}
+// 6 rounds of 100,000, each starting from the last one's answer: the cloud can do this too, so a locked password works in both
+fn slow_rounds(p: &str, salt: &str, rounds: u32) -> String {
+    let mut k = p.as_bytes().to_vec();
+    for _ in 0..rounds {
+        k = slow_bytes(&k, salt, 100_000).to_vec();
+    }
+    hex_of(&k)
 }
 fn unlocks(p: &str, locked: &str) -> bool {
     let b: Vec<&str> = locked.trim().split('.').collect();
     match b[..] {
+        ["lock2", n, salt, mark] => n.parse::<u32>().map_or(false, |n| n > 0 && n <= 50 && same_bytes(slow_rounds(p, salt, n).as_bytes(), mark.as_bytes())),
         ["lock1", n, salt, mark] => n.parse::<u32>().map_or(false, |n| n <= 10_000_000 && same_bytes(slow_lock(p, salt, n).as_bytes(), mark.as_bytes())),
         _ => false,
     }
@@ -704,6 +715,63 @@ impl<T: Show> Show for Dct<T> {
     fn show(&self) -> String { dtxt(self) }
 }
 
+// ---- more ways to change lists ----
+fn ltake<T>(l: &Lst<T>, i: f64, line: usize) -> T {
+    let mut v = l.borrow_mut();
+    let k = spot(i, v.len(), line, "list");
+    v.remove(k)
+}
+fn linsert<T>(l: &Lst<T>, i: f64, x: T, line: usize) {
+    let mut v = l.borrow_mut();
+    let k = spot(i, v.len() + 1, line, "list");
+    v.insert(k, x);
+}
+fn lsort_by<T: Clone, K: PartialOrd>(l: &Lst<T>, keys: Lst<K>, down: bool) {
+    let k = keys.borrow();
+    let mut order: Vec<usize> = (0..k.len()).collect();
+    order.sort_by(|a, b| {
+        let o = k[*a].partial_cmp(&k[*b]).unwrap_or(std::cmp::Ordering::Equal);
+        if down { o.reverse() } else { o }
+    });
+    let old = l.borrow().clone();
+    *l.borrow_mut() = order.into_iter().filter_map(|i| old.get(i).cloned()).collect();
+}
+// copy(x): lists inside are copied too, things inside stay the same things
+trait Dup: Sized {
+    fn dup(&self) -> Self;
+}
+impl Dup for f64 { fn dup(&self) -> Self { *self } }
+impl Dup for bool { fn dup(&self) -> Self { *self } }
+impl Dup for String { fn dup(&self) -> Self { self.clone() } }
+impl<T: Dup> Dup for Lst<T> {
+    fn dup(&self) -> Self { newlst(self.borrow().iter().map(|x| x.dup()).collect()) }
+}
+impl<T: Dup> Dup for Dct<T> {
+    fn dup(&self) -> Self { newdct(self.borrow().0.iter().map(|(k, x)| (k.clone(), x.dup())).collect()) }
+}
+impl<T> Dup for Th<T> {
+    fn dup(&self) -> Self { self.clone() }
+}
+fn lgrid<T: Dup>(w: f64, h: f64, v: T, line: usize) -> Lst<Lst<T>> {
+    if !(w >= 0.0 && h >= 0.0 && w * h <= 100_000_000.0) {
+        die(line, "`grid` needs how many across and how many down.".to_string(), "like: grid(8, 8, 0)");
+    }
+    newlst((0..w as usize).map(|_| newlst((0..h as usize).map(|_| v.dup()).collect())).collect())
+}
+fn tan_deg(a: f64) -> f64 { a.to_radians().tan() }
+fn code_of(s: &str, line: usize) -> f64 {
+    match s.chars().next() {
+        Some(c) => c as u32 as f64,
+        None => die(line, "This text is empty, so it has no first letter.".to_string(), "check it first, like: if length(word) > 0"),
+    }
+}
+fn letter_of(n: f64, line: usize) -> String {
+    match char::from_u32(n as u32).filter(|_| n >= 0.0 && n.fract() == 0.0) {
+        Some(c) => c.to_string(),
+        None => die(line, format!("There's no letter number {}.", numtxt(n)), "use a whole number, like: letter(65)"),
+    }
+}
+
 // ---- things (objects): shared, so changing one part changes it everywhere ----
 struct Th<T>(Option<std::rc::Rc<RefCell<T>>>);
 impl<T> Clone for Th<T> {
@@ -760,6 +828,32 @@ fn power(a: f64, b: f64) -> f64 {
     }
     a.powf(b)
 }
+// the maths the easy words need: which one, the number, the line it's on
+fn lw_math(k: f64, x: f64, line: usize) -> f64 {
+    let v = match k as i32 {
+        1 => x.ln(),
+        2 => x.exp(),
+        3 => x.log10(),
+        4 => x.log2(),
+        5 => (x % 180.0).to_radians().tan(),
+        6 => x.asin().to_degrees(),
+        7 => x.acos().to_degrees(),
+        _ => x.atan().to_degrees(),
+    };
+    if !v.is_finite() {
+        let (what, fix) = match k as i32 {
+            1 | 3 | 4 => (format!("There's no logarithm of {}.", numtxt(x)), "use a number above 0."),
+            2 => ("That answer is too big to write down.".to_string(), "use a smaller number."),
+            _ => (format!("No angle gives {}.", numtxt(x)), "use a number from -1 to 1."),
+        };
+        die(line, what, fix);
+    }
+    v
+}
+fn lw_code(t: &str) -> f64 { t.chars().next().map_or(0.0, |c| c as u32 as f64) }
+fn lw_char(n: f64) -> String { char::from_u32(n.max(0.0) as u32).filter(|c| *c != '\0').map_or(String::new(), |c| c.to_string()) }
+fn lw_bytes(t: &str) -> Lst<f64> { std::rc::Rc::new(RefCell::new(t.bytes().map(|b| b as f64).collect())) }
+fn lw_unbytes(l: &Lst<f64>) -> String { String::from_utf8_lossy(&l.borrow().iter().map(|x| *x as i64 as u8).collect::<Vec<u8>>()).into_owned() }
 fn ceiling(a: f64) -> f64 { let c = a.ceil(); if c == 0.0 { 0.0 } else { c } }
 fn seconds() -> f64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0)
@@ -1048,4 +1142,77 @@ fn lfill<T: Clone>(n: f64, v: T, line: usize) -> Lst<T> {
         die(line, "`fill` needs how many things to make, from 0 to 100 million.".to_string(), "like: fill(100, 0)");
     }
     newlst(vec![v; n as usize])
+}
+// ---- small helpers for the shorter ways to write things ----
+fn times_text(t: &str, n: f64) -> String { t.repeat(n.clamp(0.0, 10_000_000.0) as usize) }
+fn lplaces<T>(l: &Lst<T>) -> Lst<f64> { newlst((1..=l.borrow().len()).map(|x| x as f64).collect()) }
+fn lw_pull<T>(l: &Lst<T>, i: f64, line: usize) -> T {
+    let n = l.borrow().len();
+    let at = spot(i, n, line, "list");
+    l.borrow_mut().remove(at)
+}
+fn lw_put<T>(l: &Lst<T>, i: f64, x: T) {
+    let n = l.borrow().len();
+    l.borrow_mut().insert((i.max(1.0) as usize - 1).min(n), x);
+}
+fn seed(n: f64) {
+    let mut z = (n.to_bits()).wrapping_add(0x9E37_79B9_7F4A_7C15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    SEED.with(|c| c.set((z ^ (z >> 31)) | 1));
+}
+static LAST_SEEN: std::sync::Mutex<Vec<(f64, String)>> = std::sync::Mutex::new(Vec::new());
+fn lw_changed(id: f64, now: String) -> bool {
+    let mut all = LAST_SEEN.lock().unwrap();
+    match all.iter_mut().find(|x| x.0 == id) {
+        Some(x) => {
+            let new = x.1 != now;
+            x.1 = now;
+            new
+        }
+        None => {
+            all.push((id, now));
+            false
+        }
+    }
+}
+// {price:2}  {n:,}  {name:>10}
+fn lw_show(t: &str, look: &str) -> String {
+    let (kind, rest) = look.split_at(look.chars().next().map_or(0, |c| c.len_utf8()));
+    let wide = |t: &str, fill: char, n: usize| -> String { std::iter::repeat(fill).take(n.saturating_sub(t.chars().count())).collect() };
+    let size: usize = rest.parse().unwrap_or(0);
+    match kind {
+        ">" => return wide(t, ' ', size) + t,
+        "<" => return t.to_string() + &wide(t, ' ', size),
+        "^" => {
+            let gap = size.saturating_sub(t.chars().count());
+            return " ".repeat(gap / 2) + t + &" ".repeat(gap - gap / 2);
+        }
+        _ => {}
+    }
+    let Ok(x) = t.trim().parse::<f64>() else { return t.to_string() };
+    let fixed = |x: f64, d: usize| format!("{:.*}", d, round_to(x, d as f64));
+    let group = |s: String| -> String {
+        let (sign, s) = if let Some(r) = s.strip_prefix('-') { ("-", r.to_string()) } else { ("", s) };
+        let (a, b) = s.split_once('.').map_or((s.clone(), String::new()), |(a, b)| (a.to_string(), format!(".{}", b)));
+        let mut out = String::new();
+        for (i, c) in a.chars().enumerate() {
+            if i > 0 && (a.len() - i) % 3 == 0 { out.push(','); }
+            out.push(c);
+        }
+        format!("{}{}{}", sign, out, b)
+    };
+    match kind {
+        "," => group(if rest.is_empty() { numtxt(x) } else { fixed(x, size) }),
+        "%" => fixed(x * 100.0, size) + "%",
+        "x" => format!("{:x}", x as i64),
+        "b" => format!("{:b}", x as i64),
+        "o" => format!("{:o}", x as i64),
+        "0" if !rest.is_empty() => {
+            let s = numtxt(x);
+            let (sign, s) = if let Some(r) = s.strip_prefix('-') { ("-", r.to_string()) } else { ("", s) };
+            format!("{}{}{}", sign, wide(&s, '0', look.parse::<usize>().unwrap_or(0).saturating_sub(sign.len())), s)
+        }
+        _ => fixed(x, look.parse().unwrap_or(0)),
+    }
 }

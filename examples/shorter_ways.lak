@@ -1,0 +1,56 @@
+# The shorter ways to write things: ideas from Python, JavaScript, Rust, Java, Kotlin, Go, Ruby, C and C++
+#   lakerek run examples/shorter_ways.lak
+
+choices size has small, medium, large
+thing pet has name, energy or 10
+thing dog is a pet has tricks or 0
+
+function pet.play = me.energy -= 3
+function dog.learn =
+  me.tricks++
+  me.play()
+end function
+function dog.text = return "{me.name} knows {me.tricks} tricks"
+
+function price_of what, how_many or 1 =
+  check what
+    is size.small, return 5 * how_many
+    is size.medium, return 8 * how_many
+    is size.large, return 12 * how_many
+  end check
+  return 0
+end function
+
+function odd_ones nums =
+  loop nums
+    if isodd(item), give item
+  end loop
+end function
+
+remember function ways steps =
+  if steps < 2, return 1
+  return ways(steps - 1) + ways(steps - 2)
+end function
+
+at the end, print("bye!")
+
+print("three large ones cost {price_of(size.large, how_many = 3):2}")
+print("odd numbers:", odd_ones([4, 7, 10, 13]))
+print("ways to climb 60 stairs: {ways(60):,}")
+
+rex = dog("Rex")
+loop 2, rex.learn()
+print(rex)
+
+prices = dictionary("tea", 1.5, "cake", 3)
+loop food, cost in prices
+  print("{food:<8}{cost:>8}")
+end loop
+
+loop 3 down, print(count)
+names = ["Zed", "Amy", "Kim"]
+print("first in the alphabet:", names.sorted().first())
+print("the last two:", names[2 to end])
+print("a good number plate:", fits("MH12AB1234", "@@##@@####"))
+age = number("not a number") or else 0
+print("age:", age)

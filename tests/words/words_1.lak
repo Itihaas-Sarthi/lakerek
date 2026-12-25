@@ -1,0 +1,1750 @@
+# Made from the examples in compiler/src/words.lak: every easy word is tried once.
+
+test "square"
+  expect square(5) = 25
+end test
+
+test "cubed"
+  expect cubed(3) = 27
+end test
+
+test "cube_root"
+  expect abs(cube_root(27) - (3)) <= 0.00000001 * max(1, abs(3))
+end test
+
+test "root"
+  expect abs(root(16, 4) - (2)) <= 0.00000001 * max(1, abs(2))
+end test
+
+test "half"
+  expect half(9) = 4.5
+end test
+
+test "double"
+  expect double(9) = 18
+end test
+
+test "triple"
+  expect triple(9) = 27
+end test
+
+test "opposite"
+  expect opposite(4) = -4
+end test
+
+test "one_over"
+  expect one_over(4) = 0.25
+end test
+
+test "percent_of"
+  expect percent_of(20, 50) = 10
+end test
+
+test "add_percent"
+  expect add_percent(200, 10) = 220
+end test
+
+test "take_percent"
+  expect take_percent(200, 10) = 180
+end test
+
+test "percent_change"
+  expect percent_change(50, 75) = 50
+end test
+
+test "gap_between"
+  expect gap_between(3, 10) = 7
+end test
+
+test "gcd"
+  expect gcd(12, 18) = 6
+end test
+
+test "lcm"
+  expect lcm(4, 6) = 12
+end test
+
+test "ratio"
+  expect ratio(1920, 1080) = "16:9"
+end test
+
+test "fraction_text"
+  expect fraction_text(6, 8) = "3/4"
+end test
+
+test "divides"
+  expect divides(3, 12) = true
+end test
+
+test "modulo"
+  expect modulo(-1, 12) = 11
+end test
+
+test "loop_round"
+  expect loop_round(370, 0, 360) = 10
+end test
+
+test "whole_part"
+  expect whole_part(-3.7) = -3
+end test
+
+test "fraction_part"
+  expect fraction_part(3.75) = 0.75
+end test
+
+test "is_whole"
+  expect is_whole(3.5) = false
+end test
+
+test "round_up"
+  expect round_up(23, 5) = 25
+end test
+
+test "round_down"
+  expect round_down(23, 5) = 20
+end test
+
+test "round_near"
+  expect round_near(23, 5) = 25
+end test
+
+test "digits_of"
+  expect digits_of(407) = [4, 0, 7]
+end test
+
+test "digit_sum"
+  expect digit_sum(407) = 11
+end test
+
+test "digit_count"
+  expect digit_count(407) = 3
+end test
+
+test "flip_number"
+  expect flip_number(407) = 704
+end test
+
+test "triangle_number"
+  expect triangle_number(4) = 10
+end test
+
+test "sum_to"
+  expect sum_to(100) = 5050
+end test
+
+test "sum_of_squares_to"
+  expect sum_of_squares_to(3) = 14
+end test
+
+test "fibonacci"
+  expect fibonacci(10) = 55
+end test
+
+test "collatz"
+  expect collatz(27) = 111
+end test
+
+test "next_prime"
+  expect next_prime(10) = 11
+end test
+
+test "last_prime_before"
+  expect last_prime_before(10) = 7
+end test
+
+test "nth_prime"
+  expect nth_prime(5) = 11
+end test
+
+test "primes_to"
+  expect primes_to(20) = [2, 3, 5, 7, 11, 13, 17, 19]
+end test
+
+test "prime_count"
+  expect prime_count(20) = 8
+end test
+
+test "prime_factors"
+  expect prime_factors(60) = [2, 2, 3, 5]
+end test
+
+test "divisors"
+  expect divisors(12) = [1, 2, 3, 4, 6, 12]
+end test
+
+test "is_perfect"
+  expect is_perfect(28) = true
+end test
+
+test "is_square"
+  expect is_square(49) = true
+end test
+
+test "is_cube"
+  expect is_cube(27) = true
+end test
+
+test "is_power_of_two"
+  expect is_power_of_two(64) = true
+end test
+
+test "is_armstrong"
+  expect is_armstrong(153) = true
+end test
+
+test "is_happy"
+  expect is_happy(19) = true
+end test
+
+test "combinations"
+  expect combinations(5, 2) = 10
+end test
+
+test "arrangements"
+  expect arrangements(5, 2) = 20
+end test
+
+test "hypotenuse"
+  expect hypotenuse(3, 4) = 5
+end test
+
+test "ln"
+  expect ln(1) = 0
+end test
+
+test "exp"
+  expect abs(exp(1) - (2.718281828)) <= 0.00000001 * max(1, abs(2.718281828))
+end test
+
+test "log_of"
+  expect abs(log_of(81, 3) - (4)) <= 0.00000001 * max(1, abs(4))
+end test
+
+test "log_ten"
+  expect abs(log_ten(1000) - (3)) <= 0.00000001 * max(1, abs(3))
+end test
+
+test "log_two"
+  expect abs(log_two(8) - (3)) <= 0.00000001 * max(1, abs(3))
+end test
+
+test "arcsin"
+  expect abs(arcsin(0.5) - (30)) <= 0.00000001 * max(1, abs(30))
+end test
+
+test "arccos"
+  expect abs(arccos(0.5) - (60)) <= 0.00000001 * max(1, abs(60))
+end test
+
+test "arctan"
+  expect abs(arctan(1) - (45)) <= 0.00000001 * max(1, abs(45))
+end test
+
+test "sinh"
+  expect abs(sinh(1) - (1.175201194)) <= 0.00000001 * max(1, abs(1.175201194))
+end test
+
+test "cosh"
+  expect abs(cosh(1) - (1.543080635)) <= 0.00000001 * max(1, abs(1.543080635))
+end test
+
+test "tanh"
+  expect abs(tanh(1) - (0.761594156)) <= 0.00000001 * max(1, abs(0.761594156))
+end test
+
+test "sigmoid"
+  expect sigmoid(0) = 0.5
+end test
+
+test "same_sign"
+  expect same_sign(-3, -8) = true
+end test
+
+test "is_between"
+  expect is_between(5, 1, 10) = true
+end test
+
+test "is_positive"
+  expect is_positive(5) = true
+end test
+
+test "is_negative"
+  expect is_negative(5) = false
+end test
+
+test "is_divisible"
+  expect is_divisible(12, 5) = false
+end test
+
+test "nearer"
+  expect nearer(7, 5, 10) = 5
+end test
+
+test "biggest_of"
+  expect biggest_of(3, 9, 4) = 9
+end test
+
+test "smallest_of"
+  expect smallest_of(3, 9, 4) = 3
+end test
+
+test "middle_of"
+  expect middle_of(3, 9, 4) = 4
+end test
+
+test "average_of"
+  expect average_of(3, 10) = 6.5
+end test
+
+test "remap"
+  expect remap(5, 0, 10, 0, 100) = 50
+end test
+
+test "part_way"
+  expect part_way(25, 0, 100) = 0.25
+end test
+
+test "harmonic"
+  expect abs(harmonic(4) - (2.083333333)) <= 0.00000001 * max(1, abs(2.083333333))
+end test
+
+test "bit_and"
+  expect bit_and(12, 10) = 8
+end test
+
+test "bit_or"
+  expect bit_or(12, 10) = 14
+end test
+
+test "bit_xor"
+  expect bit_xor(12, 10) = 6
+end test
+
+test "bit_count"
+  expect bit_count(255) = 8
+end test
+
+test "shift_left"
+  expect shift_left(3, 4) = 48
+end test
+
+test "shift_right"
+  expect shift_right(48, 4) = 3
+end test
+
+test "to_base"
+  expect to_base(255, 36) = "73"
+end test
+
+test "from_base"
+  expect from_base("73", 36) = 255
+end test
+
+test "octal"
+  expect octal(64) = "100"
+end test
+
+test "from_octal"
+  expect from_octal("100") = 64
+end test
+
+test "roman"
+  expect roman(2026) = "MMXXVI"
+end test
+
+test "from_roman"
+  expect from_roman("MMXXVI") = 2026
+end test
+
+test "number_words"
+  expect number_words(1105) = "one thousand one hundred and five"
+end test
+
+test "indian_words"
+  expect indian_words(250000) = "two lakh fifty thousand"
+end test
+
+test "ordinal"
+  expect ordinal(22) = "22nd"
+end test
+
+test "short_number"
+  expect short_number(1500000) = "1.5M"
+end test
+
+test "plus_minus"
+  expect plus_minus(5) = "+5"
+end test
+
+test "square_area"
+  expect square_area(4) = 16
+end test
+
+test "rectangle_area"
+  expect rectangle_area(4, 5) = 20
+end test
+
+test "rectangle_edge"
+  expect rectangle_edge(4, 5) = 18
+end test
+
+test "triangle_area"
+  expect triangle_area(4, 5) = 10
+end test
+
+test "triangle_area_sides"
+  expect triangle_area_sides(3, 4, 5) = 6
+end test
+
+test "is_triangle"
+  expect is_triangle(1, 2, 9) = false
+end test
+
+test "triangle_kind"
+  expect triangle_kind(5, 5, 8) = "isosceles"
+end test
+
+test "is_right_triangle"
+  expect is_right_triangle(3, 4, 5) = true
+end test
+
+test "circle_area"
+  expect abs(circle_area(1) - (3.141592654)) <= 0.00000001 * max(1, abs(3.141592654))
+end test
+
+test "circle_edge"
+  expect abs(circle_edge(1) - (6.283185307)) <= 0.00000001 * max(1, abs(6.283185307))
+end test
+
+test "circle_size_from_edge"
+  expect abs(circle_size_from_edge(6.283185307) - (1)) <= 0.00000001 * max(1, abs(1))
+end test
+
+test "ellipse_area"
+  expect abs(ellipse_area(2, 2) - (3.141592654)) <= 0.00000001 * max(1, abs(3.141592654))
+end test
+
+test "ring_area"
+  expect abs(ring_area(2, 1) - (9.424777961)) <= 0.00000001 * max(1, abs(9.424777961))
+end test
+
+test "slice_area"
+  expect abs(slice_area(1, 180) - (1.570796327)) <= 0.00000001 * max(1, abs(1.570796327))
+end test
+
+test "arc_length"
+  expect abs(arc_length(1, 180) - (3.141592654)) <= 0.00000001 * max(1, abs(3.141592654))
+end test
+
+test "trapezoid_area"
+  expect trapezoid_area(2, 4, 3) = 9
+end test
+
+test "kite_area"
+  expect kite_area(4, 6) = 12
+end test
+
+test "hexagon_area"
+  expect abs(hexagon_area(1) - (2.598076211)) <= 0.00000001 * max(1, abs(2.598076211))
+end test
+
+test "polygon_area"
+  expect abs(polygon_area(4, 3) - (9)) <= 0.00000001 * max(1, abs(9))
+end test
+
+test "polygon_angle"
+  expect polygon_angle(6) = 120
+end test
+
+test "diagonal"
+  expect diagonal(6, 8) = 10
+end test
+
+test "box_diagonal"
+  expect box_diagonal(1, 2, 2) = 3
+end test
+
+test "cube_volume"
+  expect cube_volume(3) = 27
+end test
+
+test "cube_area"
+  expect cube_area(3) = 54
+end test
+
+test "box_volume"
+  expect box_volume(2, 3, 4) = 24
+end test
+
+test "box_area"
+  expect box_area(2, 3, 4) = 52
+end test
+
+test "sphere_volume"
+  expect abs(sphere_volume(1) - (4.188790205)) <= 0.00000001 * max(1, abs(4.188790205))
+end test
+
+test "sphere_area"
+  expect abs(sphere_area(1) - (12.566370614)) <= 0.00000001 * max(1, abs(12.566370614))
+end test
+
+test "cylinder_volume"
+  expect abs(cylinder_volume(1, 2) - (6.283185307)) <= 0.00000001 * max(1, abs(6.283185307))
+end test
+
+test "cylinder_area"
+  expect abs(cylinder_area(1, 2) - (18.849555922)) <= 0.00000001 * max(1, abs(18.849555922))
+end test
+
+test "cone_volume"
+  expect abs(cone_volume(1, 3) - (3.141592654)) <= 0.00000001 * max(1, abs(3.141592654))
+end test
+
+test "cone_area"
+  expect abs(cone_area(3, 4) - (75.398223686)) <= 0.00000001 * max(1, abs(75.398223686))
+end test
+
+test "pyramid_volume"
+  expect pyramid_volume(3, 3, 4) = 12
+end test
+
+test "donut_volume"
+  expect abs(donut_volume(3, 1) - (59.217626406)) <= 0.00000001 * max(1, abs(59.217626406))
+end test
+
+test "slope"
+  expect slope(0, 0, 2, 4) = 2
+end test
+
+test "middle_x"
+  expect middle_x(0, 10) = 5
+end test
+
+test "circle_x"
+  expect circle_x(100, 50, 0) = 150
+end test
+
+test "circle_y"
+  expect circle_y(100, 50, 90) = 150
+end test
+
+test "in_box"
+  expect in_box(5, 5, 0, 0, 10, 10) = true
+end test
+
+test "in_circle"
+  expect in_circle(5, 5, 0, 0, 5) = false
+end test
+
+test "boxes_touch"
+  expect boxes_touch(0, 0, 10, 10, 5, 5, 10, 10) = true
+end test
+
+test "box_hits_circle"
+  expect box_hits_circle(0, 0, 10, 10, 13, 5, 4) = true
+end test
+
+test "distance3d"
+  expect distance3d(0, 0, 0, 1, 2, 2) = 3
+end test
+
+test "steps_apart"
+  expect steps_apart(0, 0, 3, 4) = 7
+end test
+
+test "move_x"
+  expect move_x(0, 0, 5) = 5
+end test
+
+test "move_y"
+  expect move_y(0, 90, 5) = 5
+end test
+
+test "turn_gap"
+  expect turn_gap(350, 10) = 20
+end test
+
+test "turn_towards"
+  expect turn_towards(350, 90, 20) = 10
+end test
+
+test "friction"
+  expect friction(10, 0.1) = 9
+end test
+
+test "keep_on_screen"
+  expect keep_on_screen(900, 20, 800) = 780
+end test
+
+test "wrap_screen"
+  expect wrap_screen(810, 800) = 10
+end test
+
+test "is_off_screen"
+  expect is_off_screen(900, 5, 800, 600) = true
+end test
+
+test "snap"
+  expect snap(47, 20) = 40
+end test
+
+test "cell_of"
+  expect cell_of(47, 20) = 3
+end test
+
+test "cell_middle"
+  expect cell_middle(3, 20) = 50
+end test
+
+test "cell_number"
+  expect cell_number(3, 2, 10) = 13
+end test
+
+test "cell_across"
+  expect cell_across(13, 10) = 3
+end test
+
+test "cell_down"
+  expect cell_down(13, 10) = 2
+end test
+
+test "is_dark_square"
+  expect is_dark_square(1, 1) = true
+end test
+
+test "follow"
+  expect follow(0, 100, 0.1) = 10
+end test
+
+test "bounce_height"
+  expect bounce_height(100, 0.5, 2) = 25
+end test
+
+test "jump_height"
+  expect jump_height(1, 10, 4) = 8
+end test
+
+test "wave"
+  expect abs(wave(0.25, 0, 10) - (10)) <= 0.00000001 * max(1, abs(10))
+end test
+
+test "blink"
+  expect blink(0.7, 0.5) = false
+end test
+
+test "frame_of"
+  expect frame_of(1.5, 4, 4) = 3
+end test
+
+test "ease_in"
+  expect ease_in(0.5) = 0.25
+end test
+
+test "ease_out"
+  expect ease_out(0.5) = 0.75
+end test
+
+test "ease_both"
+  expect ease_both(0.75) = 0.875
+end test
+
+test "ease_back"
+  expect abs(ease_back(1) - (1)) <= 0.00000001 * max(1, abs(1))
+end test
+
+test "ease_elastic"
+  expect abs(ease_elastic(1) - (1)) <= 0.00000001 * max(1, abs(1))
+end test
+
+test "ease_bounce"
+  expect abs(ease_bounce(1) - (1)) <= 0.00000001 * max(1, abs(1))
+end test
+
+test "random_at"
+  got_random_at = random_at(3, 4)
+  expect got_random_at >= 0 and got_random_at < 1 and got_random_at = random_at(3, 4)
+end test
+
+test "smooth_noise"
+  got_smooth_noise = smooth_noise(2.5, 7.1)
+  expect got_smooth_noise >= 0 and got_smooth_noise <= 1
+end test
+
+test "hills"
+  got_hills = hills(2.5, 7.1)
+  expect got_hills >= 0 and got_hills <= 1
+end test
+
+test "health_bar"
+  expect health_bar(50, 100) = "█████░░░░░"
+end test
+
+test "hearts"
+  expect hearts(3, 5) = "♥♥♥♡♡"
+end test
+
+test "star_rating"
+  expect star_rating(4) = "★★★★☆"
+end test
+
+test "medal"
+  expect medal(1) = "🥇"
+end test
+
+test "level_for"
+  expect level_for(950) = 4
+end test
+
+test "xp_for"
+  expect xp_for(4) = 900
+end test
+
+test "damage_after"
+  expect damage_after(50, 100) = 25
+end test
+
+test "crit_damage"
+  expect crit_damage(10, 100, 2) = 20
+end test
+
+test "elo_after"
+  expect elo_after(1200, 1200, 1) = 1216
+end test
+
+test "rock_paper_scissors"
+  expect rock_paper_scissors("rock", "paper") = "you lose"
+end test
+
+test "wordle_check"
+  expect wordle_check("crane", "cards") = "🟩🟨🟨⬛⬛"
+end test
+
+test "hangman_view"
+  expect hangman_view("banana", "an") = "_ a n a n a"
+end test
+
+test "tic_tac_toe_winner"
+  expect tic_tac_toe_winner("xxxoo----") = "x"
+end test
+
+test "card_value"
+  expect card_value("K♠") = 10
+end test
+
+test "blackjack_total"
+  expect blackjack_total(["A♠", "K♥", "5♦"]) = 16
+end test
+
+test "first_letter"
+  expect first_letter("hello") = "h"
+end test
+
+test "last_letter"
+  expect last_letter("hello") = "o"
+end test
+
+test "first_letters"
+  expect first_letters("hello", 2) = "he"
+end test
+
+test "last_letters"
+  expect last_letters("hello", 2) = "lo"
+end test
+
+test "drop_first"
+  expect drop_first("hello", 2) = "llo"
+end test
+
+test "drop_last"
+  expect drop_last("hello", 2) = "hel"
+end test
+
+test "first_word"
+  expect first_word("the big race") = "the"
+end test
+
+test "last_word"
+  expect last_word("the big race") = "race"
+end test
+
+test "nth_word"
+  expect nth_word("the big race", 2) = "big"
+end test
+
+test "word_count"
+  expect word_count("the big race") = 3
+end test
+
+test "line_count"
+  expect line_count("one") = 1
+end test
+
+test "letter_count"
+  expect letter_count("Hi 5!") = 2
+end test
+
+test "text_lines"
+  expect text_lines("one") = ["one"]
+end test
+
+test "letters_of"
+  expect letters_of("abc") = ["a", "b", "c"]
+end test
+
+test "count_of"
+  expect count_of("banana", "an") = 2
+end test
+
+test "remove_all"
+  expect remove_all("banana", "an") = "ba"
+end test
+
+test "remove_spaces"
+  expect remove_spaces("a b  c") = "abc"
+end test
+
+test "squeeze"
+  expect squeeze("  too   many  spaces ") = "too many spaces"
+end test
+
+test "keep_only"
+  expect keep_only("a1b2", "0123456789") = "12"
+end test
+
+test "keep_out"
+  expect keep_out("a1b2", "0123456789") = "ab"
+end test
+
+test "only_digits"
+  expect only_digits("a1b2") = "12"
+end test
+
+test "only_letters"
+  expect only_letters("Hi 5!") = "Hi"
+end test
+
+test "only_plain"
+  expect only_plain("Hi, 5!") = "Hi 5"
+end test
+
+test "no_punctuation"
+  expect no_punctuation("Hi, you!") = "Hi you"
+end test
+
+test "strip_html"
+  expect strip_html("<b>hi</b> you") = "hi you"
+end test
+
+test "swapcase"
+  expect swapcase("Hello") = "hELLO"
+end test
+
+test "sentence_case"
+  expect sentence_case("HELLO THERE. BYE") = "Hello there. Bye"
+end test
+
+test "plain_words"
+  expect plain_words("My big-Dog!") = ["my", "big", "dog"]
+end test
+
+test "camelcase"
+  expect camelcase("my big dog") = "myBigDog"
+end test
+
+test "pascalcase"
+  expect pascalcase("my big dog") = "MyBigDog"
+end test
+
+test "snakecase"
+  expect snakecase("My big dog") = "my_big_dog"
+end test
+
+test "kebabcase"
+  expect kebabcase("My big dog") = "my-big-dog"
+end test
+
+test "slug"
+  expect slug("Hello, World!") = "hello-world"
+end test
+
+test "constant_case"
+  expect constant_case("my big dog") = "MY_BIG_DOG"
+end test
+
+test "initials"
+  expect initials("Sam Lee") = "SL"
+end test
+
+test "vowel_count"
+  expect vowel_count("hello") = 2
+end test
+
+test "consonant_count"
+  expect consonant_count("hello") = 3
+end test
+
+test "is_palindrome"
+  expect is_palindrome("Never odd or even") = true
+end test
+
+test "is_anagram"
+  expect is_anagram("listen", "silent") = true
+end test
+
+test "is_pangram"
+  expect is_pangram("The quick brown fox jumps over the lazy dog") = true
+end test
+
+test "sort_letters"
+  expect sort_letters("cab") = "abc"
+end test
+
+test "sort_words"
+  expect sort_words("the big race") = "big race the"
+end test
+
+test "reverse_words"
+  expect reverse_words("the big race") = "race big the"
+end test
+
+test "unique_words"
+  expect unique_words("the cat, the dog") = ["the", "cat", "dog"]
+end test
+
+test "longest_word"
+  expect longest_word("the biggest race") = "biggest"
+end test
+
+test "shortest_word"
+  expect shortest_word("the biggest ox") = "ox"
+end test
+
+test "most_common_word"
+  expect most_common_word("the cat and the dog") = "the"
+end test
+
+test "most_common_letter"
+  expect most_common_letter("banana") = "a"
+end test
+
+test "shorten"
+  expect shorten("hello there", 8) = "hello..."
+end test
+
+test "mask"
+  expect mask("12345678", 4) = "****5678"
+end test
+
+test "hide_email"
+  expect hide_email("sam@home.com") = "s***@home.com"
+end test
+
+test "add_start"
+  expect add_start("lakerek.com", "www.") = "www.lakerek.com"
+end test
+
+test "add_end"
+  expect add_end("photo", ".jpg") = "photo.jpg"
+end test
+
+test "remove_start"
+  expect remove_start("www.site.com", "www.") = "site.com"
+end test
+
+test "remove_end"
+  expect remove_end("photo.jpg", ".jpg") = "photo"
+end test
+
+test "replace_first"
+  expect replace_first("a-b-c", "-", "+") = "a+b-c"
+end test
+
+test "replace_last"
+  expect replace_last("a-b-c", "-", "+") = "a-b+c"
+end test
+
+test "find_last"
+  expect find_last("a-b-c", "-") = 4
+end test
+
+test "insert_text"
+  expect insert_text("helo", 3, "l") = "hello"
+end test
+
+test "cut_text"
+  expect cut_text("hello", 2, 3) = "hlo"
+end test
+
+test "before_last"
+  expect before_last("a/b/c", "/") = "a/b"
+end test
+
+test "after_last"
+  expect after_last("a/b/c", "/") = "c"
+end test
+
+test "left_pad"
+  expect left_pad("7", 3, ".") = "..7"
+end test
+
+test "right_pad"
+  expect right_pad("7", 3, ".") = "7.."
+end test
+
+test "indent"
+  expect indent("hi", 2) = "  hi"
+end test
+
+test "number_lines"
+  expect number_lines("hi") = "1. hi"
+end test
+
+test "a_or_an"
+  expect a_or_an("apple") = "an apple"
+end test
+
+test "join_and"
+  expect join_and(["red", "green", "blue"]) = "red, green and blue"
+end test
+
+test "join_or"
+  expect join_or(["red", "green", "blue"]) = "red, green or blue"
+end test
+
+test "join_last"
+  expect join_last(["a", "b", "c"], " then ") = "a, b then c"
+end test
+
+test "quote"
+  expect quote("hi") = '"hi"'
+end test
+
+test "unquote"
+  expect unquote('"hi"') = "hi"
+end test
+
+test "in_brackets"
+  expect in_brackets("hi") = "(hi)"
+end test
+
+test "yes_or_no"
+  expect yes_or_no(3 > 2) = "yes"
+end test
+
+test "on_or_off"
+  expect on_or_off(3 > 4) = "off"
+end test
+
+test "tick_or_cross"
+  expect tick_or_cross(3 > 2) = "✅"
+end test
+
+test "same_text"
+  expect same_text(" Sam", "SAM") = true
+end test
+
+test "has_word"
+  expect has_word("The cat sat.", "sat") = true
+end test
+
+test "has_any_of"
+  expect has_any_of("I like cats", ["dog", "cat"]) = true
+end test
+
+test "has_all_of"
+  expect has_all_of("I like cats", ["dog", "cat"]) = false
+end test
+
+test "spelling_gap"
+  expect spelling_gap("kitten", "sitting") = 3
+end test
+
+test "likeness"
+  expect likeness("hello", "hallo") = 80
+end test
+
+test "closest_word"
+  expect closest_word("helo", ["bye", "hello", "yes"]) = "hello"
+end test
+
+test "piglatin"
+  expect piglatin("hello apple") = "ellohay appleway"
+end test
+
+test "leet"
+  expect leet("elite") = "3l173"
+end test
+
+test "swap_each"
+  expect swap_each("cab", "abc", "123") = "312"
+end test
+
+test "clap"
+  expect clap("do it now") = "do 👏 it 👏 now"
+end test
+
+test "spaced"
+  expect spaced("wow") = "w o w"
+end test
+
+test "stutter"
+  expect stutter("hello") = "h-h-hello"
+end test
+
+test "mock"
+  expect mock("hello") = "hElLo"
+end test
+
+test "box_text"
+  got_box_text = box_text("hi")
+  expect got_box_text has "| hi |"
+end test
+
+test "underline"
+  got_underline = underline("hi")
+  expect got_underline = "hi" + newline + "--"
+end test
+
+test "reading_minutes"
+  expect reading_minutes("just a few words") = 1
+end test
+
+test "letter_code"
+  expect letter_code("A") = 65
+end test
+
+test "letter_from"
+  expect letter_from(65) = "A"
+end test
+
+test "letter_place"
+  expect letter_place("c") = 3
+end test
+
+test "place_letter"
+  expect place_letter(3) = "c"
+end test
+
+test "caesar"
+  expect caesar("abc xyz", 3) = "def abc"
+end test
+
+test "uncaesar"
+  expect uncaesar("def abc", 3) = "abc xyz"
+end test
+
+test "rot13"
+  expect rot13("hello") = "uryyb"
+end test
+
+test "atbash"
+  expect atbash("abc") = "zyx"
+end test
+
+test "vigenere"
+  expect vigenere("attack at dawn", "lemon") = "lxfopv ef rnhr"
+end test
+
+test "unvigenere"
+  expect unvigenere("lxfopv ef rnhr", "lemon") = "attack at dawn"
+end test
+
+test "morse"
+  expect morse("SOS") = "... --- ..."
+end test
+
+test "from_morse"
+  expect from_morse("... --- ...") = "sos"
+end test
+
+test "nato"
+  expect nato("ab") = "Alfa Bravo"
+end test
+
+test "nato_words"
+  got_nato_words = nato_words
+  expect length(got_nato_words) = 26
+end test
+
+test "braille"
+  expect braille("abc") = "⠁⠃⠉"
+end test
+
+test "binary_text"
+  expect binary_text("Hi") = "01001000 01101001"
+end test
+
+test "from_binary_text"
+  expect from_binary_text("01001000 01101001") = "Hi"
+end test
+
+test "hex_text"
+  expect hex_text("Hi") = "4869"
+end test
+
+test "from_hex_text"
+  expect from_hex_text("4869") = "Hi"
+end test
+
+test "to_base64"
+  expect to_base64("Hello!") = "SGVsbG8h"
+end test
+
+test "from_base64"
+  expect from_base64("SGVsbG8h") = "Hello!"
+end test
+
+test "url_encode"
+  expect url_encode("a b&c") = "a%20b%26c"
+end test
+
+test "url_decode"
+  expect url_decode("a%20b%26c") = "a b&c"
+end test
+
+test "checksum"
+  expect checksum("hello") = 532
+end test
+
+test "short_code"
+  expect short_code("hello") = "2cf24dba"
+end test
+
+test "letter_at"
+  expect letter_at("hello", 2) = "e"
+end test
+
+test "is_blank"
+  expect is_blank("  ") = true
+end test
+
+test "is_all_caps"
+  expect is_all_caps("HELLO") = true
+end test
+
+test "is_all_lower"
+  expect is_all_lower("Hello") = false
+end test
+
+test "is_only"
+  expect is_only("1010", "01") = true
+end test
+
+test "is_letters"
+  expect is_letters("Hello") = true
+end test
+
+test "is_digits"
+  expect is_digits("12a") = false
+end test
+
+test "is_vowel"
+  expect is_vowel("e") = true
+end test
+
+test "is_binary"
+  expect is_binary("1010") = true
+end test
+
+test "is_hex"
+  expect is_hex("ff0a") = true
+end test
+
+test "is_email"
+  expect is_email("sam@home.com") = true
+end test
+
+test "is_link"
+  expect is_link("https://example.com") = true
+end test
+
+test "is_phone"
+  expect is_phone("+91 98765 43210") = true
+end test
+
+test "is_indian_mobile"
+  expect is_indian_mobile("98765 43210") = true
+end test
+
+test "is_pin_code"
+  expect is_pin_code("313001") = true
+end test
+
+test "is_pan"
+  expect is_pan("ABCDE1234F") = true
+end test
+
+test "is_ifsc"
+  expect is_ifsc("SBIN0001234") = true
+end test
+
+test "is_upi"
+  expect is_upi("sam@okbank") = true
+end test
+
+test "is_date"
+  expect is_date("2026-02-30") = false
+end test
+
+test "is_clock_time"
+  expect is_clock_time("23:59") = true
+end test
+
+test "is_ip"
+  expect is_ip("192.168.1.1") = true
+end test
+
+test "is_username"
+  expect is_username("sam_99") = true
+end test
+
+test "is_hashtag"
+  expect is_hashtag("#fun") = true
+end test
+
+test "is_hex_color"
+  expect is_hex_color("#ff8800") = true
+end test
+
+test "is_card_number"
+  expect is_card_number("4242 4242 4242 4242") = true
+end test
+
+test "is_isbn"
+  expect is_isbn("978-0-306-40615-7") = true
+end test
+
+test "password_score"
+  expect password_score("Tiger-99-jump") = 5
+end test
+
+test "is_strong_password"
+  expect is_strong_password("hello") = false
+end test
+
+test "is_even_length"
+  expect is_even_length("abcd") = true
+end test
+
+test "is_json"
+  expect is_json("[1, 2]") = true
+end test
+
+test "first"
+  expect first(["Sam", "Jo"]) = "Sam"
+end test
+
+test "last"
+  expect last(["Sam", "Jo"]) = "Jo"
+end test
+
+test "first_few"
+  expect first_few([1, 2, 3], 2) = [1, 2]
+end test
+
+test "last_few"
+  expect last_few([1, 2, 3], 2) = [2, 3]
+end test
+
+test "all_but_first"
+  expect all_but_first([1, 2, 3]) = [2, 3]
+end test
+
+test "all_but_last"
+  expect all_but_last([1, 2, 3]) = [1, 2]
+end test
+
+test "is_empty"
+  expect is_empty([1]) = false
+end test
+
+test "pick_from"
+  expect pick_from(["a", "b"], 2) = "b"
+end test
+
+test "get_or"
+  expect get_or([5, 6], 9, 0) = 0
+end test
+
+test "get_around"
+  expect get_around(["a", "b", "c"], 4) = "a"
+end test
+
+test "next_in"
+  expect next_in(["a", "b", "c"], "c") = "a"
+end test
+
+test "last_before"
+  expect last_before(["a", "b", "c"], "a") = "c"
+end test
+
+test "middle_one"
+  expect middle_one([1, 2, 3]) = 2
+end test
+
+test "without"
+  expect without([1, 2, 1], 1) = [2]
+end test
+
+test "without_place"
+  expect without_place(["a", "b", "c"], 2) = ["a", "c"]
+end test
+
+test "insert_at"
+  expect insert_at(["a", "c"], 2, "b") = ["a", "b", "c"]
+end test
+
+test "add_first"
+  expect add_first(["b"], "a") = ["a", "b"]
+end test
+
+test "swap_places"
+  expect swap_places([1, 2, 3], 1, 3) = [3, 2, 1]
+end test
+
+test "move_place"
+  expect move_place(["a", "b", "c"], 1, 3) = ["b", "c", "a"]
+end test
+
+test "replace_in"
+  expect replace_in([1, 2, 1], 1, 9) = [9, 2, 9]
+end test
+
+test "count_in"
+  expect count_in([1, 2, 1], 1) = 2
+end test
+
+test "places_of"
+  expect places_of(["a", "b", "a"], "a") = [1, 3]
+end test
+
+test "list_has_any"
+  expect list_has_any([1, 2], [2, 9]) = true
+end test
+
+test "list_has_all"
+  expect list_has_all([1, 2], [2, 9]) = false
+end test
+
+test "every_nth"
+  expect every_nth([1, 2, 3, 4], 2) = [2, 4]
+end test
+
+test "rotate"
+  expect rotate([1, 2, 3, 4], 1) = [2, 3, 4, 1]
+end test
+
+test "joined"
+  expect joined([1, 2], [3]) = [1, 2, 3]
+end test
+
+test "zipped"
+  expect zipped([1, 2], [8, 9]) = [1, 8, 2, 9]
+end test
+
+test "in_both"
+  expect in_both([1, 2, 3], [2, 3, 4]) = [2, 3]
+end test
+
+test "only_in_first"
+  expect only_in_first([1, 2, 3], [2, 3, 4]) = [1]
+end test
+
+test "in_either"
+  expect in_either([1, 2], [2, 3]) = [1, 2, 3]
+end test
+
+test "sorted"
+  expect sorted([3, 1, 2]) = [1, 2, 3]
+end test
+
+test "sorted_down"
+  expect sorted_down([3, 1, 2]) = [3, 2, 1]
+end test
+
+test "flipped"
+  expect flipped([1, 2, 3]) = [3, 2, 1]
+end test
+
+test "mixed_up"
+  got_mixed_up = mixed_up([1, 2, 3])
+  expect length(got_mixed_up) = 3 and sum(got_mixed_up) = 6
+end test
+
+test "is_sorted"
+  expect is_sorted([1, 5, 2]) = false
+end test
+
+test "top"
+  expect top([3, 9, 5], 2) = [9, 5]
+end test
+
+test "bottom"
+  expect bottom([3, 9, 5], 2) = [3, 5]
+end test
+
+test "repeated"
+  expect repeated([1, 2], 2) = [1, 2, 1, 2]
+end test
+
+test "duplicates"
+  expect duplicates([1, 2, 1, 3, 2]) = [1, 2]
+end test
+
+test "has_duplicates"
+  expect has_duplicates([1, 2, 1]) = true
+end test
+
+test "most_common"
+  expect most_common(["a", "b", "a"]) = "a"
+end test
+
+test "least_common"
+  expect least_common(["a", "b", "a"]) = "b"
+end test
+
+test "pick_some"
+  got_pick_some = pick_some([1, 2, 3], 2)
+  expect length(got_pick_some) = 2
+end test
+
+test "random_place"
+  got_random_place = random_place(["a", "b"])
+  expect got_random_place = 1 or got_random_place = 2
+end test
+
+test "fill_up"
+  expect fill_up([1], 3, 0) = [1, 0, 0]
+end test
+
+test "page_of"
+  expect page_of([1, 2, 3, 4, 5], 2, 3) = [5]
+end test
+
+test "page_total"
+  expect page_total([1, 2, 3, 4, 5], 2) = 3
+end test
+
+test "all_same"
+  expect all_same([1, 1, 2]) = false
+end test
+
+test "numbered"
+  got_numbered = numbered(["a", "b"])
+  expect got_numbered = "1. a" + newline + "2. b"
+end test
+
+test "bulleted"
+  got_bulleted = bulleted(["a", "b"])
+  expect got_bulleted = "• a" + newline + "• b"
+end test
+
+test "join_lines"
+  got_join_lines = join_lines(["a", "b"])
+  expect length(got_join_lines) = 3
+end test
+
+test "longest_in"
+  expect longest_in(["a", "bbb", "cc"]) = "bbb"
+end test
+
+test "shortest_in"
+  expect shortest_in(["aa", "b", "cc"]) = "b"
+end test
+
+test "upper_all"
+  expect upper_all(["a", "b"]) = ["A", "B"]
+end test
+
+test "lower_all"
+  expect lower_all(["A", "B"]) = ["a", "b"]
+end test
+
+test "capital_all"
+  expect capital_all(["sam", "jo"]) = ["Sam", "Jo"]
+end test
+
+test "trim_all"
+  expect trim_all([" a", "b "]) = ["a", "b"]
+end test
+
+test "lengths_of"
+  expect lengths_of(["a", "bbb"]) = [1, 3]
+end test
+
+test "starting_with"
+  expect starting_with(["cat", "dog", "cow"], "c") = ["cat", "cow"]
+end test
+
+test "ending_with"
+  expect ending_with(["a.jpg", "b.txt"], ".jpg") = ["a.jpg"]
+end test
+
+test "search_in"
+  expect search_in(["Red cup", "Blue cup", "Plate"], "CUP") = ["Red cup", "Blue cup"]
+end test
+
+test "without_blanks"
+  expect without_blanks(["a", "", " "]) = ["a"]
+end test
+
+test "sort_by_length"
+  expect sort_by_length(["ccc", "a", "bb"]) = ["a", "bb", "ccc"]
+end test
+
+test "to_numbers"
+  expect to_numbers(["1", "2.5"]) = [1, 2.5]
+end test
+
+test "to_texts"
+  expect to_texts([1, 2]) = ["1", "2"]
+end test
+
+test "median"
+  expect median([5, 1, 9, 3]) = 4
+end test
+
+test "range_of"
+  expect range_of([5, 1, 9]) = 8
+end test
+
+test "variance"
+  expect variance([2, 4, 4, 4, 5, 5, 7, 9]) = 4
+end test
+
+test "deviation"
+  expect deviation([2, 4, 4, 4, 5, 5, 7, 9]) = 2
+end test
+
+test "product_of"
+  expect product_of([2, 3, 4]) = 24
+end test
+
+test "sum_of_squares"
+  expect sum_of_squares([1, 2, 3]) = 14
+end test
+
+test "running_totals"
+  expect running_totals([1, 2, 3]) = [1, 3, 6]
+end test
+
+test "changes"
+  expect changes([1, 4, 2]) = [3, -2]
+end test
+
+test "add_to_all"
+  expect add_to_all([1, 2], 10) = [11, 12]
+end test
+
+test "times_all"
+  expect times_all([1, 2], 10) = [10, 20]
+end test
+
+test "round_all"
+  expect round_all([1.234, 5.678], 1) = [1.2, 5.7]
+end test
+
+test "add_lists"
+  expect add_lists([1, 2], [10, 20]) = [11, 22]
+end test
+
+test "times_lists"
+  expect times_lists([1, 2], [10, 20]) = [10, 40]
+end test
+
+test "dot_product"
+  expect dot_product([1, 2], [10, 20]) = 50
+end test
+
+test "numbers_between"
+  expect numbers_between(3, 6) = [3, 4, 5, 6]
+end test
+
+test "steps_between"
+  expect steps_between(0, 1, 0.25) = [0, 0.25, 0.5, 0.75, 1]
+end test
+
+test "countdown_list"
+  expect countdown_list(3) = [3, 2, 1]
+end test
+
+test "evens_to"
+  expect evens_to(7) = [2, 4, 6]
+end test
+
+test "odds_to"
+  expect odds_to(7) = [1, 3, 5, 7]
+end test
+
+test "multiples"
+  expect multiples(7, 3) = [7, 14, 21]
+end test
+
+test "squares_to"
+  expect squares_to(3) = [1, 4, 9]
+end test
+
+test "powers_of"
+  expect powers_of(2, 4) = [2, 4, 8, 16]
+end test
+
+test "fibonacci_list"
+  expect fibonacci_list(6) = [1, 1, 2, 3, 5, 8]
+end test
+
+test "random_numbers"
+  got_random_numbers = random_numbers(5, 1, 6)
+  expect length(got_random_numbers) = 5 and smallest(got_random_numbers) >= 1 and biggest(got_random_numbers) <= 6
+end test
+
+test "numbers_above"
+  expect numbers_above([1, 5, 9], 4) = [5, 9]
+end test
+
+test "numbers_below"
+  expect numbers_below([1, 5, 9], 6) = [1, 5]
+end test
+
+test "evens_in"
+  expect evens_in([1, 2, 4]) = [2, 4]
+end test
+
+test "odds_in"
+  expect odds_in([1, 2, 5]) = [1, 5]
+end test
+
+test "count_above"
+  expect count_above([1, 5, 9], 4) = 2
+end test
+
+test "count_below"
+  expect count_below([1, 5, 9], 4) = 1
+end test
+
+test "biggest_place"
+  expect biggest_place([1, 9, 5]) = 2
+end test
+
+test "smallest_place"
+  expect smallest_place([4, 9, 1]) = 3
+end test
+
+test "second_biggest"
+  expect second_biggest([1, 9, 5, 9]) = 5
+end test
+
+test "rank_in"
+  expect rank_in([50, 90, 70], 70) = 2
+end test
+
+test "shares_of"
+  expect shares_of([1, 3]) = [25, 75]
+end test
+
+test "stretched"
+  expect stretched([10, 20, 15]) = [0, 1, 0.5]
+end test
+
+test "moving_average"
+  expect moving_average([1, 2, 3, 4], 2) = [1.5, 2.5, 3.5]
+end test

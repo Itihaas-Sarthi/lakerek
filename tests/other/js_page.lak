@@ -1,0 +1,7 @@
+# Functions from a JavaScript file, on a page. Checked by opening it: it should say  6 cba
+#   lakerek web tests/other/js_page.lak
+import "shapes.js"
+
+page "JavaScript"
+  text "{area(2, 3)} {flip('abc')}"
+end page

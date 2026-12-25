@@ -1,0 +1,54 @@
+# a game for everyone at once: move with the arrow keys (or hold the mouse down) and grab the coins
+#   lakerek share examples/live_game.lak    then join from other computers and phones
+
+thing player has name, x, y, score, tint
+thing coin has x, y
+
+live players = []
+live coins = []
+
+if length(coins) = 0
+  loop 5
+    add coin(random(40, 600), random(60, 400)) to coins
+  end loop
+end if
+
+me = player("Player {random(1, 99)}", random(50, 590), random(80, 380), 0, pick([red, blue, green, purple, orange]))
+add me to players
+remove me from players when i leave
+
+window 640 440 "Coin rush"
+loop
+  if key left, me.x -= 4
+  if key right, me.x += 4
+  if key up, me.y -= 4
+  if key down, me.y += 4
+  if click
+    me.x = approach(me.x, mousex, 4)
+    me.y = approach(me.y, mousey, 4)
+  end if
+  me.x = clamp(me.x, 15, 625)
+  me.y = clamp(me.y, 50, 425)
+
+  loop c in coins
+    if touching(me.x, me.y, 15, c.x, c.y, 8)
+      me.score += 1
+      c.x = random(40, 600)
+      c.y = random(60, 400)
+      beep
+    end if
+  end loop
+
+  clear
+  loop c in coins
+    circle c.x c.y 8 yellow
+  end loop
+  loop p in players
+    circle p.x p.y 15 p.tint
+    write p.x - 28 p.y - 34 p.name white
+  end loop
+  sort players by item.score down
+  best = players[1]
+  write 14 10 "Your score: {me.score}    In front: {best.name} with {best.score}" white
+  show
+end loop

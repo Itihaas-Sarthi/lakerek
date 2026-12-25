@@ -1,0 +1,112 @@
+# Words that change a list, words that must never change one, and the ones that use files and jobs
+
+function maker much =
+  loop much, pipe_put "jobs", "job " + count
+end function
+
+test "these give back a new list and leave yours alone"
+  n = [3, 1, 2]
+  a = sorted(n)
+  a = sorted_down(n)
+  a = flipped(n)
+  a = mixed_up(n)
+  a = swap_places(n, 1, 3)
+  a = fill_up(n, 9, 0)
+  a = joined(n, [7])
+  a = joined([7], n)
+  a = insert_at(n, 1, 5)
+  a = add_first(n, 5)
+  a = without(n, 1)
+  a = without_place(n, 1)
+  a = replace_in(n, 1, 9)
+  a = move_place(n, 1, 3)
+  a = add_to_all(n, 1)
+  a = running_totals(n)
+  a = only_in_first(n, [1])
+  a = in_either(n, [8])
+  a = duplicates(n)
+  a = top(n, 2)
+  a = bottom(n, 2)
+  a = pick_some(n, 2)
+  a = rotate(n, 1)
+  m = median(n)
+  m = second_biggest(n)
+  m = percentile(n, 50)
+  m = rank_in(n, 1)
+  expect n = [3, 1, 2]
+  d = dictionary("a", 1)
+  e = both_dicts(d, dictionary("b", 2))
+  expect length(keys(d)) = 1
+  expect length(keys(e)) = 2
+end test
+
+test "stacks and queues"
+  n = [5, 9, 1, 7]
+  expect pop(n) = 7
+  expect pop_first(n) = 5
+  expect n = [9, 1]
+  put_first n, 4
+  put_at n, 2, 6
+  expect n = [4, 6, 9, 1]
+  expect pop_biggest(n) = 9
+  expect pop_smallest(n) = 1
+  expect n = [4, 6]
+  put_sorted n, 5
+  put_sorted n, 100
+  put_sorted n, 0
+  expect n = [0, 4, 5, 6, 100]
+  add_once n, 5
+  add_once n, 8
+  expect n = [0, 4, 5, 6, 100, 8]
+  add_all n, [1, 2]
+  expect length(n) = 8
+  expect pop_at(n, 5) = 100
+  empty_out n
+  expect n = []
+  names = ["Jo", "Al"]
+  put_sorted names, "Zed"
+  expect pop(names) = "Zed"
+end test
+
+test "patterns"
+  expect fits("cat.png", "*.png")
+  expect not fits("cat.jpg", "*.png")
+  expect fits("", "*")
+  expect not fits("", "?")
+  expect fits("a-b-c", "*-*")
+  expect find_pattern("a [b] c", "[*]") = "[b]"
+  expect all_patterns("2026-12-24 and 2027-01-02", "####-##-##") = ["2026-12-24", "2027-01-02"]
+  expect find_pattern("nothing", "##") = ""
+end test
+
+test "raw files"
+  make_folder "test_tmp_folder"
+  expect is_folder("test_tmp_folder")
+  save_bytes "test_tmp_folder/a.bin", [0, 255, 10, 13]
+  expect read_bytes("test_tmp_folder/a.bin") = [0, 255, 10, 13]
+  move_file "test_tmp_folder/a.bin", "test_tmp_folder/b.bin"
+  expect not exists("test_tmp_folder/a.bin")
+  expect file_age("test_tmp_folder/b.bin") < 60
+  delete_file "test_tmp_folder/b.bin"
+  expect not exists("test_tmp_folder/b.bin")
+  oops = ""
+  try
+    n = read_bytes("test_tmp_folder/none.bin")
+  if it fails
+    oops = "no file"
+  end try
+  expect oops = "no file"
+end test
+
+test "this computer"
+  expect number(computer("cores")) >= 1
+  expect computer("folder") != ""
+end test
+
+test "pipes"
+  start maker 3
+  expect pipe_take("jobs") = "job 1"
+  expect pipe_take("jobs") = "job 2"
+  expect pipe_take("jobs") = "job 3"
+  expect pipe_size("jobs") = 0
+end test

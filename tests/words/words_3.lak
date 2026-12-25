@@ -1,0 +1,1033 @@
+# Made from the examples in compiler/src/words.lak: every easy word is tried once.
+
+test "mm_to_cm"
+  expect abs(mm_to_cm(5) - (0.5)) <= 0.00000001 * max(1, abs(0.5))
+end test
+
+test "mm_to_m"
+  expect abs(mm_to_m(5) - (0.005)) <= 0.00000001 * max(1, abs(0.005))
+end test
+
+test "mm_to_km"
+  expect abs(mm_to_km(5) - (0.000005)) <= 0.00000001 * max(1, abs(0.000005))
+end test
+
+test "mm_to_inches"
+  expect abs(mm_to_inches(5) - (0.196850393701)) <= 0.00000001 * max(1, abs(0.196850393701))
+end test
+
+test "mm_to_feet"
+  expect abs(mm_to_feet(5) - (0.0164041994751)) <= 0.00000001 * max(1, abs(0.0164041994751))
+end test
+
+test "mm_to_yards"
+  expect abs(mm_to_yards(5) - (0.00546806649169)) <= 0.00000001 * max(1, abs(0.00546806649169))
+end test
+
+test "mm_to_miles"
+  expect abs(mm_to_miles(5) - (0.00000310685596118667)) <= 0.00000001 * max(1, abs(0.00000310685596118667))
+end test
+
+test "cm_to_mm"
+  expect abs(cm_to_mm(5) - (50)) <= 0.00000001 * max(1, abs(50))
+end test
+
+test "cm_to_m"
+  expect abs(cm_to_m(5) - (0.05)) <= 0.00000001 * max(1, abs(0.05))
+end test
+
+test "cm_to_km"
+  expect abs(cm_to_km(5) - (0.00005)) <= 0.00000001 * max(1, abs(0.00005))
+end test
+
+test "cm_to_inches"
+  expect abs(cm_to_inches(5) - (1.96850393701)) <= 0.00000001 * max(1, abs(1.96850393701))
+end test
+
+test "cm_to_feet"
+  expect abs(cm_to_feet(5) - (0.164041994751)) <= 0.00000001 * max(1, abs(0.164041994751))
+end test
+
+test "cm_to_yards"
+  expect abs(cm_to_yards(5) - (0.0546806649169)) <= 0.00000001 * max(1, abs(0.0546806649169))
+end test
+
+test "cm_to_miles"
+  expect abs(cm_to_miles(5) - (0.00003106855961186669)) <= 0.00000001 * max(1, abs(0.00003106855961186669))
+end test
+
+test "m_to_mm"
+  expect abs(m_to_mm(5) - (5000)) <= 0.00000001 * max(1, abs(5000))
+end test
+
+test "m_to_cm"
+  expect abs(m_to_cm(5) - (500)) <= 0.00000001 * max(1, abs(500))
+end test
+
+test "m_to_km"
+  expect abs(m_to_km(5) - (0.005)) <= 0.00000001 * max(1, abs(0.005))
+end test
+
+test "m_to_inches"
+  expect abs(m_to_inches(5) - (196.850393701)) <= 0.00000001 * max(1, abs(196.850393701))
+end test
+
+test "m_to_feet"
+  expect abs(m_to_feet(5) - (16.4041994751)) <= 0.00000001 * max(1, abs(16.4041994751))
+end test
+
+test "m_to_yards"
+  expect abs(m_to_yards(5) - (5.46806649169)) <= 0.00000001 * max(1, abs(5.46806649169))
+end test
+
+test "m_to_miles"
+  expect abs(m_to_miles(5) - (0.00310685596119)) <= 0.00000001 * max(1, abs(0.00310685596119))
+end test
+
+test "km_to_mm"
+  expect abs(km_to_mm(5) - (5000000)) <= 0.00000001 * max(1, abs(5000000))
+end test
+
+test "km_to_cm"
+  expect abs(km_to_cm(5) - (500000)) <= 0.00000001 * max(1, abs(500000))
+end test
+
+test "km_to_m"
+  expect abs(km_to_m(5) - (5000)) <= 0.00000001 * max(1, abs(5000))
+end test
+
+test "km_to_inches"
+  expect abs(km_to_inches(5) - (196850.393701)) <= 0.00000001 * max(1, abs(196850.393701))
+end test
+
+test "km_to_feet"
+  expect abs(km_to_feet(5) - (16404.1994751)) <= 0.00000001 * max(1, abs(16404.1994751))
+end test
+
+test "km_to_yards"
+  expect abs(km_to_yards(5) - (5468.06649169)) <= 0.00000001 * max(1, abs(5468.06649169))
+end test
+
+test "km_to_miles"
+  expect abs(km_to_miles(5) - (3.10685596119)) <= 0.00000001 * max(1, abs(3.10685596119))
+end test
+
+test "inches_to_mm"
+  expect abs(inches_to_mm(5) - (127)) <= 0.00000001 * max(1, abs(127))
+end test
+
+test "inches_to_cm"
+  expect abs(inches_to_cm(5) - (12.7)) <= 0.00000001 * max(1, abs(12.7))
+end test
+
+test "inches_to_m"
+  expect abs(inches_to_m(5) - (0.127)) <= 0.00000001 * max(1, abs(0.127))
+end test
+
+test "inches_to_km"
+  expect abs(inches_to_km(5) - (0.000127)) <= 0.00000001 * max(1, abs(0.000127))
+end test
+
+test "inches_to_feet"
+  expect abs(inches_to_feet(5) - (0.416666666667)) <= 0.00000001 * max(1, abs(0.416666666667))
+end test
+
+test "inches_to_yards"
+  expect abs(inches_to_yards(5) - (0.138888888889)) <= 0.00000001 * max(1, abs(0.138888888889))
+end test
+
+test "inches_to_miles"
+  expect abs(inches_to_miles(5) - (0.00007891414141414141)) <= 0.00000001 * max(1, abs(0.00007891414141414141))
+end test
+
+test "feet_to_mm"
+  expect abs(feet_to_mm(5) - (1524)) <= 0.00000001 * max(1, abs(1524))
+end test
+
+test "feet_to_cm"
+  expect abs(feet_to_cm(5) - (152.4)) <= 0.00000001 * max(1, abs(152.4))
+end test
+
+test "feet_to_m"
+  expect abs(feet_to_m(5) - (1.524)) <= 0.00000001 * max(1, abs(1.524))
+end test
+
+test "feet_to_km"
+  expect abs(feet_to_km(5) - (0.001524)) <= 0.00000001 * max(1, abs(0.001524))
+end test
+
+test "feet_to_inches"
+  expect abs(feet_to_inches(5) - (60)) <= 0.00000001 * max(1, abs(60))
+end test
+
+test "feet_to_yards"
+  expect abs(feet_to_yards(5) - (1.66666666667)) <= 0.00000001 * max(1, abs(1.66666666667))
+end test
+
+test "feet_to_miles"
+  expect abs(feet_to_miles(5) - (0.00094696969697)) <= 0.00000001 * max(1, abs(0.00094696969697))
+end test
+
+test "yards_to_mm"
+  expect abs(yards_to_mm(5) - (4572)) <= 0.00000001 * max(1, abs(4572))
+end test
+
+test "yards_to_cm"
+  expect abs(yards_to_cm(5) - (457.2)) <= 0.00000001 * max(1, abs(457.2))
+end test
+
+test "yards_to_m"
+  expect abs(yards_to_m(5) - (4.572)) <= 0.00000001 * max(1, abs(4.572))
+end test
+
+test "yards_to_km"
+  expect abs(yards_to_km(5) - (0.004572)) <= 0.00000001 * max(1, abs(0.004572))
+end test
+
+test "yards_to_inches"
+  expect abs(yards_to_inches(5) - (180)) <= 0.00000001 * max(1, abs(180))
+end test
+
+test "yards_to_feet"
+  expect abs(yards_to_feet(5) - (15)) <= 0.00000001 * max(1, abs(15))
+end test
+
+test "yards_to_miles"
+  expect abs(yards_to_miles(5) - (0.00284090909091)) <= 0.00000001 * max(1, abs(0.00284090909091))
+end test
+
+test "miles_to_mm"
+  expect abs(miles_to_mm(5) - (8046720)) <= 0.00000001 * max(1, abs(8046720))
+end test
+
+test "miles_to_cm"
+  expect abs(miles_to_cm(5) - (804672)) <= 0.00000001 * max(1, abs(804672))
+end test
+
+test "miles_to_m"
+  expect abs(miles_to_m(5) - (8046.72)) <= 0.00000001 * max(1, abs(8046.72))
+end test
+
+test "miles_to_km"
+  expect abs(miles_to_km(5) - (8.04672)) <= 0.00000001 * max(1, abs(8.04672))
+end test
+
+test "miles_to_inches"
+  expect abs(miles_to_inches(5) - (316800)) <= 0.00000001 * max(1, abs(316800))
+end test
+
+test "miles_to_feet"
+  expect abs(miles_to_feet(5) - (26400)) <= 0.00000001 * max(1, abs(26400))
+end test
+
+test "miles_to_yards"
+  expect abs(miles_to_yards(5) - (8800)) <= 0.00000001 * max(1, abs(8800))
+end test
+
+test "mg_to_g"
+  expect abs(mg_to_g(5) - (0.005)) <= 0.00000001 * max(1, abs(0.005))
+end test
+
+test "mg_to_kg"
+  expect abs(mg_to_kg(5) - (0.000005)) <= 0.00000001 * max(1, abs(0.000005))
+end test
+
+test "mg_to_tonnes"
+  expect abs(mg_to_tonnes(5) - (0.000000005)) <= 0.00000001 * max(1, abs(0.000000005))
+end test
+
+test "mg_to_ounces"
+  expect abs(mg_to_ounces(5) - (0.000176369809748)) <= 0.00000001 * max(1, abs(0.000176369809748))
+end test
+
+test "mg_to_pounds"
+  expect abs(mg_to_pounds(5) - (0.00001102311310924388)) <= 0.00000001 * max(1, abs(0.00001102311310924388))
+end test
+
+test "mg_to_stone"
+  expect abs(mg_to_stone(5) - (0.00000078736522208885)) <= 0.00000001 * max(1, abs(0.00000078736522208885))
+end test
+
+test "g_to_mg"
+  expect abs(g_to_mg(5) - (5000)) <= 0.00000001 * max(1, abs(5000))
+end test
+
+test "g_to_kg"
+  expect abs(g_to_kg(5) - (0.005)) <= 0.00000001 * max(1, abs(0.005))
+end test
+
+test "g_to_tonnes"
+  expect abs(g_to_tonnes(5) - (0.000005)) <= 0.00000001 * max(1, abs(0.000005))
+end test
+
+test "g_to_ounces"
+  expect abs(g_to_ounces(5) - (0.176369809748)) <= 0.00000001 * max(1, abs(0.176369809748))
+end test
+
+test "g_to_pounds"
+  expect abs(g_to_pounds(5) - (0.0110231131092)) <= 0.00000001 * max(1, abs(0.0110231131092))
+end test
+
+test "g_to_stone"
+  expect abs(g_to_stone(5) - (0.000787365222089)) <= 0.00000001 * max(1, abs(0.000787365222089))
+end test
+
+test "kg_to_mg"
+  expect abs(kg_to_mg(5) - (5000000)) <= 0.00000001 * max(1, abs(5000000))
+end test
+
+test "kg_to_g"
+  expect abs(kg_to_g(5) - (5000)) <= 0.00000001 * max(1, abs(5000))
+end test
+
+test "kg_to_tonnes"
+  expect abs(kg_to_tonnes(5) - (0.005)) <= 0.00000001 * max(1, abs(0.005))
+end test
+
+test "kg_to_ounces"
+  expect abs(kg_to_ounces(5) - (176.369809748)) <= 0.00000001 * max(1, abs(176.369809748))
+end test
+
+test "kg_to_pounds"
+  expect abs(kg_to_pounds(5) - (11.0231131092)) <= 0.00000001 * max(1, abs(11.0231131092))
+end test
+
+test "kg_to_stone"
+  expect abs(kg_to_stone(5) - (0.787365222089)) <= 0.00000001 * max(1, abs(0.787365222089))
+end test
+
+test "tonnes_to_mg"
+  expect abs(tonnes_to_mg(5) - (5000000000)) <= 0.00000001 * max(1, abs(5000000000))
+end test
+
+test "tonnes_to_g"
+  expect abs(tonnes_to_g(5) - (5000000)) <= 0.00000001 * max(1, abs(5000000))
+end test
+
+test "tonnes_to_kg"
+  expect abs(tonnes_to_kg(5) - (5000)) <= 0.00000001 * max(1, abs(5000))
+end test
+
+test "tonnes_to_ounces"
+  expect abs(tonnes_to_ounces(5) - (176369.809748)) <= 0.00000001 * max(1, abs(176369.809748))
+end test
+
+test "tonnes_to_pounds"
+  expect abs(tonnes_to_pounds(5) - (11023.1131092)) <= 0.00000001 * max(1, abs(11023.1131092))
+end test
+
+test "tonnes_to_stone"
+  expect abs(tonnes_to_stone(5) - (787.365222089)) <= 0.00000001 * max(1, abs(787.365222089))
+end test
+
+test "ounces_to_mg"
+  expect abs(ounces_to_mg(5) - (141747.615625)) <= 0.00000001 * max(1, abs(141747.615625))
+end test
+
+test "ounces_to_g"
+  expect abs(ounces_to_g(5) - (141.747615625)) <= 0.00000001 * max(1, abs(141.747615625))
+end test
+
+test "ounces_to_kg"
+  expect abs(ounces_to_kg(5) - (0.141747615625)) <= 0.00000001 * max(1, abs(0.141747615625))
+end test
+
+test "ounces_to_tonnes"
+  expect abs(ounces_to_tonnes(5) - (0.000141747615625)) <= 0.00000001 * max(1, abs(0.000141747615625))
+end test
+
+test "ounces_to_pounds"
+  expect abs(ounces_to_pounds(5) - (0.3125)) <= 0.00000001 * max(1, abs(0.3125))
+end test
+
+test "ounces_to_stone"
+  expect abs(ounces_to_stone(5) - (0.0223214285714)) <= 0.00000001 * max(1, abs(0.0223214285714))
+end test
+
+test "pounds_to_mg"
+  expect abs(pounds_to_mg(5) - (2267961.85)) <= 0.00000001 * max(1, abs(2267961.85))
+end test
+
+test "pounds_to_g"
+  expect abs(pounds_to_g(5) - (2267.96185)) <= 0.00000001 * max(1, abs(2267.96185))
+end test
+
+test "pounds_to_kg"
+  expect abs(pounds_to_kg(5) - (2.26796185)) <= 0.00000001 * max(1, abs(2.26796185))
+end test
+
+test "pounds_to_tonnes"
+  expect abs(pounds_to_tonnes(5) - (0.00226796185)) <= 0.00000001 * max(1, abs(0.00226796185))
+end test
+
+test "pounds_to_ounces"
+  expect abs(pounds_to_ounces(5) - (80)) <= 0.00000001 * max(1, abs(80))
+end test
+
+test "pounds_to_stone"
+  expect abs(pounds_to_stone(5) - (0.357142857143)) <= 0.00000001 * max(1, abs(0.357142857143))
+end test
+
+test "stone_to_mg"
+  expect abs(stone_to_mg(5) - (31751465.9)) <= 0.00000001 * max(1, abs(31751465.9))
+end test
+
+test "stone_to_g"
+  expect abs(stone_to_g(5) - (31751.4659)) <= 0.00000001 * max(1, abs(31751.4659))
+end test
+
+test "stone_to_kg"
+  expect abs(stone_to_kg(5) - (31.7514659)) <= 0.00000001 * max(1, abs(31.7514659))
+end test
+
+test "stone_to_tonnes"
+  expect abs(stone_to_tonnes(5) - (0.0317514659)) <= 0.00000001 * max(1, abs(0.0317514659))
+end test
+
+test "stone_to_ounces"
+  expect abs(stone_to_ounces(5) - (1120)) <= 0.00000001 * max(1, abs(1120))
+end test
+
+test "stone_to_pounds"
+  expect abs(stone_to_pounds(5) - (70)) <= 0.00000001 * max(1, abs(70))
+end test
+
+test "ml_to_litres"
+  expect abs(ml_to_litres(5) - (0.005)) <= 0.00000001 * max(1, abs(0.005))
+end test
+
+test "ml_to_teaspoons"
+  expect abs(ml_to_teaspoons(5) - (1)) <= 0.00000001 * max(1, abs(1))
+end test
+
+test "ml_to_tablespoons"
+  expect abs(ml_to_tablespoons(5) - (0.333333333333)) <= 0.00000001 * max(1, abs(0.333333333333))
+end test
+
+test "ml_to_cups"
+  expect abs(ml_to_cups(5) - (0.02)) <= 0.00000001 * max(1, abs(0.02))
+end test
+
+test "ml_to_pints"
+  expect abs(ml_to_pints(5) - (0.0105668820943)) <= 0.00000001 * max(1, abs(0.0105668820943))
+end test
+
+test "ml_to_gallons"
+  expect abs(ml_to_gallons(5) - (0.00132086026179)) <= 0.00000001 * max(1, abs(0.00132086026179))
+end test
+
+test "litres_to_ml"
+  expect abs(litres_to_ml(5) - (5000)) <= 0.00000001 * max(1, abs(5000))
+end test
+
+test "litres_to_teaspoons"
+  expect abs(litres_to_teaspoons(5) - (1000)) <= 0.00000001 * max(1, abs(1000))
+end test
+
+test "litres_to_tablespoons"
+  expect abs(litres_to_tablespoons(5) - (333.333333333)) <= 0.00000001 * max(1, abs(333.333333333))
+end test
+
+test "litres_to_cups"
+  expect abs(litres_to_cups(5) - (20)) <= 0.00000001 * max(1, abs(20))
+end test
+
+test "litres_to_pints"
+  expect abs(litres_to_pints(5) - (10.5668820943)) <= 0.00000001 * max(1, abs(10.5668820943))
+end test
+
+test "litres_to_gallons"
+  expect abs(litres_to_gallons(5) - (1.32086026179)) <= 0.00000001 * max(1, abs(1.32086026179))
+end test
+
+test "teaspoons_to_ml"
+  expect abs(teaspoons_to_ml(5) - (25)) <= 0.00000001 * max(1, abs(25))
+end test
+
+test "teaspoons_to_litres"
+  expect abs(teaspoons_to_litres(5) - (0.025)) <= 0.00000001 * max(1, abs(0.025))
+end test
+
+test "teaspoons_to_tablespoons"
+  expect abs(teaspoons_to_tablespoons(5) - (1.66666666667)) <= 0.00000001 * max(1, abs(1.66666666667))
+end test
+
+test "teaspoons_to_cups"
+  expect abs(teaspoons_to_cups(5) - (0.1)) <= 0.00000001 * max(1, abs(0.1))
+end test
+
+test "teaspoons_to_pints"
+  expect abs(teaspoons_to_pints(5) - (0.0528344104716)) <= 0.00000001 * max(1, abs(0.0528344104716))
+end test
+
+test "teaspoons_to_gallons"
+  expect abs(teaspoons_to_gallons(5) - (0.00660430130895)) <= 0.00000001 * max(1, abs(0.00660430130895))
+end test
+
+test "tablespoons_to_ml"
+  expect abs(tablespoons_to_ml(5) - (75)) <= 0.00000001 * max(1, abs(75))
+end test
+
+test "tablespoons_to_litres"
+  expect abs(tablespoons_to_litres(5) - (0.075)) <= 0.00000001 * max(1, abs(0.075))
+end test
+
+test "tablespoons_to_teaspoons"
+  expect abs(tablespoons_to_teaspoons(5) - (15)) <= 0.00000001 * max(1, abs(15))
+end test
+
+test "tablespoons_to_cups"
+  expect abs(tablespoons_to_cups(5) - (0.3)) <= 0.00000001 * max(1, abs(0.3))
+end test
+
+test "tablespoons_to_pints"
+  expect abs(tablespoons_to_pints(5) - (0.158503231415)) <= 0.00000001 * max(1, abs(0.158503231415))
+end test
+
+test "tablespoons_to_gallons"
+  expect abs(tablespoons_to_gallons(5) - (0.0198129039269)) <= 0.00000001 * max(1, abs(0.0198129039269))
+end test
+
+test "cups_to_ml"
+  expect abs(cups_to_ml(5) - (1250)) <= 0.00000001 * max(1, abs(1250))
+end test
+
+test "cups_to_litres"
+  expect abs(cups_to_litres(5) - (1.25)) <= 0.00000001 * max(1, abs(1.25))
+end test
+
+test "cups_to_teaspoons"
+  expect abs(cups_to_teaspoons(5) - (250)) <= 0.00000001 * max(1, abs(250))
+end test
+
+test "cups_to_tablespoons"
+  expect abs(cups_to_tablespoons(5) - (83.3333333333)) <= 0.00000001 * max(1, abs(83.3333333333))
+end test
+
+test "cups_to_pints"
+  expect abs(cups_to_pints(5) - (2.64172052358)) <= 0.00000001 * max(1, abs(2.64172052358))
+end test
+
+test "cups_to_gallons"
+  expect abs(cups_to_gallons(5) - (0.330215065448)) <= 0.00000001 * max(1, abs(0.330215065448))
+end test
+
+test "pints_to_ml"
+  expect abs(pints_to_ml(5) - (2365.882365)) <= 0.00000001 * max(1, abs(2365.882365))
+end test
+
+test "pints_to_litres"
+  expect abs(pints_to_litres(5) - (2.365882365)) <= 0.00000001 * max(1, abs(2.365882365))
+end test
+
+test "pints_to_teaspoons"
+  expect abs(pints_to_teaspoons(5) - (473.176473)) <= 0.00000001 * max(1, abs(473.176473))
+end test
+
+test "pints_to_tablespoons"
+  expect abs(pints_to_tablespoons(5) - (157.725491)) <= 0.00000001 * max(1, abs(157.725491))
+end test
+
+test "pints_to_cups"
+  expect abs(pints_to_cups(5) - (9.46352946)) <= 0.00000001 * max(1, abs(9.46352946))
+end test
+
+test "pints_to_gallons"
+  expect abs(pints_to_gallons(5) - (0.625)) <= 0.00000001 * max(1, abs(0.625))
+end test
+
+test "gallons_to_ml"
+  expect abs(gallons_to_ml(5) - (18927.05892)) <= 0.00000001 * max(1, abs(18927.05892))
+end test
+
+test "gallons_to_litres"
+  expect abs(gallons_to_litres(5) - (18.92705892)) <= 0.00000001 * max(1, abs(18.92705892))
+end test
+
+test "gallons_to_teaspoons"
+  expect abs(gallons_to_teaspoons(5) - (3785.411784)) <= 0.00000001 * max(1, abs(3785.411784))
+end test
+
+test "gallons_to_tablespoons"
+  expect abs(gallons_to_tablespoons(5) - (1261.803928)) <= 0.00000001 * max(1, abs(1261.803928))
+end test
+
+test "gallons_to_cups"
+  expect abs(gallons_to_cups(5) - (75.70823568)) <= 0.00000001 * max(1, abs(75.70823568))
+end test
+
+test "gallons_to_pints"
+  expect abs(gallons_to_pints(5) - (40)) <= 0.00000001 * max(1, abs(40))
+end test
+
+test "seconds_to_minutes"
+  expect abs(seconds_to_minutes(5) - (0.0833333333333)) <= 0.00000001 * max(1, abs(0.0833333333333))
+end test
+
+test "seconds_to_hours"
+  expect abs(seconds_to_hours(5) - (0.00138888888889)) <= 0.00000001 * max(1, abs(0.00138888888889))
+end test
+
+test "seconds_to_days"
+  expect abs(seconds_to_days(5) - (0.00005787037037037037)) <= 0.00000001 * max(1, abs(0.00005787037037037037))
+end test
+
+test "seconds_to_weeks"
+  expect abs(seconds_to_weeks(5) - (0.00000826719576719577)) <= 0.00000001 * max(1, abs(0.00000826719576719577))
+end test
+
+test "seconds_to_years"
+  expect abs(seconds_to_years(5) - (0.00000015854895991882)) <= 0.00000001 * max(1, abs(0.00000015854895991882))
+end test
+
+test "minutes_to_seconds"
+  expect abs(minutes_to_seconds(5) - (300)) <= 0.00000001 * max(1, abs(300))
+end test
+
+test "minutes_to_hours"
+  expect abs(minutes_to_hours(5) - (0.0833333333333)) <= 0.00000001 * max(1, abs(0.0833333333333))
+end test
+
+test "minutes_to_days"
+  expect abs(minutes_to_days(5) - (0.00347222222222)) <= 0.00000001 * max(1, abs(0.00347222222222))
+end test
+
+test "minutes_to_weeks"
+  expect abs(minutes_to_weeks(5) - (0.000496031746032)) <= 0.00000001 * max(1, abs(0.000496031746032))
+end test
+
+test "minutes_to_years"
+  expect abs(minutes_to_years(5) - (0.00000951293759512938)) <= 0.00000001 * max(1, abs(0.00000951293759512938))
+end test
+
+test "hours_to_seconds"
+  expect abs(hours_to_seconds(5) - (18000)) <= 0.00000001 * max(1, abs(18000))
+end test
+
+test "hours_to_minutes"
+  expect abs(hours_to_minutes(5) - (300)) <= 0.00000001 * max(1, abs(300))
+end test
+
+test "hours_to_days"
+  expect abs(hours_to_days(5) - (0.208333333333)) <= 0.00000001 * max(1, abs(0.208333333333))
+end test
+
+test "hours_to_weeks"
+  expect abs(hours_to_weeks(5) - (0.0297619047619)) <= 0.00000001 * max(1, abs(0.0297619047619))
+end test
+
+test "hours_to_years"
+  expect abs(hours_to_years(5) - (0.000570776255708)) <= 0.00000001 * max(1, abs(0.000570776255708))
+end test
+
+test "days_to_seconds"
+  expect abs(days_to_seconds(5) - (432000)) <= 0.00000001 * max(1, abs(432000))
+end test
+
+test "days_to_minutes"
+  expect abs(days_to_minutes(5) - (7200)) <= 0.00000001 * max(1, abs(7200))
+end test
+
+test "days_to_hours"
+  expect abs(days_to_hours(5) - (120)) <= 0.00000001 * max(1, abs(120))
+end test
+
+test "days_to_weeks"
+  expect abs(days_to_weeks(5) - (0.714285714286)) <= 0.00000001 * max(1, abs(0.714285714286))
+end test
+
+test "days_to_years"
+  expect abs(days_to_years(5) - (0.013698630137)) <= 0.00000001 * max(1, abs(0.013698630137))
+end test
+
+test "weeks_to_seconds"
+  expect abs(weeks_to_seconds(5) - (3024000)) <= 0.00000001 * max(1, abs(3024000))
+end test
+
+test "weeks_to_minutes"
+  expect abs(weeks_to_minutes(5) - (50400)) <= 0.00000001 * max(1, abs(50400))
+end test
+
+test "weeks_to_hours"
+  expect abs(weeks_to_hours(5) - (840)) <= 0.00000001 * max(1, abs(840))
+end test
+
+test "weeks_to_days"
+  expect abs(weeks_to_days(5) - (35)) <= 0.00000001 * max(1, abs(35))
+end test
+
+test "weeks_to_years"
+  expect abs(weeks_to_years(5) - (0.0958904109589)) <= 0.00000001 * max(1, abs(0.0958904109589))
+end test
+
+test "years_to_seconds"
+  expect abs(years_to_seconds(5) - (157680000)) <= 0.00000001 * max(1, abs(157680000))
+end test
+
+test "years_to_minutes"
+  expect abs(years_to_minutes(5) - (2628000)) <= 0.00000001 * max(1, abs(2628000))
+end test
+
+test "years_to_hours"
+  expect abs(years_to_hours(5) - (43800)) <= 0.00000001 * max(1, abs(43800))
+end test
+
+test "years_to_days"
+  expect abs(years_to_days(5) - (1825)) <= 0.00000001 * max(1, abs(1825))
+end test
+
+test "years_to_weeks"
+  expect abs(years_to_weeks(5) - (260.714285714)) <= 0.00000001 * max(1, abs(260.714285714))
+end test
+
+test "sqfeet_to_sqmetres"
+  expect abs(sqfeet_to_sqmetres(5) - (0.4645152)) <= 0.00000001 * max(1, abs(0.4645152))
+end test
+
+test "sqfeet_to_acres"
+  expect abs(sqfeet_to_acres(5) - (0.000114784205693)) <= 0.00000001 * max(1, abs(0.000114784205693))
+end test
+
+test "sqfeet_to_hectares"
+  expect abs(sqfeet_to_hectares(5) - (0.00004645152)) <= 0.00000001 * max(1, abs(0.00004645152))
+end test
+
+test "sqfeet_to_sqkm"
+  expect abs(sqfeet_to_sqkm(5) - (0.0000004645152)) <= 0.00000001 * max(1, abs(0.0000004645152))
+end test
+
+test "sqfeet_to_sqmiles"
+  expect abs(sqfeet_to_sqmiles(5) - (0.00000017935032139578)) <= 0.00000001 * max(1, abs(0.00000017935032139578))
+end test
+
+test "sqmetres_to_sqfeet"
+  expect abs(sqmetres_to_sqfeet(5) - (53.8195520835)) <= 0.00000001 * max(1, abs(53.8195520835))
+end test
+
+test "sqmetres_to_acres"
+  expect abs(sqmetres_to_acres(5) - (0.00123552690734)) <= 0.00000001 * max(1, abs(0.00123552690734))
+end test
+
+test "sqmetres_to_hectares"
+  expect abs(sqmetres_to_hectares(5) - (0.0005)) <= 0.00000001 * max(1, abs(0.0005))
+end test
+
+test "sqmetres_to_sqkm"
+  expect abs(sqmetres_to_sqkm(5) - (0.000005)) <= 0.00000001 * max(1, abs(0.000005))
+end test
+
+test "sqmetres_to_sqmiles"
+  expect abs(sqmetres_to_sqmiles(5) - (0.00000193051079271223)) <= 0.00000001 * max(1, abs(0.00000193051079271223))
+end test
+
+test "acres_to_sqfeet"
+  expect abs(acres_to_sqfeet(5) - (217800)) <= 0.00000001 * max(1, abs(217800))
+end test
+
+test "acres_to_sqmetres"
+  expect abs(acres_to_sqmetres(5) - (20234.282112)) <= 0.00000001 * max(1, abs(20234.282112))
+end test
+
+test "acres_to_hectares"
+  expect abs(acres_to_hectares(5) - (2.0234282112)) <= 0.00000001 * max(1, abs(2.0234282112))
+end test
+
+test "acres_to_sqkm"
+  expect abs(acres_to_sqkm(5) - (0.020234282112)) <= 0.00000001 * max(1, abs(0.020234282112))
+end test
+
+test "acres_to_sqmiles"
+  expect abs(acres_to_sqmiles(5) - (0.0078125)) <= 0.00000001 * max(1, abs(0.0078125))
+end test
+
+test "hectares_to_sqfeet"
+  expect abs(hectares_to_sqfeet(5) - (538195.520835)) <= 0.00000001 * max(1, abs(538195.520835))
+end test
+
+test "hectares_to_sqmetres"
+  expect abs(hectares_to_sqmetres(5) - (50000)) <= 0.00000001 * max(1, abs(50000))
+end test
+
+test "hectares_to_acres"
+  expect abs(hectares_to_acres(5) - (12.3552690734)) <= 0.00000001 * max(1, abs(12.3552690734))
+end test
+
+test "hectares_to_sqkm"
+  expect abs(hectares_to_sqkm(5) - (0.05)) <= 0.00000001 * max(1, abs(0.05))
+end test
+
+test "hectares_to_sqmiles"
+  expect abs(hectares_to_sqmiles(5) - (0.0193051079271)) <= 0.00000001 * max(1, abs(0.0193051079271))
+end test
+
+test "sqkm_to_sqfeet"
+  expect abs(sqkm_to_sqfeet(5) - (53819552.0835)) <= 0.00000001 * max(1, abs(53819552.0835))
+end test
+
+test "sqkm_to_sqmetres"
+  expect abs(sqkm_to_sqmetres(5) - (5000000)) <= 0.00000001 * max(1, abs(5000000))
+end test
+
+test "sqkm_to_acres"
+  expect abs(sqkm_to_acres(5) - (1235.52690734)) <= 0.00000001 * max(1, abs(1235.52690734))
+end test
+
+test "sqkm_to_hectares"
+  expect abs(sqkm_to_hectares(5) - (500)) <= 0.00000001 * max(1, abs(500))
+end test
+
+test "sqkm_to_sqmiles"
+  expect abs(sqkm_to_sqmiles(5) - (1.93051079271)) <= 0.00000001 * max(1, abs(1.93051079271))
+end test
+
+test "sqmiles_to_sqfeet"
+  expect abs(sqmiles_to_sqfeet(5) - (139392000)) <= 0.00000001 * max(1, abs(139392000))
+end test
+
+test "sqmiles_to_sqmetres"
+  expect abs(sqmiles_to_sqmetres(5) - (12949940.5517)) <= 0.00000001 * max(1, abs(12949940.5517))
+end test
+
+test "sqmiles_to_acres"
+  expect abs(sqmiles_to_acres(5) - (3200)) <= 0.00000001 * max(1, abs(3200))
+end test
+
+test "sqmiles_to_hectares"
+  expect abs(sqmiles_to_hectares(5) - (1294.99405517)) <= 0.00000001 * max(1, abs(1294.99405517))
+end test
+
+test "sqmiles_to_sqkm"
+  expect abs(sqmiles_to_sqkm(5) - (12.9499405517)) <= 0.00000001 * max(1, abs(12.9499405517))
+end test
+
+test "kmh_to_mph"
+  expect abs(kmh_to_mph(5) - (3.10685596119)) <= 0.00000001 * max(1, abs(3.10685596119))
+end test
+
+test "kmh_to_mps"
+  expect abs(kmh_to_mps(5) - (1.38888888889)) <= 0.00000001 * max(1, abs(1.38888888889))
+end test
+
+test "kmh_to_knots"
+  expect abs(kmh_to_knots(5) - (2.69978401728)) <= 0.00000001 * max(1, abs(2.69978401728))
+end test
+
+test "mph_to_kmh"
+  expect abs(mph_to_kmh(5) - (8.04672)) <= 0.00000001 * max(1, abs(8.04672))
+end test
+
+test "mph_to_mps"
+  expect abs(mph_to_mps(5) - (2.2352)) <= 0.00000001 * max(1, abs(2.2352))
+end test
+
+test "mph_to_knots"
+  expect abs(mph_to_knots(5) - (4.3448812095)) <= 0.00000001 * max(1, abs(4.3448812095))
+end test
+
+test "mps_to_kmh"
+  expect abs(mps_to_kmh(5) - (18)) <= 0.00000001 * max(1, abs(18))
+end test
+
+test "mps_to_mph"
+  expect abs(mps_to_mph(5) - (11.1846814603)) <= 0.00000001 * max(1, abs(11.1846814603))
+end test
+
+test "mps_to_knots"
+  expect abs(mps_to_knots(5) - (9.7192224622)) <= 0.00000001 * max(1, abs(9.7192224622))
+end test
+
+test "knots_to_kmh"
+  expect abs(knots_to_kmh(5) - (9.26)) <= 0.00000001 * max(1, abs(9.26))
+end test
+
+test "knots_to_mph"
+  expect abs(knots_to_mph(5) - (5.75389724012)) <= 0.00000001 * max(1, abs(5.75389724012))
+end test
+
+test "knots_to_mps"
+  expect abs(knots_to_mps(5) - (2.57222222222)) <= 0.00000001 * max(1, abs(2.57222222222))
+end test
+
+test "bytes_to_kb"
+  expect abs(bytes_to_kb(5) - (0.0048828125)) <= 0.00000001 * max(1, abs(0.0048828125))
+end test
+
+test "bytes_to_mb"
+  expect abs(bytes_to_mb(5) - (0.00000476837158203125)) <= 0.00000001 * max(1, abs(0.00000476837158203125))
+end test
+
+test "bytes_to_gb"
+  expect abs(bytes_to_gb(5) - (0.00000000465661287308)) <= 0.00000001 * max(1, abs(0.00000000465661287308))
+end test
+
+test "bytes_to_tb"
+  expect abs(bytes_to_tb(5) - (0.00000000000454747351)) <= 0.00000001 * max(1, abs(0.00000000000454747351))
+end test
+
+test "kb_to_bytes"
+  expect abs(kb_to_bytes(5) - (5120)) <= 0.00000001 * max(1, abs(5120))
+end test
+
+test "kb_to_mb"
+  expect abs(kb_to_mb(5) - (0.0048828125)) <= 0.00000001 * max(1, abs(0.0048828125))
+end test
+
+test "kb_to_gb"
+  expect abs(kb_to_gb(5) - (0.00000476837158203125)) <= 0.00000001 * max(1, abs(0.00000476837158203125))
+end test
+
+test "kb_to_tb"
+  expect abs(kb_to_tb(5) - (0.00000000465661287308)) <= 0.00000001 * max(1, abs(0.00000000465661287308))
+end test
+
+test "mb_to_bytes"
+  expect abs(mb_to_bytes(5) - (5242880)) <= 0.00000001 * max(1, abs(5242880))
+end test
+
+test "mb_to_kb"
+  expect abs(mb_to_kb(5) - (5120)) <= 0.00000001 * max(1, abs(5120))
+end test
+
+test "mb_to_gb"
+  expect abs(mb_to_gb(5) - (0.0048828125)) <= 0.00000001 * max(1, abs(0.0048828125))
+end test
+
+test "mb_to_tb"
+  expect abs(mb_to_tb(5) - (0.00000476837158203125)) <= 0.00000001 * max(1, abs(0.00000476837158203125))
+end test
+
+test "gb_to_bytes"
+  expect abs(gb_to_bytes(5) - (5368709120)) <= 0.00000001 * max(1, abs(5368709120))
+end test
+
+test "gb_to_kb"
+  expect abs(gb_to_kb(5) - (5242880)) <= 0.00000001 * max(1, abs(5242880))
+end test
+
+test "gb_to_mb"
+  expect abs(gb_to_mb(5) - (5120)) <= 0.00000001 * max(1, abs(5120))
+end test
+
+test "gb_to_tb"
+  expect abs(gb_to_tb(5) - (0.0048828125)) <= 0.00000001 * max(1, abs(0.0048828125))
+end test
+
+test "tb_to_bytes"
+  expect abs(tb_to_bytes(5) - (5497558138880)) <= 0.00000001 * max(1, abs(5497558138880))
+end test
+
+test "tb_to_kb"
+  expect abs(tb_to_kb(5) - (5368709120)) <= 0.00000001 * max(1, abs(5368709120))
+end test
+
+test "tb_to_mb"
+  expect abs(tb_to_mb(5) - (5242880)) <= 0.00000001 * max(1, abs(5242880))
+end test
+
+test "tb_to_gb"
+  expect abs(tb_to_gb(5) - (5120)) <= 0.00000001 * max(1, abs(5120))
+end test
+
+test "pascals_to_psi"
+  expect abs(pascals_to_psi(5) - (0.000725188688651)) <= 0.00000001 * max(1, abs(0.000725188688651))
+end test
+
+test "pascals_to_bar"
+  expect abs(pascals_to_bar(5) - (0.00005)) <= 0.00000001 * max(1, abs(0.00005))
+end test
+
+test "pascals_to_atm"
+  expect abs(pascals_to_atm(5) - (0.00004934616333580064)) <= 0.00000001 * max(1, abs(0.00004934616333580064))
+end test
+
+test "psi_to_pascals"
+  expect abs(psi_to_pascals(5) - (34473.7864658)) <= 0.00000001 * max(1, abs(34473.7864658))
+end test
+
+test "psi_to_bar"
+  expect abs(psi_to_bar(5) - (0.344737864658)) <= 0.00000001 * max(1, abs(0.344737864658))
+end test
+
+test "psi_to_atm"
+  expect abs(psi_to_atm(5) - (0.340229819549)) <= 0.00000001 * max(1, abs(0.340229819549))
+end test
+
+test "bar_to_pascals"
+  expect abs(bar_to_pascals(5) - (500000)) <= 0.00000001 * max(1, abs(500000))
+end test
+
+test "bar_to_psi"
+  expect abs(bar_to_psi(5) - (72.5188688651)) <= 0.00000001 * max(1, abs(72.5188688651))
+end test
+
+test "bar_to_atm"
+  expect abs(bar_to_atm(5) - (4.93461633358)) <= 0.00000001 * max(1, abs(4.93461633358))
+end test
+
+test "atm_to_pascals"
+  expect abs(atm_to_pascals(5) - (506625)) <= 0.00000001 * max(1, abs(506625))
+end test
+
+test "atm_to_psi"
+  expect abs(atm_to_psi(5) - (73.4797438776)) <= 0.00000001 * max(1, abs(73.4797438776))
+end test
+
+test "atm_to_bar"
+  expect abs(atm_to_bar(5) - (5.06625)) <= 0.00000001 * max(1, abs(5.06625))
+end test
+
+test "joules_to_calories"
+  expect abs(joules_to_calories(5) - (0.00119502868069)) <= 0.00000001 * max(1, abs(0.00119502868069))
+end test
+
+test "joules_to_kwh"
+  expect abs(joules_to_kwh(5) - (0.00000138888888888889)) <= 0.00000001 * max(1, abs(0.00000138888888888889))
+end test
+
+test "calories_to_joules"
+  expect abs(calories_to_joules(5) - (20920)) <= 0.00000001 * max(1, abs(20920))
+end test
+
+test "calories_to_kwh"
+  expect abs(calories_to_kwh(5) - (0.00581111111111)) <= 0.00000001 * max(1, abs(0.00581111111111))
+end test
+
+test "kwh_to_joules"
+  expect abs(kwh_to_joules(5) - (18000000)) <= 0.00000001 * max(1, abs(18000000))
+end test
+
+test "kwh_to_calories"
+  expect abs(kwh_to_calories(5) - (4302.10325048)) <= 0.00000001 * max(1, abs(4302.10325048))
+end test
+
+test "celsius_to_fahrenheit"
+  expect celsius_to_fahrenheit(100) = 212
+end test
+
+test "fahrenheit_to_celsius"
+  expect fahrenheit_to_celsius(212) = 100
+end test
+
+test "celsius_to_kelvin"
+  expect celsius_to_kelvin(0) = 273.15
+end test
+
+test "kelvin_to_celsius"
+  expect kelvin_to_celsius(273.15) = 0
+end test
+
+test "fahrenheit_to_kelvin"
+  expect fahrenheit_to_kelvin(32) = 273.15
+end test
+
+test "kelvin_to_fahrenheit"
+  expect kelvin_to_fahrenheit(273.15) = 32
+end test
+
+test "degrees_to_radians"
+  expect abs(degrees_to_radians(180) - (3.141592654)) <= 0.00000001 * max(1, abs(3.141592654))
+end test
+
+test "radians_to_degrees"
+  expect abs(radians_to_degrees(3.141592653589793) - (180)) <= 0.00000001 * max(1, abs(180))
+end test

@@ -1,0 +1,1666 @@
+# Made from the examples in compiler/src/words.lak: every easy word is tried once.
+
+test "weighted_average"
+  expect weighted_average([80, 100], [3, 1]) = 85
+end test
+
+test "percentile"
+  expect percentile([1, 2, 3, 4, 5], 50) = 3
+end test
+
+test "z_score"
+  expect z_score([2, 4, 4, 4, 5, 5, 7, 9], 9) = 2
+end test
+
+test "geometric_mean"
+  expect abs(geometric_mean([2, 8]) - (4)) <= 0.00000001 * max(1, abs(4))
+end test
+
+test "correlation"
+  expect abs(correlation([1, 2, 3], [2, 4, 6]) - (1)) <= 0.00000001 * max(1, abs(1))
+end test
+
+test "trend"
+  expect trend([2, 4, 6, 8]) = 2
+end test
+
+test "closest_number"
+  expect closest_number([10, 20, 30], 22) = 20
+end test
+
+test "sparkline"
+  expect sparkline([1, 5, 9]) = "▁▅█"
+end test
+
+test "values_of"
+  expect values_of(dictionary("a", 1, "b", 2)) = [1, 2]
+end test
+
+test "key_for"
+  expect key_for(dictionary("a", 1, "b", 2), 2) = "b"
+end test
+
+test "look_up"
+  expect look_up(dictionary("a", 1), "z", 0) = 0
+end test
+
+test "sorted_keys"
+  expect sorted_keys(dictionary("b", 1, "a", 2)) = ["a", "b"]
+end test
+
+test "dict_lines"
+  expect dict_lines(dictionary("a", 1)) = "a: 1"
+end test
+
+test "dict_has_value"
+  expect dict_has_value(dictionary("a", 1), 1) = true
+end test
+
+test "both_dicts"
+  expect json(both_dicts(dictionary("a", 1), dictionary("b", 2))) = json(dictionary("a", 1, "b", 2))
+end test
+
+test "dict_without"
+  expect json(dict_without(dictionary("a", 1, "b", 2), "a")) = json(dictionary("b", 2))
+end test
+
+test "random_key"
+  expect random_key(dictionary("a", 1)) = "a"
+end test
+
+test "count_each"
+  expect json(count_each(["a", "b", "a"])) = json(dictionary("a", 2, "b", 1))
+end test
+
+test "word_counts"
+  expect json(word_counts("the cat, the dog")) = json(dictionary("the", 2, "cat", 1, "dog", 1))
+end test
+
+test "letter_counts"
+  expect json(letter_counts("Anna")) = json(dictionary("a", 2, "n", 2))
+end test
+
+test "best_key"
+  expect best_key(dictionary("Sam", 3, "Jo", 9)) = "Jo"
+end test
+
+test "worst_key"
+  expect worst_key(dictionary("Sam", 3, "Jo", 9)) = "Sam"
+end test
+
+test "keys_by_value"
+  expect keys_by_value(dictionary("a", 1, "b", 9, "c", 5)) = ["b", "c", "a"]
+end test
+
+test "dict_total"
+  expect dict_total(dictionary("a", 1, "b", 2)) = 3
+end test
+
+test "two_lists_dict"
+  expect json(two_lists_dict(["a", "b"], [1, 2])) = json(dictionary("a", 1, "b", 2))
+end test
+
+test "to_query"
+  expect to_query(dictionary("name", "Sam Lee", "age", "12")) = "name=Sam%20Lee&age=12"
+end test
+
+test "from_query"
+  expect json(from_query("name=Sam%20Lee&age=12")) = json(dictionary("name", "Sam Lee", "age", "12"))
+end test
+
+test "tomorrow"
+  got_tomorrow = tomorrow
+  expect days_between(today(), got_tomorrow) = 1
+end test
+
+test "yesterday"
+  got_yesterday = yesterday
+  expect days_between(today(), got_yesterday) = -1
+end test
+
+test "year_of"
+  expect year_of("2026-12-25") = 2026
+end test
+
+test "month_of"
+  expect month_of("2026-12-25") = 12
+end test
+
+test "day_of"
+  expect day_of("2026-12-25") = 25
+end test
+
+test "this_year"
+  got_this_year = this_year
+  expect got_this_year > 2025
+end test
+
+test "this_month"
+  got_this_month = this_month
+  expect got_this_month >= 1 and got_this_month <= 12
+end test
+
+test "this_day"
+  got_this_day = this_day
+  expect got_this_day >= 1 and got_this_day <= 31
+end test
+
+test "make_date"
+  expect make_date(2026, 1, 5) = "2026-01-05"
+end test
+
+test "month_name"
+  expect month_name(12) = "December"
+end test
+
+test "short_month"
+  expect short_month(12) = "Dec"
+end test
+
+test "short_day"
+  expect short_day("2026-12-25") = "Fri"
+end test
+
+test "is_weekend"
+  expect is_weekend("2026-12-26") = true
+end test
+
+test "is_workday"
+  expect is_workday("2026-12-26") = false
+end test
+
+test "is_leap_year"
+  expect is_leap_year(2028) = true
+end test
+
+test "days_in_month"
+  expect days_in_month(2028, 2) = 29
+end test
+
+test "days_in_year"
+  expect days_in_year(2026) = 365
+end test
+
+test "day_of_year"
+  expect day_of_year("2026-02-01") = 32
+end test
+
+test "week_number"
+  expect week_number("2026-12-25") = 52
+end test
+
+test "weekday_number"
+  expect weekday_number("2026-12-25") = 5
+end test
+
+test "month_start"
+  expect month_start("2026-12-25") = "2026-12-01"
+end test
+
+test "month_end"
+  expect month_end("2026-02-10") = "2026-02-28"
+end test
+
+test "week_start"
+  expect week_start("2026-12-25") = "2026-12-21"
+end test
+
+test "week_end"
+  expect week_end("2026-12-25") = "2026-12-27"
+end test
+
+test "year_start"
+  expect year_start("2026-12-25") = "2026-01-01"
+end test
+
+test "year_end"
+  expect year_end("2026-12-25") = "2026-12-31"
+end test
+
+test "add_weeks"
+  expect add_weeks("2026-12-25", 1) = "2027-01-01"
+end test
+
+test "add_months"
+  expect add_months("2026-01-31", 1) = "2026-02-28"
+end test
+
+test "add_years"
+  expect add_years("2028-02-29", 1) = "2029-02-28"
+end test
+
+test "next_weekday"
+  expect next_weekday("2026-12-25", "Monday") = "2026-12-28"
+end test
+
+test "days_until"
+  expect days_until(add_days(today(), 9)) = 9
+end test
+
+test "days_since"
+  expect days_since(add_days(today(), -9)) = 9
+end test
+
+test "is_past"
+  expect is_past("2020-01-01") = true
+end test
+
+test "is_future"
+  expect is_future("2020-01-01") = false
+end test
+
+test "is_today"
+  expect is_today("2020-01-01") = false
+end test
+
+test "is_same_month"
+  expect is_same_month("2026-12-01", "2026-12-25") = true
+end test
+
+test "age_on"
+  expect age_on("2012-08-15", "2026-08-14") = 13
+end test
+
+test "age_now"
+  expect age_now(today()) = 0
+end test
+
+test "next_birthday"
+  expect next_birthday(today()) = today()
+end test
+
+test "indian_date"
+  expect indian_date("2026-12-25") = "25/12/2026"
+end test
+
+test "american_date"
+  expect american_date("2026-12-25") = "12/25/2026"
+end test
+
+test "from_indian_date"
+  expect from_indian_date("25/12/2026") = "2026-12-25"
+end test
+
+test "short_date"
+  expect short_date("2026-12-25") = "25 Dec"
+end test
+
+test "long_date"
+  expect long_date("2026-12-25") = "Friday, 25 December 2026"
+end test
+
+test "quarter_of"
+  expect quarter_of("2026-12-25") = 4
+end test
+
+test "season_of"
+  expect season_of("2026-12-25") = "winter"
+end test
+
+test "indian_season"
+  expect indian_season("2026-07-25") = "monsoon"
+end test
+
+test "star_sign"
+  expect star_sign("2026-12-25") = "Capricorn"
+end test
+
+test "year_animal"
+  expect year_animal(2026) = "Horse"
+end test
+
+test "easter"
+  expect easter(2026) = "2026-04-05"
+end test
+
+test "days_to_christmas"
+  got_days_to_christmas = days_to_christmas
+  expect got_days_to_christmas >= 0 and got_days_to_christmas <= 365
+end test
+
+test "days_to_new_year"
+  got_days_to_new_year = days_to_new_year
+  expect got_days_to_new_year >= 1 and got_days_to_new_year <= 366
+end test
+
+test "dates_between"
+  expect dates_between("2026-12-30", "2027-01-01") = ["2026-12-30", "2026-12-31", "2027-01-01"]
+end test
+
+test "workdays_between"
+  expect workdays_between("2026-12-21", "2026-12-27") = 5
+end test
+
+test "month_calendar"
+  got_month_calendar = month_calendar(2026, 12)
+  expect got_month_calendar has "December 2026" and got_month_calendar has "31"
+end test
+
+test "hour_now"
+  got_hour_now = hour_now
+  expect got_hour_now >= 0 and got_hour_now < 24
+end test
+
+test "minute_now"
+  got_minute_now = minute_now
+  expect got_minute_now >= 0 and got_minute_now < 60
+end test
+
+test "clock_minutes"
+  expect clock_minutes("09:30") = 570
+end test
+
+test "minutes_clock"
+  expect minutes_clock(570) = "09:30"
+end test
+
+test "add_minutes"
+  expect add_minutes("23:50", 20) = "00:10"
+end test
+
+test "add_hours"
+  expect add_hours("23:50", 2) = "01:50"
+end test
+
+test "minutes_between"
+  expect minutes_between("09:30", "11:00") = 90
+end test
+
+test "twelve_hour"
+  expect twelve_hour("14:05") = "2:05 pm"
+end test
+
+test "from_twelve_hour"
+  expect from_twelve_hour("2:05 pm") = "14:05"
+end test
+
+test "part_of_day"
+  expect part_of_day("14:05") = "afternoon"
+end test
+
+test "greeting"
+  got_greeting = greeting
+  expect starts(got_greeting, "Good ")
+end test
+
+test "timer_text"
+  expect timer_text(3725) = "1:02:05"
+end test
+
+test "how_long"
+  expect how_long(3725) = "1 hour, 2 minutes and 5 seconds"
+end test
+
+test "time_ago"
+  expect time_ago(7300) = "2 hours ago"
+end test
+
+test "clock_hand_hour"
+  expect clock_hand_hour("03:00") = 90
+end test
+
+test "clock_hand_minute"
+  expect clock_hand_minute("03:15") = 90
+end test
+
+test "add_tax"
+  expect abs(add_tax(100, 18) - (118)) <= 0.00000001 * max(1, abs(118))
+end test
+
+test "take_tax_out"
+  expect abs(take_tax_out(118, 18) - (100)) <= 0.00000001 * max(1, abs(100))
+end test
+
+test "tax_in"
+  expect abs(tax_in(118, 18) - (18)) <= 0.00000001 * max(1, abs(18))
+end test
+
+test "discount_price"
+  expect discount_price(500, 20) = 400
+end test
+
+test "discount_percent"
+  expect discount_percent(500, 400) = 20
+end test
+
+test "tip"
+  expect tip(800, 10) = 80
+end test
+
+test "split_bill"
+  expect split_bill(100, 3) = 33.34
+end test
+
+test "profit"
+  expect profit(500, 320) = 180
+end test
+
+test "margin"
+  expect margin(200, 150) = 25
+end test
+
+test "markup"
+  expect abs(markup(200, 150) - (33.333333333)) <= 0.00000001 * max(1, abs(33.333333333))
+end test
+
+test "price_for_margin"
+  expect price_for_margin(150, 25) = 200
+end test
+
+test "break_even"
+  expect break_even(1000, 50, 30) = 50
+end test
+
+test "simple_interest"
+  expect simple_interest(1000, 5, 2) = 100
+end test
+
+test "compound_interest"
+  expect abs(compound_interest(1000, 10, 2) - (210)) <= 0.00000001 * max(1, abs(210))
+end test
+
+test "savings_after"
+  expect abs(savings_after(0, 100, 12, 1) - (1268.25030132)) <= 0.00000001 * max(1, abs(1268.25030132))
+end test
+
+test "loan_payment"
+  expect abs(loan_payment(100000, 12, 1) - (8884.878867834)) <= 0.00000001 * max(1, abs(8884.878867834))
+end test
+
+test "loan_total"
+  expect loan_total(1200, 0, 1) = 1200
+end test
+
+test "years_to_double"
+  expect abs(years_to_double(10) - (7.272540897)) <= 0.00000001 * max(1, abs(7.272540897))
+end test
+
+test "worth_later"
+  expect abs(worth_later(100, 10, 2) - (121)) <= 0.00000001 * max(1, abs(121))
+end test
+
+test "worth_before"
+  expect abs(worth_before(121, 10, 2) - (100)) <= 0.00000001 * max(1, abs(100))
+end test
+
+test "growth_rate"
+  expect abs(growth_rate(100, 121, 2) - (10)) <= 0.00000001 * max(1, abs(10))
+end test
+
+test "unit_price"
+  expect unit_price(90, 12) = 7.5
+end test
+
+test "better_deal"
+  expect better_deal(90, 12, 50, 5) = "first"
+end test
+
+test "hourly_to_yearly"
+  expect hourly_to_yearly(100, 40) = 208000
+end test
+
+test "yearly_to_hourly"
+  expect yearly_to_hourly(208000, 40) = 100
+end test
+
+test "money_change"
+  expect money_change(500, 320) = 180
+end test
+
+test "notes_for"
+  expect notes_for(780, [500, 200, 100, 50, 20, 10]) = [500, 200, 50, 20, 10]
+end test
+
+test "lakhs"
+  expect lakhs(250000) = "2.5 lakh"
+end test
+
+test "crores"
+  expect crores(25000000) = "2.5 crore"
+end test
+
+test "indian_commas"
+  expect indian_commas(1234567) = "12,34,567"
+end test
+
+test "yen"
+  expect yen(1500) = "¥1,500"
+end test
+
+test "currency_sign"
+  expect currency_sign("INR") = "₹"
+end test
+
+test "gst_parts"
+  expect gst_parts(100, 18) = [9, 9]
+end test
+
+test "rgb_hex"
+  expect rgb_hex(255, 136, 0) = "#ff8800"
+end test
+
+test "hex_rgb"
+  expect hex_rgb("#ff8800") = [255, 136, 0]
+end test
+
+test "hex_red"
+  expect hex_red("#ff8800") = 255
+end test
+
+test "hex_green"
+  expect hex_green("#ff8800") = 136
+end test
+
+test "hex_blue"
+  expect hex_blue("#ff8800") = 0
+end test
+
+test "mix_hex"
+  expect mix_hex("#000000", "#ffffff", 0.5) = "#808080"
+end test
+
+test "lighter"
+  expect lighter("#000000", 20) = "#333333"
+end test
+
+test "darker"
+  expect darker("#ffffff", 20) = "#cccccc"
+end test
+
+test "opposite_hex"
+  expect opposite_hex("#ff8800") = "#0077ff"
+end test
+
+test "gray_hex"
+  expect gray_hex("#ff0000") = "#4c4c4c"
+end test
+
+test "brightness_of"
+  expect brightness_of("#ffffff") = 100
+end test
+
+test "is_dark_hex"
+  expect is_dark_hex("#222222") = true
+end test
+
+test "text_colour_on"
+  expect text_colour_on("#ffff00") = "#000000"
+end test
+
+test "hsl_hex"
+  expect hsl_hex(30, 100, 50) = "#ff8000"
+end test
+
+test "hue_of"
+  expect abs(hue_of("#ff8000") - (30.117647059)) <= 0.00000001 * max(1, abs(30.117647059))
+end test
+
+test "rainbow_hex"
+  expect rainbow_hex(1, 7) = "#ff0000"
+end test
+
+test "colour_steps"
+  expect colour_steps("#000000", "#ffffff", 3) = ["#000000", "#808080", "#ffffff"]
+end test
+
+test "hex_of_colour"
+  expect hex_of_colour("coral") = "#ff7f50"
+end test
+
+test "colour_names"
+  got_colour_names = colour_names
+  expect length(got_colour_names) = 32
+end test
+
+test "closest_colour"
+  expect closest_colour("#ff7040") = "coral"
+end test
+
+test "random_hex"
+  got_random_hex = random_hex
+  expect length(got_random_hex) = 7
+end test
+
+test "random_pastel"
+  got_random_pastel = random_pastel
+  expect length(got_random_pastel) = 7
+end test
+
+test "random_letter"
+  got_random_letter = random_letter
+  expect is_letters(got_random_letter)
+end test
+
+test "random_digit"
+  got_random_digit = random_digit
+  expect got_random_digit >= 0 and got_random_digit <= 9
+end test
+
+test "random_decimal"
+  got_random_decimal = random_decimal(2, 3)
+  expect got_random_decimal >= 2 and got_random_decimal <= 3
+end test
+
+test "random_yes"
+  got_random_yes = random_yes
+  expect got_random_yes or not got_random_yes
+end test
+
+test "random_pin"
+  got_random_pin = random_pin(4)
+  expect length(got_random_pin) = 4 and is_digits(got_random_pin)
+end test
+
+test "random_colour"
+  got_random_colour = random_colour
+  expect colour_names has got_random_colour
+end test
+
+test "random_name"
+  got_random_name = random_name
+  expect first_names has got_random_name
+end test
+
+test "random_full_name"
+  got_random_full_name = random_full_name
+  expect got_random_full_name has " "
+end test
+
+test "random_animal"
+  got_random_animal = random_animal
+  expect animals has got_random_animal
+end test
+
+test "random_food"
+  got_random_food = random_food
+  expect foods has got_random_food
+end test
+
+test "random_country"
+  got_random_country = random_country
+  expect countries has got_random_country
+end test
+
+test "random_word_pair"
+  got_random_word_pair = random_word_pair
+  expect got_random_word_pair has "-"
+end test
+
+test "random_username"
+  got_random_username = random_username
+  expect length(got_random_username) > 5
+end test
+
+test "random_emoji"
+  got_random_emoji = random_emoji
+  expect emojis has got_random_emoji
+end test
+
+test "random_date"
+  got_random_date = random_date("2026-01-01", "2026-12-31")
+  expect starts(got_random_date, "2026-")
+end test
+
+test "random_time"
+  got_random_time = random_time
+  expect is_clock_time(got_random_time)
+end test
+
+test "random_direction"
+  got_random_direction = random_direction
+  expect length(got_random_direction) > 3
+end test
+
+test "random_card"
+  got_random_card = random_card
+  expect card_deck has got_random_card
+end test
+
+test "random_dice_sum"
+  got_random_dice_sum = random_dice_sum(3, 6)
+  expect got_random_dice_sum >= 3 and got_random_dice_sum <= 18
+end test
+
+test "roll"
+  got_roll = roll("2d6+3")
+  expect got_roll >= 5 and got_roll <= 15
+end test
+
+test "random_weighted"
+  expect random_weighted(["a", "b"], [0, 5]) = "b"
+end test
+
+test "random_password"
+  got_random_password = random_password(12)
+  expect length(got_random_password) = 12
+end test
+
+test "random_joke"
+  got_random_joke = random_joke
+  expect got_random_joke has "?"
+end test
+
+test "random_fact"
+  got_random_fact = random_fact
+  expect ends(got_random_fact, ".")
+end test
+
+test "random_compliment"
+  got_random_compliment = random_compliment
+  expect length(got_random_compliment) > 5
+end test
+
+test "magic_8_ball"
+  got_magic_8_ball = magic_8_ball
+  expect ends(got_magic_8_ball, ".")
+end test
+
+test "scramble"
+  got_scramble = scramble("hello")
+  expect sort_letters(got_scramble) = "ehllo"
+end test
+
+test "lottery"
+  got_lottery = lottery(6, 49)
+  expect length(got_lottery) = 6 and is_sorted(got_lottery) and not has_duplicates(got_lottery)
+end test
+
+test "teams"
+  got_teams = teams(["Sam", "Jo", "Kim", "Ali"], 2)
+  expect length(got_teams) = 2
+end test
+
+test "card_deck"
+  got_card_deck = card_deck
+  expect length(got_card_deck) = 52
+end test
+
+test "alphabet_text"
+  got_alphabet_text = alphabet_text
+  expect length(got_alphabet_text) = 26
+end test
+
+test "alphabet"
+  got_alphabet = alphabet
+  expect length(got_alphabet) = 26
+end test
+
+test "vowels"
+  expect vowels = ["a", "e", "i", "o", "u"]
+end test
+
+test "day_names"
+  got_day_names = day_names
+  expect length(got_day_names) = 7
+end test
+
+test "month_names"
+  got_month_names = month_names
+  expect length(got_month_names) = 12
+end test
+
+test "hindi_days"
+  got_hindi_days = hindi_days
+  expect length(got_hindi_days) = 7
+end test
+
+test "planets"
+  got_planets = planets
+  expect length(got_planets) = 8
+end test
+
+test "continents"
+  got_continents = continents
+  expect length(got_continents) = 7
+end test
+
+test "oceans"
+  got_oceans = oceans
+  expect length(got_oceans) = 5
+end test
+
+test "compass"
+  got_compass = compass
+  expect length(got_compass) = 8
+end test
+
+test "compass_point"
+  expect compass_point(100) = "E"
+end test
+
+test "rainbow_names"
+  got_rainbow_names = rainbow_names
+  expect length(got_rainbow_names) = 7
+end test
+
+test "zodiac_signs"
+  got_zodiac_signs = zodiac_signs
+  expect length(got_zodiac_signs) = 12
+end test
+
+test "animals"
+  got_animals = animals
+  expect length(got_animals) = 40
+end test
+
+test "birds"
+  got_birds = birds
+  expect length(got_birds) = 15
+end test
+
+test "fruits"
+  got_fruits = fruits
+  expect length(got_fruits) = 18
+end test
+
+test "vegetables"
+  got_vegetables = vegetables
+  expect length(got_vegetables) = 16
+end test
+
+test "foods"
+  got_foods = foods
+  expect length(got_foods) = 18
+end test
+
+test "sports"
+  got_sports = sports
+  expect length(got_sports) = 16
+end test
+
+test "instruments"
+  got_instruments = instruments
+  expect length(got_instruments) = 12
+end test
+
+test "school_subjects"
+  got_school_subjects = school_subjects
+  expect length(got_school_subjects) = 10
+end test
+
+test "first_names"
+  got_first_names = first_names
+  expect length(got_first_names) = 24
+end test
+
+test "last_names"
+  got_last_names = last_names
+  expect length(got_last_names) = 16
+end test
+
+test "emojis"
+  got_emojis = emojis
+  expect length(got_emojis) = 24
+end test
+
+test "greek_letters"
+  got_greek_letters = greek_letters
+  expect length(got_greek_letters) = 24
+end test
+
+test "countries"
+  got_countries = countries
+  expect length(got_countries) = 60
+end test
+
+test "capital_of"
+  expect capital_of("Japan") = "Tokyo"
+end test
+
+test "money_of"
+  expect money_of("Japan") = "JPY"
+end test
+
+test "continent_of"
+  expect continent_of("Japan") = "Asia"
+end test
+
+test "phone_code_of"
+  expect phone_code_of("India") = "+91"
+end test
+
+test "country_code"
+  expect country_code("India") = "IN"
+end test
+
+test "country_with_capital"
+  expect country_with_capital("Paris") = "France"
+end test
+
+test "countries_in"
+  got_countries_in = countries_in("South America")
+  expect got_countries_in has "Brazil" and not got_countries_in has "India"
+end test
+
+test "flag_of"
+  expect flag_of("India") = "🇮🇳"
+end test
+
+test "indian_states"
+  got_indian_states = indian_states
+  expect length(got_indian_states) = 28
+end test
+
+test "state_capital"
+  expect state_capital("Rajasthan") = "Jaipur"
+end test
+
+test "elements"
+  got_elements = elements
+  expect length(got_elements) = 118
+end test
+
+test "element_symbol"
+  expect element_symbol("Gold") = "Au"
+end test
+
+test "element_number"
+  expect element_number("Gold") = 79
+end test
+
+test "element_name"
+  expect element_name(26) = "Iron"
+end test
+
+test "element_with_symbol"
+  expect element_with_symbol("Fe") = "Iron"
+end test
+
+test "pi"
+  expect abs(pi - (3.141592654)) <= 0.00000001 * max(1, abs(3.141592654))
+end test
+
+test "euler_number"
+  expect abs(euler_number - (2.718281828)) <= 0.00000001 * max(1, abs(2.718281828))
+end test
+
+test "golden_ratio"
+  expect abs(golden_ratio - (1.618033989)) <= 0.00000001 * max(1, abs(1.618033989))
+end test
+
+test "light_speed"
+  expect light_speed = 299792458
+end test
+
+test "sound_speed"
+  expect sound_speed = 343
+end test
+
+test "earth_gravity"
+  expect earth_gravity = 9.81
+end test
+
+test "absolute_zero"
+  expect absolute_zero = -273.15
+end test
+
+test "force_of"
+  expect force_of(10, 2) = 20
+end test
+
+test "gravity_on"
+  expect gravity_on("Moon") = 1.62
+end test
+
+test "weight_on"
+  expect abs(weight_on(9.81, "Mars") - (3.71)) <= 0.00000001 * max(1, abs(3.71))
+end test
+
+test "planet_distance"
+  expect planet_distance("Earth") = 149.6
+end test
+
+test "planet_year_days"
+  expect planet_year_days("Mars") = 687
+end test
+
+test "age_on_planet"
+  expect age_on_planet(10, "Earth") = 10
+end test
+
+test "moving_energy"
+  expect moving_energy(2, 3) = 9
+end test
+
+test "height_energy"
+  expect abs(height_energy(1, 10) - (98.1)) <= 0.00000001 * max(1, abs(98.1))
+end test
+
+test "momentum"
+  expect momentum(2, 3) = 6
+end test
+
+test "density"
+  expect density(10, 2) = 5
+end test
+
+test "floats"
+  expect floats(10, 20) = true
+end test
+
+test "speed_needed"
+  expect speed_needed(100, 20) = 5
+end test
+
+test "time_needed"
+  expect time_needed(100, 20) = 5
+end test
+
+test "distance_done"
+  expect distance_done(5, 20) = 100
+end test
+
+test "speeding_up"
+  expect speeding_up(0, 20, 5) = 4
+end test
+
+test "stopping_distance"
+  expect stopping_distance(0, 0.7) = 0
+end test
+
+test "fall_time"
+  expect abs(fall_time(4.905) - (1)) <= 0.00000001 * max(1, abs(1))
+end test
+
+test "fall_speed"
+  expect abs(fall_speed(4.905) - (9.81)) <= 0.00000001 * max(1, abs(9.81))
+end test
+
+test "throw_distance"
+  expect abs(throw_distance(9.81, 45) - (9.81)) <= 0.00000001 * max(1, abs(9.81))
+end test
+
+test "pressure_of"
+  expect pressure_of(100, 4) = 25
+end test
+
+test "power_of"
+  expect power_of(100, 4) = 25
+end test
+
+test "volts_from"
+  expect volts_from(2, 6) = 12
+end test
+
+test "amps_from"
+  expect amps_from(12, 6) = 2
+end test
+
+test "ohms_from"
+  expect ohms_from(12, 2) = 6
+end test
+
+test "watts_from"
+  expect watts_from(12, 2) = 24
+end test
+
+test "led_resistor"
+  expect led_resistor(5, 2, 20) = 150
+end test
+
+test "ohms_in_row"
+  expect ohms_in_row([100, 200]) = 300
+end test
+
+test "ohms_side_by_side"
+  expect abs(ohms_side_by_side([100, 100]) - (50)) <= 0.00000001 * max(1, abs(50))
+end test
+
+test "battery_hours"
+  expect battery_hours(2000, 100) = 20
+end test
+
+test "electricity_cost"
+  expect electricity_cost(100, 10, 8) = 8
+end test
+
+test "wavelength_of"
+  expect wavelength_of(299792458) = 1
+end test
+
+test "half_life_left"
+  expect half_life_left(100, 5, 10) = 25
+end test
+
+test "thunder_distance"
+  expect thunder_distance(10) = 3.43
+end test
+
+test "ph_kind"
+  expect ph_kind(3) = "acid"
+end test
+
+test "water_state"
+  expect water_state(50) = "water"
+end test
+
+test "feels_like"
+  expect feels_like(0, 20) = -5.2
+end test
+
+test "wind_name"
+  expect wind_name(30) = "fresh breeze"
+end test
+
+test "earth_distance"
+  expect abs(earth_distance(0, 0, 0, 90) - (10007.543398)) <= 0.00000001 * max(1, abs(10007.543398))
+end test
+
+test "bmi"
+  expect bmi(60, 170) = 20.8
+end test
+
+test "bmi_words"
+  expect bmi_words(20.8) = "healthy"
+end test
+
+test "top_heart_rate"
+  expect top_heart_rate(20) = 200
+end test
+
+test "walk_calories"
+  expect walk_calories(60, 5) = 225
+end test
+
+test "steps_to_km"
+  expect steps_to_km(10000) = 7.62
+end test
+
+test "running_pace"
+  expect running_pace(5, 27.5) = "05:30"
+end test
+
+test "water_glasses"
+  expect water_glasses(60) = 9
+end test
+
+test "recipe_for"
+  expect recipe_for(200, 4, 6) = 300
+end test
+
+test "eggs_needed"
+  expect eggs_needed(5, 2) = 12
+end test
+
+test "gas_mark"
+  expect gas_mark(180) = 4
+end test
+
+test "filament_metres"
+  expect abs(filament_metres(10) - (3.3528361941676446)) <= 0.00000001 * max(1, abs(3.3528361941676446))
+end test
+
+test "filament_grams"
+  expect abs(filament_grams(1) - (2.9825495255018097)) <= 0.00000001 * max(1, abs(2.9825495255018097))
+end test
+
+test "filament_cost"
+  expect filament_cost(50, 1000) = 50
+end test
+
+test "layer_count"
+  expect layer_count(20, 0.2) = 100
+end test
+
+test "prints_left"
+  expect prints_left(1000, 30) = 33
+end test
+
+test "print_electricity"
+  expect print_electricity(10, 120, 8) = 9.6
+end test
+
+test "shrink_fix"
+  expect shrink_fix(99, 1) = 100
+end test
+
+test "scale_to_fit"
+  expect scale_to_fit(300, 220) = 73
+end test
+
+test "nozzle_temperature"
+  expect nozzle_temperature("PETG") = 240
+end test
+
+test "bed_temperature"
+  expect bed_temperature("PETG") = 80
+end test
+
+test "file_name"
+  expect file_name("photos/cat.jpg") = "cat.jpg"
+end test
+
+test "file_ending"
+  expect file_ending("photos/cat.JPG") = "jpg"
+end test
+
+test "name_only"
+  expect name_only("photos/cat.jpg") = "cat"
+end test
+
+test "folder_of"
+  expect folder_of("photos/cat.jpg") = "photos"
+end test
+
+test "change_ending"
+  expect change_ending("cat.png", "jpg") = "cat.jpg"
+end test
+
+test "is_picture_name"
+  expect is_picture_name("cat.png") = true
+end test
+
+test "is_song"
+  expect is_song("cat.png") = false
+end test
+
+test "is_video"
+  expect is_video("cat.mp4") = true
+end test
+
+test "size_text"
+  expect size_text(1536) = "1.5 KB"
+end test
+
+test "save_list"
+  save_list("lw_words_test.txt", ["Sam", "Jo"])
+end test
+
+test "load_list"
+  expect load_list("lw_words_test.txt") = ["Sam", "Jo"]
+end test
+
+test "add_line"
+  add_line("lw_words_test2.txt", "hi")
+end test
+
+test "file_lines"
+  expect file_lines("lw_words_test.txt") = 2
+end test
+
+test "first_line"
+  expect first_line("lw_words_test.txt") = "Sam"
+end test
+
+test "last_line"
+  expect last_line("lw_words_test.txt") = "Jo"
+end test
+
+test "file_has"
+  expect file_has("lw_words_test.txt", "Jo") = true
+end test
+
+test "copy_file"
+  copy_file("lw_words_test.txt", "lw_words_test2.txt")
+end test
+
+test "replace_in_file"
+  replace_in_file("lw_words_test2.txt", "Jo", "Kim")
+end test
+
+test "remember"
+  remember("lw words test", 42)
+end test
+
+test "recall"
+  expect recall("lw words test") = "42"
+end test
+
+test "recall_number"
+  expect recall_number("lw words test") = 42
+end test
+
+test "high_score"
+  expect high_score("lw words test", 50) = 50
+end test
+
+test "count_visit"
+  got_count_visit = count_visit("lw words visits")
+  expect got_count_visit >= 1
+end test
+
+test "csv_cells"
+  expect csv_cells('a,"b, c",d') = ["a", "b, c", "d"]
+end test
+
+test "csv_line"
+  expect csv_line(["a", "b, c"]) = 'a,"b, c"'
+end test
+
+test "csv_column"
+  expect csv_column(["name,age", "Sam,12", "Jo,15"], "age") = ["12", "15"]
+end test
+
+test "csv_find"
+  expect csv_find(["name,age", "Sam,12", "Jo,15"], "name", "Jo") = "Jo,15"
+end test
+
+test "domain_of"
+  expect domain_of("https://www.site.com/a?b=1") = "site.com"
+end test
+
+test "path_of"
+  expect path_of("https://site.com/a/b?c=1") = "/a/b"
+end test
+
+test "query_part"
+  expect query_part("https://site.com/?a=1&b=2", "b") = "2"
+end test
+
+test "add_query"
+  expect add_query("https://site.com", "q", "a b") = "https://site.com?q=a%20b"
+end test
+
+test "whatsapp_link"
+  expect whatsapp_link("+91 98765", "hi") = "https://wa.me/9198765?text=hi"
+end test
+
+test "email_link"
+  expect email_link("sam@home.com", "Hi") = "mailto:sam@home.com?subject=Hi"
+end test
+
+test "phone_link"
+  expect phone_link("+91 98765") = "tel:+9198765"
+end test
+
+test "map_link"
+  expect map_link("Taj Mahal") = "https://www.google.com/maps/search/?api=1&query=Taj%20Mahal"
+end test
+
+test "search_link"
+  expect search_link("cats") = "https://www.google.com/search?q=cats"
+end test
+
+test "youtube_id"
+  expect youtube_id("https://youtu.be/dQw4w9WgXcQ?t=5") = "dQw4w9WgXcQ"
+end test
+
+test "upi_link"
+  expect upi_link("sam@okbank", "Sam", 50) = "upi://pay?pa=sam@okbank&pn=Sam&am=50&cu=INR"
+end test
+
+test "html_tag"
+  expect html_tag("b", "hi") = "<b>hi</b>"
+end test
+
+test "html_heading"
+  expect html_heading("Hi") = "<h1>Hi</h1>"
+end test
+
+test "html_text"
+  expect html_text("Hi") = "<p>Hi</p>"
+end test
+
+test "html_bold"
+  expect html_bold("Hi") = "<b>Hi</b>"
+end test
+
+test "html_link"
+  expect html_link("Site", "https://a.com") = '<a href="https://a.com">Site</a>'
+end test
+
+test "html_picture"
+  expect html_picture("a.png", "A cat") = '<img src="a.png" alt="A cat">'
+end test
+
+test "html_button"
+  expect html_button("Go") = "<button>Go</button>"
+end test
+
+test "html_list"
+  expect html_list(["a", "b"]) = "<ul><li>a</li><li>b</li></ul>"
+end test
+
+test "html_numbers"
+  expect html_numbers(["a"]) = "<ol><li>a</li></ol>"
+end test
+
+test "html_row"
+  expect html_row(["a", "b"]) = "<tr><td>a</td><td>b</td></tr>"
+end test
+
+test "html_table"
+  expect html_table(["Name,Age", "Sam,12"]) = "<table><tr><th>Name</th><th>Age</th></tr><tr><td>Sam</td><td>12</td></tr></table>"
+end test
+
+test "html_page"
+  got_html_page = html_page("Hi", "<p>x</p>")
+  expect got_html_page has "<title>Hi</title>" and got_html_page has "<p>x</p>"
+end test
+
+test "markdown_html"
+  expect markdown_html("# Hi") = "<h1>Hi</h1>"
+end test
+
+test "status_words"
+  expect status_words(404) = "Not found"
+end test
+
+test "note_pitch"
+  expect note_pitch("A4") = 440
+end test
+
+test "note_name"
+  expect note_name(440) = "A4"
+end test
+
+test "note_up"
+  expect note_up("A4", 3) = "C5"
+end test
+
+test "major_scale"
+  expect major_scale("C4") = ["C4", "D4", "E4", "F4", "G4", "A4", "B4", "C5"]
+end test
+
+test "minor_scale"
+  expect minor_scale("A4") = ["A4", "B4", "C5", "D5", "E5", "F5", "G5", "A5"]
+end test
+
+test "major_chord"
+  expect major_chord("C4") = ["C4", "E4", "G4"]
+end test
+
+test "minor_chord"
+  expect minor_chord("A4") = ["A4", "C5", "E5"]
+end test
+
+test "beat_seconds"
+  expect beat_seconds(120) = 0.5
+end test
+
+test "play_note"
+  play_note("C5", 0.01)
+end test
+
+test "play_tune"
+  play_tune("C5 E5", 0.01)
+end test
+
+test "win_sound"
+  win_sound
+end test
+
+test "lose_sound"
+  lose_sound
+end test
+
+test "coin_sound"
+  coin_sound
+end test
+
+test "jump_sound"
+  jump_sound
+end test
+
+test "hit_sound"
+  hit_sound
+end test
+
+test "level_up_sound"
+  level_up_sound
+end test
+
+test "alarm_sound"
+  alarm_sound
+end test
+
+test "print_list"
+  print_list(["a", "b"])
+end test
+
+test "print_bullets"
+  print_bullets(["a", "b"])
+end test
+
+test "print_box"
+  print_box("Hi")
+end test
+
+test "print_title"
+  print_title("Hi")
+end test
+
+test "print_middle"
+  print_middle("Hi")
+end test
+
+test "print_line"
+  print_line("=")
+end test
+
+test "print_dict"
+  print_dict(dictionary("a", 1))
+end test
+
+test "print_blank"
+  print_blank(1)
+end test
+
+test "print_steps_done"
+  print_steps_done(3, 10)
+end test
+
+test "print_bars"
+  print_bars(["Sam", "Jo"], [5, 10])
+end test
+
+test "print_table"
+  print_table(["name,age", "Sam,12"])
+end test
+
+test "print_rainbow"
+  print_rainbow("Hi")
+end test
+
+test "print_good"
+  print_good("Saved")
+end test
+
+test "print_bad"
+  print_bad("Oops")
+end test
+
+test "print_careful"
+  print_careful("Careful")
+end test
+
+test "print_tip"
+  print_tip("Press enter")
+end test
+
+test "count_down"
+  count_down(1)
+end test
+
+test "pop"
+  expect pop([4, 5, 6]) = 6
+end test
+
+test "pop_first"
+  expect pop_first([4, 5, 6]) = 4
+end test
+
+test "pop_at"
+  expect pop_at([4, 5, 6], 2) = 5
+end test
+
+test "pop_biggest"
+  expect pop_biggest([4, 9, 6]) = 9
+end test
+
+test "pop_smallest"
+  expect pop_smallest([4, 9, 6]) = 4
+end test
+
+test "pop_random"
+  got_pop_random = pop_random([4, 5, 6])
+  expect got_pop_random in [4, 5, 6]
+end test
+
+test "bisect"
+  expect bisect([10, 20, 30], 25) = 3
+end test
+
+test "binary_find"
+  expect binary_find([10, 20, 30], 20) = 2
+end test
+
+test "fits"
+  expect fits("MH12AB1234", "@@##@@####") = true
+end test
+
+test "find_pattern"
+  expect find_pattern("call 98765 now", "#####") = "98765"
+end test
+
+test "all_patterns"
+  expect all_patterns("a1 b2 c3", "@#") = ["a1", "b2", "c3"]
+end test
+
+test "replace_pattern"
+  expect replace_pattern("pin 1234", "####", "****") = "pin ****"
+end test
+
+test "count_pattern"
+  expect count_pattern("a1 b2", "@#") = 2
+end test
+
+test "bytes_of"
+  expect bytes_of("Hi") = [72, 105]
+end test
+
+test "text_from_bytes"
+  expect text_from_bytes([72, 105]) = "Hi"
+end test
+
+test "number_bytes"
+  expect number_bytes(258, 4) = [2, 1, 0, 0]
+end test
+
+test "bytes_number"
+  expect bytes_number([2, 1, 0, 0]) = 258
+end test
+
+test "hex_bytes"
+  expect hex_bytes([255, 10]) = "FF 0A"
+end test
+
+test "xor_bytes"
+  expect xor_bytes([1, 2], 3) = [2, 1]
+end test
+
+test "pipe_size"
+  expect pipe_size("empty one") = 0
+end test
+
+test "decimals"
+  expect decimals(2.5, 2) = "2.50"
+end test
+
+test "show_as"
+  expect show_as(1234.5, ",2") = "1,234.50"
+end test
+
+test "zero_pad"
+  expect zero_pad(7, 3) = "007"
+end test

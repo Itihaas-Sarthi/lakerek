@@ -1,0 +1,293 @@
+# Ideas from Python, JavaScript, Rust, Java, Kotlin, Go, Ruby, C and C++, in Lakerek's easy words
+
+choices mood has happy, sad, angry
+
+thing monster has name, health or 10, power or 1
+thing boss is a monster has rage or 5
+thing spot has x, y
+
+function monster.hit amount or 1 =
+  me.health = me.health - amount
+end function
+function monster.shout = return me.name + "!"
+function boss.shout = return me.monster_shout + "!!"
+function spot.plus other = return spot(me.x + other.x, me.y + other.y)
+function spot.times n = return spot(me.x * n, me.y * n)
+function spot.same other = return me.x = other.x and me.y = other.y
+function spot.less other = return me.x < other.x
+function spot.text = return "(" + me.x + ", " + me.y + ")"
+
+function greet person, times or 2, ending or "!" =
+  return "hi " + person + ending * times
+end function
+
+function low_high nums =
+  return smallest(nums), biggest(nums)
+end function
+
+function evens_up_to n =
+  loop n
+    if count % 2 = 1, skip
+    give count
+  end loop
+end function
+
+function first_big nums =
+  loop nums
+    if item > 10
+      give item
+      return
+    end if
+  end loop
+end function
+
+goes = 0
+remember function slow n =
+  goes += 1
+  return n * n
+end function
+remember function fib n =
+  if n < 2, return n
+  return fib(n - 1) + fib(n - 2)
+end function
+
+notes = []
+function careful n =
+  add "open" to notes
+  at the end, add "close" to notes
+  if n > 5, return "big"
+  add "small" to notes
+  return "small"
+end function
+
+function mood_words m =
+  check m
+    is mood.happy, return ":)"
+    is mood.sad or mood.angry, return ":("
+  end check
+  return "?"
+end function
+
+function size_word n =
+  check n
+    is under 0, return "minus"
+    is 0 to 9, return "small"
+    is 10 to 99 or 1000, return "medium"
+    is >= 100, return "large"
+  end check
+  return ""
+end function
+
+test "ready-made values and named inputs"
+  expect greet("Sam") = "hi Sam!!"
+  expect greet("Sam", 1) = "hi Sam!"
+  expect greet("Sam", ending = "?") = "hi Sam??"
+  expect greet("Sam", ending = "?", times = 3) = "hi Sam???"
+  m = monster("Bob")
+  expect m.health = 10
+  m.hit
+  m.hit 3
+  m.hit(amount = 2)
+  expect m.health = 4
+  expect monster("Al", power = 7).power = 7
+end test
+
+test "a thing built on another thing"
+  b = boss("Zog", 50)
+  b.hit 8
+  expect b.health = 42
+  expect b.rage = 5
+  expect b.shout() = "Zog!!!"
+end test
+
+test "plus, times and words for things"
+  a = spot(1, 2) + spot(3, 4)
+  expect a.x = 4 and a.y = 6
+  expect (a * 2).y = 12
+  expect spot(1, 2) = spot(1, 2)
+  expect spot(1, 2) != spot(1, 3)
+  expect spot(1, 9) < spot(2, 0)
+  expect spot(3, 9) >= spot(2, 0)
+  expect text(a) = "(4, 6)"
+end test
+
+test "more than one at once"
+  a, b = 1, 2
+  a, b = b, a
+  expect a = 2 and b = 1
+  low, high = low_high([4, 9, 2])
+  expect low = 2 and high = 9
+  first_name, last_name_ = split("Sam Lee", " ")
+  expect last_name_ = "Lee"
+end test
+
+test "give"
+  expect evens_up_to(7) = [2, 4, 6]
+  expect first_big([3, 12, 40]) = [12]
+end test
+
+test "remember function"
+  goes = 0
+  expect slow(4) = 16
+  expect slow(4) = 16
+  expect slow(5) = 25
+  expect goes = 2
+  expect fib(80) = 23416728348467685
+end test
+
+test "at the end"
+  notes = []
+  expect careful(9) = "big"
+  expect notes = ["open", "close"]
+  expect careful(1) = "small"
+  expect notes = ["open", "close", "open", "small", "close"]
+end test
+
+test "choices"
+  expect mood_words(mood.happy) = ":)"
+  expect mood_words("angry") = ":("
+  expect mood.all = ["happy", "sad", "angry"]
+  expect "{mood.sad}" = "sad"
+end test
+
+test "check with a range"
+  expect size_word(-4) = "minus"
+  expect size_word(9) = "small"
+  expect size_word(10) = "medium"
+  expect size_word(1000) = "medium"
+  expect size_word(400) = "large"
+end test
+
+test "or else, try 3 times, must"
+  x = number("12") or else 0
+  expect x = 12
+  x = number("cat") or else 0 - 1
+  expect x = -1
+  tried = 0
+  try 3 times
+    tried += 1
+    if tried < 3, fail("not yet")
+  if it fails
+    tried = 99
+  end try
+  expect tried = 3
+  gave_up = ""
+  try 2 times
+    fail "always"
+  if it fails
+    gave_up = problem
+  end try
+  expect gave_up = "always"
+  try
+    must x > 0, "x is too small"
+  if it fails
+    gave_up = problem
+  end try
+  expect gave_up = "x is too small"
+end test
+
+test "unless, n++ and in"
+  n = 5
+  n++
+  n++
+  n--
+  expect n = 6
+  unless n = 6, n = 0
+  unless n > 100
+    n++
+  else
+    n = 0
+  end unless
+  expect n = 7
+  expect 3 in [1, 2, 3]
+  expect 9 not in [1, 2, 3]
+  expect "a" in "cat"
+  expect 1 < n < 10
+  expect not (1 < n < 5)
+end test
+
+test "loops"
+  list_a = []
+  loop 4 down, add count to list_a
+  expect list_a = [4, 3, 2, 1]
+  list_a = []
+  loop 2 down
+    loop 2, add count to list_a
+    add count * 10 to list_a
+  end loop
+  expect list_a = [1, 2, 20, 1, 2, 10]
+  prices = dictionary("tea", 10, "cake", 40)
+  words_ = ""
+  loop food, price in prices
+    words_ = words_ + food + price
+  end loop
+  expect words_ = "tea10cake40"
+  words_ = ""
+  loop place, name in ["Sam", "Jo"], words_ = words_ + place + name
+  expect words_ = "1Sam2Jo"
+end test
+
+test "numbers and signs"
+  expect 0xff = 255
+  expect 0b101 = 5
+  expect 1.5e3 = 1500
+  expect 2e-2 = 0.02
+  expect 2 ** 10 = 1024
+  expect 7 // 2 = 3
+  expect "ab" * 3 = "ababab"
+end test
+
+test "places"
+  n = [10, 20, 30, 40, 50]
+  expect n[-1] = 50
+  expect n[-2] = 40
+  expect n[2 to 4] = [20, 30, 40]
+  expect n[4 to end] = [40, 50]
+  expect n[2 to -2] = [20, 30, 40]
+  expect "lakerek"[1 to 4] = "lake"
+end test
+
+test "words after a dot"
+  expect "  sam ".trim().upper() = "SAM"
+  n = [3, 1, 2]
+  expect n.sorted() = [1, 2, 3]
+  expect n.sorted().first() = 1
+  expect n.sum = 6
+  expect 3.14159.round(2) = 3.14
+  who = "sam lee"
+  expect "{who.titlecase()}" = "Sam Lee"
+  expect who.starts("sam")
+end test
+
+test "looks in text"
+  price = 1234.5
+  expect "{price:2}" = "1234.50"
+  expect "{price:,}" = "1,234.5"
+  expect "{price:,2}" = "1,234.50"
+  half_ = 0.256
+  expect "{half_:%}" = "26%"
+  expect "{half_:%1}" = "25.6%"
+  who = "Sam"
+  expect "[{who:>6}]" = "[   Sam]"
+  expect "[{who:<6}]" = "[Sam   ]"
+  expect "[{who:^7}]" = "[  Sam  ]"
+  n = 7
+  expect "{n:03}" = "007"
+  n = 255
+  expect "{n:x} {n:b}" = "ff 11111111"
+  expect "{not_a_name:2} {}" = "{not_a_name:2} {}"
+end test
+
+test "changed and seed"
+  seen = 0
+  score = 1
+  loop 4
+    if count = 3, score = 2
+    if changed(score), seen += 1
+  end loop
+  expect seen = 1
+  seed 5
+  a = random(1, 1000)
+  seed 5
+  expect random(1, 1000) = a
+end test

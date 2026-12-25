@@ -1,4 +1,6 @@
-# Learn Lakerek in 18 short lessons
+# Learn Lakerek in 24 short lessons
+
+Rather learn by trying? Type `lakerek play`: it opens a page with 14 lessons you do right there.
 
 Each lesson has a little program to type, and a challenge at the end.
 Save each program as a `.lak` file and run it with:
@@ -509,3 +511,197 @@ end page
 Drag the pyramid to turn it. Open it on something narrow and the tabs move to the bottom, like in a real app.
 
 **Challenge:** put a square picture called `icon.png` next to the file and add `app "Pyramid" "icon.png"`.
+
+---
+
+## Lesson 19: Shorter ways to write things
+
+Give an input a ready-made value, and you can leave it out. You can also say which input you mean:
+
+```
+function pizza size or 12, topping or "cheese" =
+  return "{size} inch {topping} pizza"
+end function
+
+print(pizza())
+print(pizza(topping = "mushroom"))
+```
+
+Take a list apart, or swap two things, in one line:
+
+```
+first, last = split("Ada Lovelace", " ")
+print("{last}, {first}")
+low, high = 9, 2
+if low > high
+  low, high = high, low
+end if
+print(low, high)
+```
+
+Things that can go wrong get a backup:
+
+```
+answer = "ten"
+age = number(answer) or else 0
+print(age)
+
+function open_shop money =
+  must money > 0, "you need some money first"
+  at the end, print("the shop is closed")
+  print("welcome")
+end function
+
+open_shop 5
+```
+
+And you can build a thing on another thing:
+
+```
+thing pet has name, energy or 10
+thing dog is a pet has tricks or 0
+
+function pet.play =
+  me.energy -= 3
+end function
+function dog.learn =
+  me.tricks++
+  me.play()
+end function
+
+rex = dog("Rex")
+rex.learn()
+print(rex)
+```
+
+**Challenge:** make `choices size has small, medium, large` and a `check` that gives a price for each one. Leave one out and see what Lakerek says.
+
+---
+
+## Lesson 20: Use C, C++ and Rust
+
+Some work is already written in another language, or has to be as fast as possible. Save this as `fast.c`:
+
+```c
+double average_speed(double *speeds, int how_many) {
+  double total = 0;
+  for (int i = 0; i < how_many; i++) total += speeds[i];
+  return how_many ? total / how_many : 0;
+}
+```
+
+Then use it from Lakerek like any other function:
+
+```lakerek
+import "fast.c"
+print(average_speed([12, 15, 9]))
+```
+
+It works the same with `fast.cpp` and `fast.rs`. For Python, write `import math` or any library you have.
+
+**Challenge:** write a C function that takes `const char *name` and gives back the number of letters in it.
+
+---
+
+## Lesson 21: A whole website
+
+Make a folder called `site` with a file called `index.lak`:
+
+```
+likes = 0
+
+page "My site"
+  tag "h1" "Hello, I make **cubes**"
+  tag "p" "See [all of them](/cubes.html)."
+  tag "button"
+    set "class" "big"
+    on "click", likes++
+    text "{likes} likes"
+  end tag
+end page
+```
+
+`tag` makes any piece of a page: write what it is, then its words. Add a `cubes.lak` next to it, then run:
+
+    lakerek web site
+
+The finished website is in `site/ready`. Its words are already in the pages, so search engines can read them.
+
+**Challenge:** put the menu in its own file, `menu.lak`, as a function, and import it in both pages.
+
+---
+
+## Lesson 22: Put it on the internet
+
+A server from lesson 15 can run online, with your computer off. First try it in a pretend cloud on your own computer:
+
+    lakerek cloud server.lak
+
+When it works, put it online. It's free, and Lakerek asks before anything is sent:
+
+    lakerek publish server.lak
+
+Never write a password in your program. Give it to the online copy like this, and read it with `env("EMAIL_PASS")`:
+
+    lakerek secret server.lak EMAIL_PASS
+
+**Challenge:** make a server with `/hits` that counts how many times it was opened, and keep the number with `save`.
+
+---
+
+## Lesson 23: Lists of things
+
+```
+thing player has name, score, bag
+
+team = [player("Sam", 4, ["map"]), player("Asha", 9, []), player("Jo", 7, ["rope", "lamp"])]
+
+add "torch" to team[2].bag
+team[1].score += 2
+
+sort team by item.score down
+loop p in team
+  print("{count}. {p.name}: {p.score} points, {length(p.bag)} things")
+end loop
+
+print("Carrying something:", each(only(team, length(item.bag) > 0), item.name))
+```
+
+`only` keeps the ones that fit, `each` makes a new list out of an old one, and `item` is the one it's looking at.
+
+**Challenge:** make a `grid(3, 3, "-")`, put an X in the middle, and print it row by row.
+
+---
+
+## Lesson 24: Play together
+
+```
+live names = []
+live drums = 0
+name = ""
+
+page "Drum room"
+  text "{people()} people here" gray
+  text "{drums} drums" big
+  button "Drum"
+    drums += 1
+    beep
+  end button
+  input name "Your name"
+  button "Sign the wall"
+    if trim(name) != "", add name to names
+    name = ""
+  end button
+  loop names, text item
+end page
+```
+
+Run it, then open the link again in another tab: both show the same thing. Now try it with your phone:
+
+```
+lakerek share lesson24.lak
+```
+
+`live` values belong to everyone. `name` isn't live, so each person types their own.
+
+**Challenge:** make a `thing painter has name, tint` and let each person pick a colour for their name.

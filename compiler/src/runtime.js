@@ -10,7 +10,15 @@ function die(line, msg, fix) { throw new LakErr(line, msg, fix); }
 // the chain of calls, shown when there's a problem
 const $cs = [];
 function $csPop(v) { $cs.pop(); return v; }
-function leq(a, b) { return a.length === b.length && a.every((x, i) => x === b[i]); }
+function leq(a, b) { return a.length === b.length && a.every((x, i) => $eq(x, b[i])); }
+// the same value: lists and dictionaries by what's inside, things only when they're the same thing
+function $eq(a, b) {
+  if (a === b) return true;
+  if (Array.isArray(a)) return Array.isArray(b) && leq(a, b);
+  if (a instanceof Map) { if (!(b instanceof Map) || a.size !== b.size) return false; const y = [...b]; return [...a].every(([k, v], i) => k === y[i][0] && $eq(v, y[i][1])); }
+  return false;
+}
+const $where = (l, x) => x === null || typeof x !== "object" || x.$t ? l.indexOf(x) : l.findIndex(y => $eq(y, x));
 
 // ---- text output (print) ----
 let $buf = [];
@@ -42,6 +50,7 @@ function colour(code, s) { return "\x1b[" + code + "m" + s + "\x1b[0m"; }
 // lets the page breathe during long loops, so it never freezes
 // ---- start: functions running at the same time ----
 const $HALT = { halt: true };
+let $live = false; // true when this page shares things with others (runtime_live.js)
 let $halt = false;
 const $jobs = [];
 function $job(p) {
@@ -65,7 +74,8 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 async function wait(sec) {
   flushOut();
   if ($page && !$drawing) await $draw();
-  if (sec > 0 && isFinite(sec)) await sleep(sec * 1000);
+  if ($live) await $liveRest(sec);
+  else if (sec > 0 && isFinite(sec)) await sleep(sec * 1000);
   $last = performance.now();
 }
 function ask(p) {
@@ -131,15 +141,23 @@ function power(a, b) {
   }
   return Math.pow(a, b);
 }
+function lw_math(k, x, line) {
+  const up = v => v * 180 / Math.PI;
+  const v = k === 1 ? Math.log(x) : k === 2 ? Math.exp(x) : k === 3 ? Math.log10(x) : k === 4 ? Math.log2(x) : k === 5 ? Math.tan(x % 180 * Math.PI / 180) : k === 6 ? up(Math.asin(x)) : k === 7 ? up(Math.acos(x)) : up(Math.atan(x));
+  if (!Number.isFinite(v)) die(line, k === 2 ? "That answer is too big to write down." : k < 5 ? "There's no logarithm of " + numtxt(x) + "." : "No angle gives " + numtxt(x) + ".", k === 2 ? "use a smaller number." : k < 5 ? "use a number above 0." : "use a number from -1 to 1.");
+  return v;
+}
+const lw_code = t => t ? t.codePointAt(0) : 0, lw_char = n => n >= 1 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(Math.floor(n)) : "";
+const lw_bytes = t => [...new TextEncoder().encode(t)], lw_unbytes = l => new TextDecoder("utf-8", { ignoreBOM: true }).decode(Uint8Array.from(l, x => x & 255));
 const ceiling = a => Math.ceil(a) + 0, seconds = () => (performance.timeOrigin + performance.now()) / 1000;
 const tupper = s => s.toUpperCase(), tlower = s => s.toLowerCase(), ttrim = s => s.trim();
-const lfind = (l, x) => l.indexOf(x) + 1;
+const lfind = (l, x) => $where(l, x) + 1;
 function no_numbers(what, line) { die(line, "There's nothing in this list, so it has no " + what + " number.", "check it isn't empty first, like: if length(scores) > 0"); }
 function lsum(l) { let t = 0; for (const x of l) t += x; return t; }
 function laverage(l, line) { return l.length ? lsum(l) / l.length : no_numbers("average", line); }
 function lbiggest(l, line) { return l.length ? l.reduce(max2) : no_numbers("biggest", line); }
 function lsmallest(l, line) { return l.length ? l.reduce(min2) : no_numbers("smallest", line); }
-function lunique(l) { const out = []; for (const x of l) if (!out.includes(x)) out.push(x); return out; }
+function lunique(l) { const out = []; for (const x of l) if ($where(out, x) < 0) out.push(x); return out; }
 function lshuffle(l) { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } }
 function tfind(s, x) { const p = s.indexOf(x); return p < 0 ? 0 : [...s.slice(0, p)].length + 1; }
 // import "proof": whole numbers below 2^53 are exact, so stop before that instead of giving a wrong answer
@@ -215,11 +233,16 @@ function thas(a, b) { return a.includes(b); }
 function tsplit(s, sep) { return sep === "" ? Array.from(s) : s.split(sep); }
 function treplace(s, a, b) { return a === "" ? s : s.split(a).join(b); }
 function tsafe(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
-function round_to(x, n) { const m = 10 ** Math.trunc(n), y = rround(x * m) / m; return Number.isFinite(y) ? y : x; }
+function round_to(x, n) { const m = 10 ** Math.trunc(n), y = rround(x * m * (n > 0 ? 1 + 1e-15 : 1)) / m; return Number.isFinite(y) ? y : x; }
 const $two = n => String(n).padStart(2, "0");
 function today_txt() { const d = new Date(); return String(d.getFullYear()).padStart(4, "0") + "-" + $two(d.getMonth() + 1) + "-" + $two(d.getDate()); }
 function time_txt() { const d = new Date(); return $two(d.getHours()) + ":" + $two(d.getMinutes()); }
-function speak(t) { if (t.trim() && globalThis.speechSynthesis) speechSynthesis.speak(new SpeechSynthesisUtterance(t)); }
+function speak(t) {
+  if (!t.trim() || !globalThis.speechSynthesis) return;
+  const u = new SpeechSynthesisUtterance(t);
+  if (/[\u0900-\u097f]/.test(t)) u.lang = "hi-IN"; // Hindi letters need a Hindi voice
+  speechSynthesis.speak(u);
+}
 function secret(n, line) {
   const set = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789", b = new Uint8Array(64);
   n = Math.trunc(Math.min(Math.max(n, 0), 10000));
@@ -267,7 +290,7 @@ function sha256(t) {
 }
 const $unhex = h => Uint8Array.from(h.match(/../g), x => parseInt(x, 16));
 function sign_txt(m, key, line) {
-  if (!key) die(line, "`sign` needs a secret key, but this one is empty.", "make one once with  secret(40)  and keep it somewhere safe.");
+  if (!key) die(line, "`seal` needs a secret key, but this one is empty.", "make one once with  secret(40)  and keep it somewhere safe.");
   let k = new TextEncoder().encode(key);
   if (k.length > 64) k = $unhex(sha256(k));
   const half = (x, more) => { const o = new Uint8Array(64 + more.length).fill(x, 0, 64); k.forEach((b, i) => o[i] ^= b); o.set(more, 64); return sha256(o); };
@@ -300,6 +323,37 @@ function crange(n, a, b) {
   b = isNaN(b) ? n : Math.max(0, Math.floor(Math.min(n, b)));
   return a > b ? [0, 0] : [a - 1, b];
 }
+// ---- small helpers for the shorter ways to write things ----
+function times_text(t, n) { return t.repeat(Math.max(0, Math.min(1e7, Math.floor(n)))); }
+function lplaces(l) { return l.map((_, i) => i + 1); }
+function lw_pull(l, i, line) { lget(l, i, line); return l.splice(i - 1, 1)[0]; }
+function lw_put(l, i, x) { l.splice(Math.min(Math.max(i, 1) - 1, l.length), 0, x); }
+function seed(n) {
+  let s = Math.floor(n * 2654435761) >>> 0;
+  Math.random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const $was = new Map();
+function lw_changed(id, now) { const was = $was.get(id); $was.set(id, now); return was !== undefined && was !== now; }
+const $pipes = new Map();
+function lw_pipe_put(n, x) { if (!$pipes.has(n)) $pipes.set(n, []); $pipes.get(n).push(x); }
+function lw_pipe_next(n) { return ($pipes.get(n) || []).shift() ?? ""; }
+function lw_pipe_size(n) { return ($pipes.get(n) || []).length; }
+function lw_show(t, look) {
+  const kind = look[0], rest = look.slice(1), size = Number(rest) || 0, len = [...t].length, gap = Math.max(0, size - len);
+  if (kind === ">") return " ".repeat(gap) + t;
+  if (kind === "<") return t + " ".repeat(gap);
+  if (kind === "^") return " ".repeat(Math.floor(gap / 2)) + t + " ".repeat(gap - Math.floor(gap / 2));
+  const x = Number(t);
+  if (t.trim() === "" || Number.isNaN(x)) return t;
+  const fixed = (x, d) => round_to(x, d).toFixed(d);
+  if (kind === ",") return (rest === "" ? numtxt(x) : fixed(x, size)).replace(/^(-?)(\d+)/, (_, s, d) => s + d.replace(/\B(?=(\d{3})+$)/g, ","));
+  if (kind === "%") return fixed(x * 100, size) + "%";
+  if (kind === "x") return Math.trunc(x).toString(16);
+  if (kind === "b") return Math.trunc(x).toString(2);
+  if (kind === "o") return Math.trunc(x).toString(8);
+  if (kind === "0" && rest !== "") { const s = numtxt(x), m = s.startsWith("-"); return (m ? "-" : "") + (m ? s.slice(1) : s).padStart(Number(look) - (m ? 1 : 0), "0"); }
+  return fixed(x, Number(look));
+}
 function lpart(l, a, b) { const [s, e] = crange(l.length, a, b); return l.slice(s, e); }
 function tpart(t, a, b) { const c = Array.from(t); const [x, y] = crange(c.length, a, b); return c.slice(x, y).join(""); }
 
@@ -331,8 +385,28 @@ function spot(i, n, line, what) {
 function lget(l, i, line) { return l[spot(i, l.length, line, "list")]; }
 function lset(l, i, x, line) { l[spot(i, l.length, line, "list")] = x; }
 function lpush(l, x) { l.push(x); }
-function lremove(l, x) { const p = l.indexOf(x); if (p >= 0) l.splice(p, 1); }
-function lhas(l, x) { return l.includes(x); }
+function lremove(l, x) { const p = $where(l, x); if (p >= 0) l.splice(p, 1); }
+function lhas(l, x) { return $where(l, x) >= 0; }
+function ltake(l, i, line) { return l.splice(spot(i, l.length, line, "list"), 1)[0]; }
+function linsert(l, i, x, line) { l.splice(spot(i, l.length + 1, line, "list"), 0, x); }
+function lsort_by(l, keys, down) {
+  const o = keys.map((k, i) => i).sort((a, b) => (keys[a] < keys[b] ? -1 : keys[a] > keys[b] ? 1 : 0) * (down ? -1 : 1));
+  const old = l.slice();
+  o.forEach((i, n) => l[n] = old[i]);
+}
+// copy(x): lists inside are copied too, things inside stay the same things
+const dup = x => Array.isArray(x) ? x.map(dup) : x instanceof Map ? new Map([...x].map(([k, v]) => [k, dup(v)])) : x;
+function dup_thing(o, line) { thf(o, line); const c = {}; for (const k of Object.keys(o)) c[k] = dup(o[k]); return c; }
+function lgrid(w, h, v, line) {
+  if (!(w >= 0 && h >= 0 && w * h <= 1e8)) die(line, "`grid` needs how many across and how many down.", "like: grid(8, 8, 0)");
+  return Array.from({ length: Math.trunc(w) }, () => Array.from({ length: Math.trunc(h) }, () => dup(v)));
+}
+const tan_deg = a => Math.tan(a * Math.PI / 180);
+function code_of(s, line) { return s.length ? s.codePointAt(0) : die(line, "This text is empty, so it has no first letter.", "check it first, like: if length(word) > 0"); }
+function letter_of(n, line) {
+  if (!Number.isInteger(n) || n < 0 || n > 0x10ffff || (n >= 0xd800 && n < 0xe000)) die(line, "There's no letter number " + numtxt(n) + ".", "use a whole number, like: letter(65)");
+  return String.fromCodePoint(n);
+}
 function lpick(l, line) {
   if (!l.length) die(line, "You can't pick from an empty list.", "add something to it first, like: add \"Sam\" to names");
   return l[rnd(0, l.length - 1)];
@@ -340,7 +414,7 @@ function lpick(l, line) {
 function tget(s, i, line) { const c = Array.from(s); return c[spot(i, c.length, line, "text")]; }
 
 // ---- files: kept in the browser's storage ----
-const FKEY = "lakerek:" + location.pathname + ":";
+const FKEY = "lakerek:" + (globalThis.$SITE ? "" : location.pathname) + ":"; // the pages of one website share what they save
 function fsave(p, s, line) {
   try { localStorage.setItem(FKEY + p, s); }
   catch (e) { die(line, "I couldn't save to \"" + p + "\" (the browser said no).", "the browser's storage may be full or turned off."); }
@@ -485,11 +559,13 @@ async function w_show(line) {
     if ($picAt) $picGap = Math.max(at - $picAt, 0) / 1000;
     $picAt = at;
     $shown = $last = performance.now();
+    if ($live) $step();
     return;
   }
   // at most 60 pictures a second, like the exe (fast screens would make games run too fast)
   do { await new Promise(r => requestAnimationFrame(r)); } while (performance.now() - $shown < 15);
   $shown = $last = performance.now();
+  if ($live) $step();
 }
 let $shown = 0, $picAt = 0, $picGap = 1 / 60;
 async function w_frame(line) {
@@ -711,7 +787,13 @@ async function dbg_pause(line, locals) {
 }
 
 // ---- starting + mistakes while running ----
-function showProblem(e) {
+let showProblem = $showProblem;
+function $showProblem(e) {
+  if (globalThis.$SITE) {
+    // visitors of a website get a short note; the details are for whoever makes it
+    console.error(e instanceof LakErr ? e.message + (e.fix ? " " + e.fix : "") + " (" + (WHERE[e.line - 1] || "line " + e.line) + ")" : e);
+    return;
+  }
   flushOut();
   const add = (cls, text) => { const s = document.createElement("span"); if (cls) s.className = cls; s.textContent = text; $outEl.appendChild(s); };
   if (e instanceof LakErr) {
@@ -736,8 +818,10 @@ function showProblem(e) {
 async function lakStart(run, mods) {
   try {
     if (mods.length) await pyBoot(mods);
+    if (LIVE.length) await $liveBoot();
     $last = performance.now();
     await run();
+    if ($live) { await $sendAll(); $done = true; $calm(); }
     if ($page) await $draw();
   } catch (e) {
     if (e !== $HALT) showProblem(e);

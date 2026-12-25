@@ -1,6 +1,6 @@
 [package]
 name = "lakerek"
-version = "0.1.0"
+version = "2.0.0"
 edition = "2021"
 
 [dependencies]
@@ -27,3 +27,9 @@ inherits = "dev"
 opt-level = 1
 debug = false
 incremental = true
+
+[profile.iter]
+inherits = "quick"
+opt-level = 1
+codegen-units = 64
+debug = false

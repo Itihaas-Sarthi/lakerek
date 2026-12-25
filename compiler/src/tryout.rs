@@ -196,6 +196,7 @@ impl<'a> Run<'a> {
                     _ => unreachable!(),
                 }
             }
+            Expr::Each(..) => return Err(Stop::Skip),
             Expr::Quant(all, r, body) => {
                 let r = self.ev(r, s)?;
                 let (n, list) = match r { V::N(x) => (x as i64, None), V::L(l) => (l.borrow().len() as i64, Some(l.borrow().clone())), _ => return Err(Stop::Skip) };
