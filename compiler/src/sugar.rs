@@ -88,6 +88,25 @@ pub fn sugar(lines: Vec<Line>, raw: &[String]) -> R<Vec<Line>> {
     ready_values(lines)
 }
 
+// thing cake has name, price or 5   ->  the 5, for  price
+pub enum Ready { Num(f64), Text(String), Bool(bool), List }
+pub fn ready(thing: &str, part: &str) -> Option<Ready> {
+    SIGS.with(|s| {
+        let s = s.borrow();
+        let v = s.get(thing)?.iter().find(|p| p.0.eq_ignore_ascii_case(part))?.1.clone()?;
+        Some(match v.as_slice() {
+            [Tok::Num(n)] => Ready::Num(*n),
+            [Tok::Sym("-"), Tok::Num(n)] => Ready::Num(-n),
+            [Tok::Str(t)] => Ready::Text(t.clone()),
+            [Tok::Tpl(_)] => Ready::Text(String::new()),
+            [Tok::Id(w)] if w == "true" || w == "yes" => Ready::Bool(true),
+            [Tok::Id(w)] if w == "false" || w == "no" => Ready::Bool(false),
+            [Tok::Sym("["), Tok::Sym("]")] => Ready::List,
+            _ => return None,
+        })
+    })
+}
+
 // ---- choices mood has happy, sad, angry ----
 fn choices(lines: Vec<Line>) -> R<Vec<Line>> {
     let mut out = Vec::with_capacity(lines.len());

@@ -20,7 +20,7 @@ function activate(ctx) {
   function paint(editor) {
     if (!editor || editor.document.languageId !== 'lakerek') return;
     const list = latest.get(editor.document.uri.toString()) || [];
-    editor.setDecorations(red, list.map(e => ({
+    editor.setDecorations(red, list.filter(e => !e.note).map(e => ({
       range: new vscode.Range(e.line - 1, e.start, e.line - 1, e.end),
       renderOptions: {
         after: {
@@ -48,7 +48,7 @@ function activate(ctx) {
       let list;
       try {
         const data = JSON.parse(out);
-        list = data.mistakes;
+        list = data.mistakes.concat((data.notes || []).map(n => ({ ...n, note: true })));
         if (data.outline) outlines.set(doc.uri.toString(), data.outline);
       } catch (e) { return; }
       raw.set(doc.uri.toString(), list);
@@ -68,7 +68,7 @@ function activate(ctx) {
         let msg = e.message;
         if (e.fix) msg += '\nWhat to do: ' + e.fix;
         if (e.instead) msg += '\nWrite this instead: ' + e.instead;
-        const d = new vscode.Diagnostic(new vscode.Range(e.line - 1, e.start, e.line - 1, e.end), msg, vscode.DiagnosticSeverity.Error);
+        const d = new vscode.Diagnostic(new vscode.Range(e.line - 1, e.start, e.line - 1, e.end), (e.note ? 'Worth a look: ' : '') + msg, e.note ? vscode.DiagnosticSeverity.Warning : vscode.DiagnosticSeverity.Error);
         d.source = 'lakerek';
         return d;
       }));
@@ -120,6 +120,10 @@ function activate(ctx) {
     swap: 'Two variables trade values.\n\n    swap first, second',
     between: 'Checks a number is in a range, ends included.\n\n    if age between 13 and 19',
     then: 'Picks one of two values.\n\n    size = if big then 10 else 5',
+    from: 'Counts between two numbers, both included.\n\n    loop i from 1 to 10\n    loop i from 10 down to 1\n    loop x from 0 to 1 by 0.25',
+    down: 'Counts backwards.\n\n    loop i from 10 down to 1',
+    by: 'How big each step of a counting loop is.\n\n    loop i from 0 to 100 by 5',
+    times: 'How many rounds a loop has. `loop 5 times` is the same as `loop 5`.',
     loopend: 'Leaves the loop.\n\n    loopend if score > 10',
     end: 'Finishes a block: `end if`, `end loop`, `end function`, `end check`, `end try`, `end when`, `end page`.',
     function: 'Makes a function.\n\n    function greet person =\n      print("hey", person)\n    end function',
@@ -133,6 +137,8 @@ function activate(ctx) {
     is: 'One answer inside `check`.',
     otherwise: 'What `check` does when no answer matched.',
     try: 'Catches a mistake so the program keeps going.\n\n    try\n      age = number(ask("age? "))\n    if it fails\n      print(problem)\n    end try',
+    saved: 'Still there the next time the program runs.\n\n    saved best = 0\n\n    if score > best, best = score',
+    live: 'Everyone who has the program open shares this value.\n\n    live votes = 0',
     fixed: 'A value that never changes.\n\n    fixed speed = 5',
     pause: 'Stops the program here and shows every variable.',
     start: 'Runs one of your functions in the background, at the same time as the rest.\n\n    start download "a.txt"\n    wait for all',
@@ -179,10 +185,11 @@ function activate(ctx) {
     'or else': 'What to use if the first one fails.\n\n    age = number(answer) or else 0',
   };
   // these are only special in some places, so they can still be names
-  const SOFT = new Set(['choices', 'remember', 'must', 'give', 'unless', 'needs', 'promise', 'always', 'shrinks', 'prove', 'result', 'when', 'refuse', 'page', 'button', 'checkbox', 'slider', 'choose', 'row', 'card', 'chart', 'progress', 'tabs', 'grid', 'model', 'theme', 'app', 'limit', 'skip', 'every', 'swap', 'between', 'then']);
+  const SOFT = new Set(['from', 'down', 'by', 'times', 'choices', 'remember', 'must', 'give', 'unless', 'needs', 'promise', 'always', 'shrinks', 'prove', 'result', 'when', 'refuse', 'page', 'button', 'checkbox', 'slider', 'choose', 'row', 'card', 'chart', 'progress', 'tabs', 'grid', 'model', 'theme', 'app', 'limit', 'skip', 'every', 'swap', 'between', 'then']);
   const SNIPPETS = {
     if: 'if ${1:score > 10}\n\t$0\nend if',
     loop: 'loop ${1:3}\n\t$0\nend loop',
+    from: 'loop ${1:i} from ${2:1} to ${3:10}\n\t$0\nend loop',
     function: 'function ${1:name} ${2:input} =\n\t$0\nend function',
     every: 'every ${1:2} seconds\n\t$0\nend every',
     try: 'try\n\t$1\nif it fails\n\tprint(problem)\nend try',
@@ -298,6 +305,11 @@ function activate(ctx) {
         for (const k of Object.keys(KEYWORDS)) {
           const it = new vscode.CompletionItem(k, SNIPPETS[k] ? K.Snippet : K.Keyword);
           if (SNIPPETS[k]) it.insertText = new vscode.SnippetString(SNIPPETS[k]);
+          // `from` only makes a whole loop at the start of a line. After  loop i  it's just the word
+          if (k === 'from') {
+            if (/^\s*\w*$/.test(before)) { it.label = 'loop from'; it.filterText = 'loop from'; }
+            else { it.insertText = 'from '; it.kind = K.Keyword; }
+          }
           it.documentation = new vscode.MarkdownString(KEYWORDS[k]);
           items.push(it);
         }
@@ -543,9 +555,9 @@ function activate(ctx) {
     vscode.workspace.onDidCloseTextDocument(doc => { const k = doc.uri.toString(); diags.delete(doc.uri); latest.delete(k); raw.delete(k); editing.delete(k); clearTimeout(timers.get(k)); timers.delete(k); }),
     vscode.window.onDidChangeActiveTextEditor(paint),
     vscode.languages.registerCodeActionsProvider('lakerek', {
-      provideCodeActions(doc, range) {
+      async provideCodeActions(doc, range) {
         const list = latest.get(doc.uri.toString()) || [];
-        return list
+        const here = list
           .filter(e => e.instead && e.line - 1 >= range.start.line && e.line - 1 <= range.end.line)
           .map(e => {
             const line = doc.lineAt(e.line - 1);
@@ -556,9 +568,22 @@ function activate(ctx) {
             a.isPreferred = true;
             return a;
           });
+        // the whole file at once. Ctrl+Z takes it back
+        const wrong = list.filter(e => !e.note);
+        if (wrong.length && wrong.some(e => e.line - 1 >= range.start.line && e.line - 1 <= range.end.line)) {
+          const text = doc.getText();
+          const now = await runLakerek(['fix', '-'], text, require('path').dirname(doc.fileName) || undefined);
+          if (now && now !== text && doc.getText() === text) {
+            const a = new vscode.CodeAction(wrong.length > 1 ? 'Fix all ' + wrong.length + ' mistakes for me' : 'Fix this mistake for me', vscode.CodeActionKind.QuickFix);
+            a.edit = new vscode.WorkspaceEdit();
+            a.edit.replace(doc.uri, new vscode.Range(0, 0, doc.lineCount, 0), now);
+            here.push(a);
+          }
+        }
+        return here;
       },
     }),
-    ...['run', 'prove'].map(what => vscode.commands.registerCommand('lakerek.' + what, async () => {
+    ...['run', 'prove', 'fix'].map(what => vscode.commands.registerCommand('lakerek.' + what, async () => {
       const ed = vscode.window.activeTextEditor;
       if (!ed) return;
       await ed.document.save();

@@ -1631,7 +1631,7 @@ function is_date lt_t =
   lw_bits = split(lt_t, "-")
   if length(lw_bits) != 3 or length(lt_t) != 10, return no
   if not is_digits(join(lw_bits, "")), return no
-  return add_days(lt_t, 0) = lt_t
+  return lw_daytext(lw_daynumber(lt_t)) = lt_t
 end function
 
 #like is_clock_time("23:59") -> true

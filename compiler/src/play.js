@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id), code = $("code"), paint = $("paint"), nums = $("nums"), help = $("help");
 const KEY = "lakerek-play";
-let mistakes = [], html = "", at = 0, frame = null, lesson = -1, last = { out: "", canvas: false, err: false }, turn = 0, title = "", saved = "", lessonCode = {}, passed = new Set();
+let mistakes = [], notes = [], html = "", at = 0, frame = null, lesson = -1, last = { out: "", canvas: false, err: false }, turn = 0, title = "", saved = "", lessonCode = {}, passed = new Set();
 const COLOURS = new Set("red green blue yellow orange purple pink white black gray grey cyan brown darkgreen darkgray darkgrey sky sand".split(" "));
 const BLOCKS = /^\s*(loop|if|function|page|row|column|card|button|test|check|try|grid|every)\b/;
 
@@ -68,11 +68,24 @@ function tell() {
       }
       ul.append(li);
     }
+    if (mistakes.length > 1 || mistakes[0].instead === null) {
+      const li = document.createElement("li"), s = document.createElement("span"), f = document.createElement("button");
+      s.textContent = "Lakerek can fix this for you. Read what it changed, and Ctrl + Z takes it back."; f.textContent = mistakes.length > 1 ? "Fix them all" : "Fix it for me";
+      f.onclick = async () => { const was = code.value, t = await post("/fix", was); if (code.value !== was) return; if (t !== was) put(0, was.length, t, 0); else s.textContent = "I couldn't work this one out. Try what it says above."; };
+      li.append(s, f); ul.prepend(li);
+    }
     help.append(ul);
     return;
   }
   const h = hint();
-  if (h) words(help, `\`${h.like}\`` + (h.finish ? `   press Tab to finish \`${h.word}\`` : ""));
+  if (!h && notes.length) {
+    const ul = document.createElement("ul");
+    for (const m of notes.slice(0, 4)) {
+      const li = document.createElement("li"), a = document.createElement("div"), b = document.createElement("b"), s = document.createElement("span");
+      b.textContent = `Worth a look, line ${m.line}: `; a.append(b); words(a, m.message); words(s, m.fix); li.append(a, s); ul.append(li);
+    }
+    help.append(ul);
+  } else if (h) words(help, `\`${h.like}\`` + (h.finish ? `   press Tab to finish \`${h.word}\`` : ""));
   else help.append("No mistakes. ", FILE ? "Press Ctrl + S to save." : "");
 }
 // changes the text in a way Ctrl+Z can take back
@@ -94,7 +107,8 @@ async function look(go) {
   }
   if (n !== turn) return;
   const cut = r.indexOf("\n");
-  mistakes = JSON.parse(r.slice(0, cut));
+  const found = JSON.parse(r.slice(0, cut)); // a note isn't a mistake, only worth a look
+  mistakes = found.filter(m => !m.note); notes = found.filter(m => m.note);
   const now = r.slice(cut + 1), same = now === html;
   draw(); tell();
   if (mistakes.length) { last = { out: "", canvas: false, err: true }; score(); return; }

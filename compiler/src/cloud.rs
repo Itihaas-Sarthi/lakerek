@@ -5,7 +5,7 @@ use std::io::Write;
 
 const RUNTIME: &str = include_str!("runtime.js");
 const RUNTIME_CLOUD: &str = include_str!("runtime_cloud.js");
-const KEEP: &[&str] = &["numbers + text", "JSON and fetch", "lists", "small helpers", "dictionaries", "things + try"];
+const KEEP: &[&str] = &["numbers + text", "JSON and fetch", "lists", "small helpers", "dictionaries", "things + try", "saved"];
 const TOO_BIG: u64 = 25 * 1024 * 1024; // Cloudflare's limit for one file
 
 fn core() -> String {
@@ -31,8 +31,17 @@ pub fn kind_of(t: Ty) -> String {
 }
 pub fn routes(c: &C, routes: &[RouteDef], raw: &[String]) -> String {
     let (_, table, spec) = api_parts(c, routes, raw);
-    let things: Vec<String> = c.things.iter().zip(&c.tf).map(|(t, f)| format!("[{:?}, [{}]]", t.0, t.1.iter().zip(f).map(|(p, k)| format!("[{:?}, {:?}, {}]", p, rid(p), kind_of(k.unwrap_or(Ty::Text)))).collect::<Vec<_>>().join(", "))).collect();
-    format!("const $THINGS = [{}];\nconst API = [\n{}];\nconst API_SPEC = {};\nconst API_DOCS = {};\n", things.join(", "), table, text(&spec), text(API_DOCS))
+    format!("{}const API = [\n{}];\nconst API_SPEC = {};\nconst API_DOCS = {};\n", things(c), table, text(&spec), text(API_DOCS))
+}
+// the parts of each thing and what kind of value they are
+pub fn things(c: &C) -> String {
+    let things: Vec<String> = c.things.iter().zip(&c.tf).map(|(t, f)| format!("[{:?}, [{}]]", t.0, t.1.iter().zip(f).map(|(p, k)| format!("[{:?}, {:?}, {}{}]", p, rid(p), kind_of(k.unwrap_or(Ty::Text)), match crate::sugar::ready(&t.0, p) {
+        Some(crate::sugar::Ready::Num(n)) if *k == Some(Ty::Num) => format!(", {}", n),
+        Some(crate::sugar::Ready::Text(s)) if *k == Some(Ty::Text) => format!(", {}", text(&s)),
+        Some(crate::sugar::Ready::Bool(b)) if *k == Some(Ty::Bool) => format!(", {}", b),
+        _ => String::new(),
+    })).collect::<Vec<_>>().join(", "))).collect();
+    format!("const $THINGS = [{}];\n", things.join(", "))
 }
 fn text(s: &str) -> String {
     let mut o = String::from("\"");
@@ -207,7 +216,7 @@ fn copy_in(from: &Path, to: &Path, not: &[String], n: &mut usize, big: &mut Vec<
     std::fs::create_dir_all(to)?;
     for f in std::fs::read_dir(from)?.flatten() {
         let name = f.file_name().to_string_lossy().into_owned();
-        if name.starts_with('.') || name.starts_with('_') || name.ends_with(".lak") || name.ends_with(".exe") || left_out(&name, not) {
+        if name.starts_with('_') || crate::site::private(&name) || left_out(&name, not) {
             continue;
         }
         let (a, b) = (f.path(), to.join(&name));
@@ -374,6 +383,72 @@ fn build(path: &Path, main_src: &str, name: &str) -> Result<Option<Made>, String
     }
     Ok(Some(Made { dir, port: t.port }))
 }
+// everything anyone can open, in a folder of its own, for a web host that only has files (Firebase, GitHub Pages...).
+// The program itself stays in the cloud, and the pages ask it at --server
+fn to_files(made: &Made, folder: &Path, server: &str, hidden: bool) -> Result<i32, String> {
+    let bad = |e: std::io::Error| format!("I couldn't make {}: {}", folder.display(), e);
+    let (site, out, note) = (made.dir.join("site"), folder.join("public"), folder.join("made-by-lakerek.txt"));
+    if !site.is_dir() {
+        return Err("This program doesn't share any files.\nWhat to do: add a line like  share \"site/ready\"".into());
+    }
+    if folder.exists() && !note.is_file() && std::fs::read_dir(folder).map_err(bad)?.next().is_some() {
+        return Err(format!("{} already has other things in it, and I won't write over them.\nWhat to do: pick a new folder.", folder.display()));
+    }
+    std::fs::create_dir_all(folder).map_err(bad)?;
+    std::fs::write(&note, "Made by  lakerek files.  Doing that again replaces everything in here.\n").map_err(bad)?;
+    let _ = std::fs::remove_dir_all(&out);
+    let (mut n, mut big) = (0, Vec::new());
+    copy_in(&site, &out, &["_headers".into(), "_redirects".into()], &mut n, &mut big).map_err(bad)?;
+    // the pages learn where the server is, and get a new ending so nobody keeps an old one
+    let run = out.join("lak/lakerek.js");
+    if let Ok(t) = std::fs::read_to_string(&run) {
+        let old = "globalThis.$SERVER = \"\";";
+        if !t.contains(old) {
+            return Err("These pages were made by an older Lakerek.\nWhat to do: make them again with  lakerek web".into());
+        }
+        std::fs::write(&run, t.replacen(old, &format!("globalThis.$SERVER = {};", text(server)), 1)).map_err(bad)?;
+        let end = format!("-{}", &code_mark(server).replace(['+', '/', '='], "")[..6]);
+        for f in std::fs::read_dir(&out).map_err(bad)?.flatten().map(|f| f.path()).filter(|p| p.extension().map_or(false, |e| e == "html" || e == "js")) {
+            let t = std::fs::read_to_string(&f).map_err(bad)?;
+            let mut new = String::new();
+            let mut rest = t.as_str();
+            while let Some(i) = rest.find("lakerek.js?v=") {
+                let j = i + 13 + rest[i + 13..].find(|c: char| !c.is_ascii_alphanumeric()).unwrap_or(rest.len() - i - 13);
+                new.push_str(&rest[..j]);
+                new.push_str(&end);
+                rest = &rest[j..];
+            }
+            if !new.is_empty() {
+                std::fs::write(&f, new + rest).map_err(bad)?;
+            }
+        }
+    }
+    // the same rules, the way Firebase writes them
+    let own = std::fs::read_to_string(site.join("_headers")).unwrap_or_default();
+    let mut rules: Vec<(String, Vec<(String, String)>)> = vec![("/**".into(), vec![("Cache-Control".into(), "public, max-age=0, must-revalidate".into())])];
+    if hidden {
+        rules[0].1.push(("X-Robots-Tag".into(), "noindex".into()));
+    }
+    for l in own.lines().filter(|l| !l.trim().is_empty() && !l.starts_with('#')) {
+        if !l.starts_with([' ', '\t']) {
+            rules.push((if l.trim().ends_with('*') { l.trim().to_string() + "*" } else { l.trim().to_string() }, vec![]));
+        } else if let (Some((k, v)), Some(r)) = (l.trim().split_once(": "), rules.last_mut()) {
+            // the pages may ask the server, wherever it is
+            let v = if server.is_empty() { v.to_string() } else { ["connect-src 'self'", "img-src 'self'"].iter().fold(v.to_string(), |v, w| v.replace(w, &format!("{} {}", w, server))) };
+            r.1.push((k.trim().to_string(), v.trim().to_string()));
+        }
+    }
+    let heads: Vec<String> = rules.iter().filter(|r| r.0.starts_with('/') && !r.1.is_empty()).map(|(p, h)| format!("      {{ \"source\": {}, \"headers\": [{}] }}", json_str(p), h.iter().map(|(k, v)| format!("{{ \"key\": {}, \"value\": {} }}", json_str(k), json_str(v))).collect::<Vec<_>>().join(", "))).collect();
+    let moved: Vec<String> = std::fs::read_to_string(site.join("_redirects")).unwrap_or_default().lines().filter_map(|l| {
+        let p: Vec<&str> = l.split_whitespace().collect();
+        // to Firebase /game and /game/ are one address: sending one to the other would go round forever, and it adds the / by itself
+        (p.len() >= 2 && p[0].starts_with('/') && p[0].trim_end_matches('/') != p[1].trim_end_matches('/')).then(|| format!("      {{ \"source\": {}, \"destination\": {}, \"type\": {} }}", json_str(p[0]), json_str(p[1]), p.get(2).unwrap_or(&"302")))
+    }).collect();
+    std::fs::write(folder.join("firebase.json"), format!("{{\n  \"hosting\": {{\n    \"public\": \"public\",\n    \"redirects\": [\n{}\n    ],\n    \"headers\": [\n{}\n    ]\n  }}\n}}\n", moved.join(",\n"), heads.join(",\n"))).map_err(bad)?;
+    println!("Made {} files in {}. They ask {} for everything else.", n, out.display(), if server.is_empty() { "the address they're on" } else { server });
+    println!("For Firebase, from that folder:  firebase hosting:channel:deploy test --project YOUR-PROJECT");
+    Ok(0)
+}
 fn wrangler(dir: &Path) -> Command {
     let mut c = Command::new(if cfg!(windows) { "npx.cmd" } else { "npx" });
     c.args(["--yes", "wrangler@4"]).current_dir(dir).env("WRANGLER_SEND_METRICS", "false").env("WRANGLER_HIDE_BANNER", "true");
@@ -393,6 +468,16 @@ fn own_name(path: &Path) -> String {
 }
 pub fn run(cmd: &str, path: &Path, main_src: &str, extra: Vec<String>) -> Result<i32, String> {
     let sure = extra.iter().any(|x| x == "--yes");
+    if cmd == "files" {
+        let at = extra.iter().position(|x| x == "--server");
+        let server = at.and_then(|i| extra.get(i + 1)).map_or("", |s| s.trim_end_matches('/'));
+        let Some(folder) = extra.first().filter(|x| !x.starts_with("--")) else { return Err("Say which folder to put them in, like:  lakerek files server.lak web-files --server https://my-shop.me.workers.dev".into()) };
+        if at.is_some() && !(server.starts_with("https://") || server.starts_with("http://localhost:")) || server.contains(['"', ' ', '<']) {
+            return Err("After --server comes the program's address, like  https://my-shop.me.workers.dev".into());
+        }
+        let Some(made) = build(path, main_src, &format!("{}-files", own_name(path)))? else { return Ok(1) };
+        return to_files(&made, Path::new(folder), server, extra.iter().any(|x| x == "--hidden"));
+    }
     let extra: Vec<&String> = extra.iter().filter(|x| !x.starts_with("--")).collect();
     let note = path.with_extension("online.txt");
     let known = std::fs::read_to_string(&note).ok().map(|s| s.trim().to_string()).filter(|s| good_name(s));

@@ -401,7 +401,7 @@ async function $one(req, data) {
   if (u.protocol === "https:") h.set("Strict-Transport-Security", "max-age=31536000");
   if (req.headers.has("origin")) h.set("Access-Control-Allow-Origin", "*");
   if (req.method === "OPTIONS") {
-    h.set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE"); h.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    h.set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE"); h.set("Access-Control-Allow-Headers", "Content-Type, Authorization"); h.set("Access-Control-Max-Age", "86400");
     return new Response(null, { status: 204, headers: h });
   }
   let o = null;
@@ -414,6 +414,7 @@ async function $one(req, data) {
       let text = null;
       try { text = new TextDecoder("utf-8", { fatal: true }).decode(data); } catch (e) { o = $say(400, "What you sent isn't text I can read."); }
       if (text !== null) o = await $route(req.method, u.pathname, u.search.slice(1), req.headers, text, false);
+      $keep();
       for (const [n, [v, days]] of $given) h.append("Set-Cookie", n + "=" + v + "; Path=/; Max-Age=" + Math.floor(days * 86400) + "; HttpOnly; SameSite=Strict" + (u.protocol === "https:" ? "; Secure" : ""));
       $given = new Map();
     }
@@ -427,5 +428,5 @@ let $broken = false, $go = null;
 const $ready = new Promise(r => $go = r);
 async function api_serve() { $go(); await new Promise(() => { }); }
 function lakStart(run) {
-  run().catch(e => { if (e !== $HALT) { $report(e, "while starting"); $broken = true; } }).then(() => $go());
+  run().catch(e => { if (e !== $HALT) { $report(e, "while starting"); $broken = true; } }).then(() => { $keep(); $go(); });
 }

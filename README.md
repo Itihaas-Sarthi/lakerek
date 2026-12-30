@@ -36,7 +36,14 @@ lakerek run examples/hello.lak
 ```
 
 New to it? Type `lakerek play`: a page opens where you write programs and see them run
-as you type, with 14 short lessons. Or read [TUTORIAL.md](TUTORIAL.md).
+as you type, with 17 short lessons. Or read [TUTORIAL.md](TUTORIAL.md).
+
+New in 2.2: [`saved best = 0`](#saved-still-there-next-time) keeps a value for the next time the program runs,
+[games get buttons on a phone](#games-on-a-phone) and work with a controller by themselves, [level maps](#level-maps), pictures and music,
+[tables, little messages](#tables), popups, dates and photos for pages, `lakerek new myshop shop`, [spreadsheets](#spreadsheets) in and out, `first_where` finds a thing in a list,
+[JSON turns into your own things](#json-as-your-own-things) in one line, Lakerek asks to [fix your mistakes for you](#lakerek-fix) when
+it finds them, `loop i from 1 to 10`, lists over
+many lines, checks in plain words like `if age is at least 18`, `wait 2 seconds`, `return` inside `try`, much faster text, and clearer mistakes. Everything new is in `tests/version_2_2.lak`.
 
 New in 2.0: [the playground](#the-playground), [programs people share live](#live-share-it-with-everyone),
 [lists of anything](#lists-of-anything), [whole websites](#websites), [putting your program online](#put-it-online),
@@ -63,11 +70,13 @@ lakerek search game                 # find a package
 lakerek get <name, link or folder>  # get a package
 lakerek packages                    # list the packages you can import
 lakerek check examples/hello.lak    # only look for mistakes
+lakerek fix game.lak                # put the mistakes right for you. lakerek undo game.lak takes it back
+lakerek check myshop                # every program in a folder at once (also: test, fix, undo and format)
 ```
 
 ## The playground
 `lakerek play` opens a page with your program on the left and what it does on the right.
-It runs again every time you stop typing. Mistakes go red with a **Fix it** button, Tab finishes
+It runs again every time you stop typing. Mistakes go red with a **Fix it** button (and **Fix them all**), Tab finishes
 words, Enter writes the `end loop` for you, and **Save** gives you a `.lak` file or one
 `.html` page you can send to anyone. It works without internet, only this computer can open it,
 and programs in it run shut in a frame of their own, so they can't touch your files.
@@ -88,10 +97,77 @@ Mistake on line 3
 
 **In VS Code**: install the extension with `code --install-extension vscode/lakerek.vsix`, then
 open any `.lak` file. Every time you press Enter, the file is checked. Mistakes go red, with the
-explanation at the end of the line. Click the lightbulb (or press Ctrl+.) to fix one, and press F5
+explanation at the end of the line. Click the lightbulb (or press Ctrl+.) to fix one, or every one at once, and press F5
 or the play button to run. If `lakerek` isn't on your PATH, put where it is in the setting `lakerek.path`.
 
 See `examples/mistakes.lak` for a file full of mistakes on purpose.
+
+### lakerek fix
+When `lakerek run`, `build`, `web`, `check` or `test` finds mistakes, it shows them as always and then asks:
+
+```
+Do you want me to fix these for you? It all happens on this computer. (y/n, or a for always)
+```
+Type `y` and it puts them right, shows each line as it was and as it is now, and goes on with what you asked for.
+`lakerek fix game.lak` does the same without asking. There's no internet, account or key in it: Lakerek tries many small
+changes to the line (a letter, a quote mark, a bracket, a missing `end if`), checks the whole program again after each one,
+and keeps the smallest change that really clears the mistake.
+
+- Type `a` and it always fixes them without asking first. `lakerek fix ask` turns that off again.
+- `lakerek undo game.lak` puts the program back to how it was. It's kept in `game.before-fix.txt`.
+- When two answers are just as good, like `dotx` or `doty` for `dot`, it asks you which. In a script it leaves that line alone.
+- A change it can't be sure of is marked as a guess, and then the program doesn't run until you've read it.
+- It fixes the files your program imports too, and every page when you make a whole website.
+- It changes a name in the whole program when that's what's wrong: `list = [1, 2]` becomes `my_list` everywhere.
+- It puts `page "My page"` around a program that forgot its page, and splits two instructions on one line.
+- It never touches a program without mistakes, and never asks in a script (or when `LAKEREK_NO_ASK` is set).
+
+How good is it? 3,400 working programs were each broken in one place (a wrong letter, a lost quote mark or bracket,
+a missing end...), and 98% of them ran exactly as before after the fix. With three mistakes in one short program it was 83%,
+and in the shop's and games' own big files, with one mistake, 46 of 52. Short programs with about a third of their words
+misspelled came back right 70% of the time. Most of the others were pointed out and left for you.
+It can't know what you meant, so read what it changed.
+
+### A whole folder
+`lakerek check myshop` looks at every program in the folder at once and shows which ones have mistakes. `test`, `fix`, `undo`
+and `format` take a folder too:
+
+```
+lakerek check myshop
+lakerek fix   myshop
+lakerek undo  myshop       # every program back to before the last fix
+```
+
+### Worth a look
+Some things aren't mistakes, but probably aren't what you meant. `check`, `run`, `build` and `web` point them out, and VS Code
+underlines them in yellow. They never stop your program:
+
+```
+Worth a look, line 4: This loop may never end: nothing inside it changes `x`.
+  Change it inside the loop, like:  x += 1
+```
+It looks for loops that never end, lines after a `return` or `loopend` that never run, checks that are always or never true
+(`if age > 13 and age < 10`), the same check twice in one `if`, a name that's probably a typo (`odne = done + 1`), `x = x`,
+dividing by 0, JSON with a slip in it, and functions nothing uses.
+
+It also knows a lot of Python and JavaScript, so a small program from another language often turns into Lakerek:
+
+| you wrote | it becomes |
+|---|---|
+| `for i in range(1, 11):` &nbsp; `for (let i = 1; i <= 10; i++) {` | `loop i from 1 to 10` |
+| `while x > 0:` &nbsp; `while (x > 0) {` | `loop while x > 0` |
+| `def add(a, b):` &nbsp; `function add(a, b) {` | `function add a, b =` |
+| `elif x == 5:` &nbsp; `} else if (x === 5 && !done) {` | `else if x = 5` &nbsp; `else if x = 5 and not done` |
+| `names.append("Jo")` &nbsp; `names.includes("Jo")` | `add "Jo" to names` &nbsp; `names has "Jo"` |
+| `size = x > 3 ? "big" : "small"` | `size = if x > 3 then "big" else "small"` |
+| `ages = {"Sam": 16}` | `ages = dictionary("Sam", 16)` |
+| `big = [n * 2 for n in nums if n > 3]` | `big = each(only(nums, item > 3), item * 2)` |
+| `class Dog:` with `def __init__(self, name):` | `thing Dog has name`, and its functions |
+| `break` &nbsp; `continue` &nbsp; `except:` | `loopend` &nbsp; `skip` &nbsp; `if it fails` |
+
+Lakerek counts places from 1 and those languages count from 0, so it lists the lines with `names[i]` for you to check.
+
+In VS Code it's **Fix the mistakes in this Lakerek program** (Ctrl+Shift+P).
 
 The PC that makes programs needs Rust. The `.exe` files it makes run on any Windows PC.
 
@@ -131,9 +207,13 @@ loop 10
   print(count)              # 1, 3, 5, 7, 9
 end loop
 
+loop i from 3 to 6, print(i)                       # 3, 4, 5, 6.  Backwards:  loop i from 10 down to 1
+loop i from 0 to 1 by 0.25, print(i)               # in steps
+
 loop friend in ["Sam", "Jo"], print("hey " + friend)
 loop while age < 25, age += 1                      # also:  loop until age = 25
 
+if age > 12 then print("teen") else print("kid")   # one-line if, with both halves
 size = if age > 12 then "big" else "small"         # if, inside a line
 if age between 13 and 19, print("teen")
 swap size, name                                    # each one gets the other's value
@@ -204,6 +284,7 @@ See `examples/proven.lak`.
 
 ### Checks
 `<`  `>`  `<=`  `>=`  `=` (is equal)  `!=` (is not equal), joined with `and`, `or`, `not`.
+In words: `x is 5`, `x is not 5`, `x isn't 5`, `x is over 5`, `x is under 5`, `x is at least 5`, `x is at most 5`, `x is more than 5`, `x is less than 5`, `x is between 1 and 10`, `x is in [1, 2]`, `x is not in names`.
 
 ### Maths
 `+`  `-`  `*`  `/`  `%` (remainder). `+` on text joins it: `"score: " + 5`.
@@ -223,6 +304,7 @@ See `examples/proven.lak`.
 | `sin(x)` `cos(x)` | angles, in degrees: `sin(30)` is 0.5 |
 | `length(x)` | how many letters are in some text |
 | `wait(2)` | pauses for 2 seconds |
+| `quit()` | ends the program right here |
 | `list(...)` `pick(list)` | make a list, choose a random thing from it |
 | `save(file, x)` `load(file)` | write to a file (missing folders are made for you), read it back |
 | `red(x)` ... `cyan(x)` `clear()` `beep()` `sound(hz, secs)` | colours and sounds |
@@ -241,8 +323,11 @@ See `examples/proven.lak`.
 | `find(x, "Sam")` | the place of something in a list or text, 0 if it isn't there |
 | `seconds()` | the clock in seconds, for timing and moving things |
 | `json(x)` `dig(t, "player.name")` `dig_all(t, "players.name")` | make JSON, take one thing out of JSON, take a list out |
+| `dig_number(t, "price")` | a number out of JSON, 0 if it isn't there |
+| `read_things(cake, t)` `read_thing(cake, t)` | [JSON as a list of your own things](#json-as-your-own-things), or one of them |
 | `fetch(url)` `send(url, x)` | read a web address, send something to one |
 | `fetch(url, key)` `send(url, x, key)` | the same, with a secret key for servers that ask for one, like an AI model. Only in programs, never in a page |
+| `request("PATCH", url, x, headers)` | <a id="request"></a>any way of asking (GET, POST, PUT, PATCH, DELETE), with your own headers: `dictionary("apikey", key)`. Use `""` when there's nothing to send |
 | `mix(a, b, 0.5)` `clamp(x, 0, 100)` `fill(0, 50)` | halfway from a to b, keep x between 0 and 100, a list of 50 zeros |
 | `args()` `env("NAME")` `files("folder")` `exists("a.txt")` `command("dir")` | the computer (exe only, `exists` works everywhere) |
 
@@ -310,6 +395,7 @@ scores = []               # an empty list, same as list()
 add 10 to scores
 ```
 Square brackets work too: `names = ["Sam", "Alex"]`, `names[1]`, `names[1] = "Bo"`, `split(line, ",")[2]`.
+A long list can go over many lines, with a comma after each thing. `names + ["Bo"]` makes a new, longer list.
 A list holds one kind of thing (all numbers, or all text). `word 1` gives the
 first letter of some text, and `word has "a"` checks inside text too.
 
@@ -335,6 +421,9 @@ good = only(team, item.score > 5)      # just the ones that fit
 names = each(team, item.name)          # a new list made from this one
 if every(team, item.score > 0), print("Everyone scored")
 if some(team, item.name = "Sam"), print("Sam is here")
+sam = first_where(team, item.name = "Sam")           # the first one that fits
+sam = first_where(team, item.name = "Sam", nobody)   # or `nobody`, one of your own things, when none does
+n = place_where(team, item.name = "Sam")             # its place in the list, 0 when none does
 sort team by item.score down           # best first. Leave out  down  for smallest first
 card = take(cards, 1)                  # takes it out of the list and gives it to you
 insert(names, 1, "Jo")                 # puts it at place 1
@@ -374,6 +463,69 @@ lakerek build vote.lak    # vote.exe runs on any Windows PC, and  vote.exe share
 
 Try `examples/live_chat.lak` and `examples/live_game.lak`.
 
+### saved: still there next time
+Put `saved` in front of a value and it's still there the next time the program runs: a best score,
+the settings, someone's cart. There's nothing to load and nothing to save.
+```
+saved best = 0
+saved names = []
+
+print("The best so far is {best}")
+score = random(1, 100)
+if score > best, best = score
+```
+- The value you write is only for the very first time. After that it starts with what it was when the program stopped.
+- Numbers, text, true and false, lists, dictionaries and your own things can all be saved.
+- `saved` goes in the main program, near the top. Change the value anywhere, without the word `saved`.
+- An exe keeps them in a file beside it, like `my_game_saved.json`. Delete that file to start again.
+  A page keeps them in the visitor's browser, and every page of a website shares the ones with the same name,
+  so a `saved cart` on the shop page is there on the pay page too. A program online keeps them with its files.
+- On a page that only reads a saved list, say what it holds: `saved cart = read_things(cart_line, "")`.
+- When a thing gets a new part later, older saved ones get its ready-made value (`thing pet has name, fur or "brown"`), or start with it blank.
+- Anyone can open that file or look in their own browser, so don't keep passwords or prices you rely on there.
+
+Try `examples/rocks.lak`: a small game that remembers your best score.
+
+### JSON as your own things
+`json(cakes)` turns your things into text, for a file or a server. `read_things` turns that text back into them,
+all at once, so there's no `dig` for every part.
+```
+thing cake has name or "", price or 5, sold or no
+
+cakes = read_things(cake, load("cakes.txt"))
+loop c in cakes, print("{c.name} costs {c.price}")
+
+one = read_thing(cake, fetch("https://example.com/cakes/1"))
+```
+- Parts are matched by name. Anything else in the text is left out.
+- A part that isn't there gets its ready-made value (`price or 5`). Without one it's 0, "", no or an empty list.
+- `"40"` is fine for a number, and `"yes"` for a yes or no. Something that can't fit, like `"cheap"` for a price,
+  stops with a mistake that says which one it was. Use `try` if the text comes from someone else.
+- Empty text gives an empty list, so it works the first time, before the file is there.
+
+### Level maps
+Write a level as text, one letter for each square:
+```
+fixed cave = ["#######", "#P..o.#", "#######"]
+draw_map(cave, 40, dictionary("#", "gray"))      # a square of 40 for each letter that has a colour
+if map_hit(cave, x, y, 24, 24, 40, "#"), x = 0   # is this box touching a wall?
+here = map_at(cave, x, y, 40)                    # the letter under a spot
+start_at = map_places(cave, "P", 40)[1]          # where the P is: [across, down]
+```
+`map_change(level, x, y, 40, ".")` gives back the level with that square changed, like a coin that's gone.
+`examples/treasure.lak` is a whole game made this way.
+
+### Spreadsheets
+```
+save("orders.csv", csv(orders))                  # opens in Excel or Google Sheets. In a page: save_file("orders.csv", csv(orders))
+goods = read_csv(cake, load("cakes.csv"))        # and back: a list of your own things
+```
+The top line of the spreadsheet has the names of the parts, in any order. Columns your thing doesn't have are left out, and
+commas, semicolons and tabs all work. In Excel or Google Sheets, save or download it as CSV.
+Text that a spreadsheet would run as a formula gets a `'` in front, because it may come from a stranger.
+
+Moving an old saved list to `saved`:  `if length(cart) = 0, cart = read_things(cart_line, load("my cart"))`
+
 ### Save + load
 ```
 save("best.txt", 120)
@@ -385,8 +537,10 @@ best = load("best.txt")     # gives back text ("" if the file isn't there yet)
 print(red("game over"))     # also green, yellow, blue, purple, cyan
 clear()                     # wipes the screen
 beep()
-sound(440, 0.5)             # a 440 Hz note for half a second
+sound(440, 0.5)             # a 440 Hz note for half a second. The program waits for it
+effect "coin"               # a short game sound, while the game goes on
 ```
+The effects are boom, click, coin, hit, jump, laser, lose, pop and win.
 
 ### Game window
 ```
@@ -409,8 +563,19 @@ end loop
   Counting loops (`loop 40`) don't wipe, so you can draw lots of things at once.
 - Without a forever loop, your picture just stays on screen. Closing the window ends the program.
 - `mousex()`, `mousey()` and `click()` read the mouse.
+- `sparks x y orange` throws out a burst of dots that fly apart and go out by themselves. Write it once, when something blows up.
+- `triangle 50 10 20 60 80 60 green` joins three corners. `camera_follow hero.x hero.y` keeps that spot in the middle of the window,
+  for a world bigger than the window. Draw the score after `camera_off`.
+- A game controller works by itself in a browser: the stick and the cross are the arrow keys (or W A S D), and the
+  buttons are the other keys the game uses.
+- <a id="games-on-a-phone"></a>On a phone or tablet, a game made with `lakerek web` gets buttons on the screen for the keys it uses,
+  by itself: a pad for left, right, up and down (and one for W A S D), and a button for each other key.
+  A tap on the picture is a click. The buttons go away when someone uses a keyboard.
+  In a `bigscreen` game that uses `grab_mouse()`, dragging looks around, a tap clicks, and keeping a finger still holds the
+  button down. "use" is the right button, "next" is the wheel, and shift and ctrl stay down until the next tap.
+  Where the game asks what was `typed()`, "Aa" opens the phone's keyboard.
 
-See `examples/game.lak` (a catch game) and `examples/stars.lak` (a picture).
+See `examples/game.lak` (a catch game), `examples/rocks.lak` (dodge the rocks, with a best score that stays), `examples/treasure.lak` (a cave to explore) and `examples/stars.lak` (a picture).
 
 Colours: red green darkgreen blue sky yellow orange purple pink white black gray darkgray cyan brown sand,
 or any colour code in quotes, like `box 0 0 20 20 "#8d5a34"`.
@@ -465,6 +630,15 @@ that fill the whole screen, or make their own 3D, pictures and sounds. `projects
 | `wipe()` `see_through 0.5` `roundbox x y w h r red` | clear the picture, see-through drawing, a box with round corners |
 | `letter_size 24` `letters_from "middle"` `textwide(t)` | how writing looks, and how wide it is |
 | `sprite(pixels, 16, 16)` `stamp(picture, x, y, w, h)` | make a picture from numbers, draw it |
+| `image "ship.png" x y 64 64` | a picture from a file next to your program: across, down, width, height. `lakerek web` puts it inside the page |
+| `image_turned "ship.png" x y 64 64 45` | the same, turned by 45 degrees |
+| `image_frame "walk.png" 3 8 x y 64 64` | the 3rd of 8 pictures standing side by side in one file. Count up slowly and it walks |
+| `music "happy"` | plays softly again and again while the game goes on: happy, calm, danger, night or race, your own notes (`music "C4 E4 G4 -"`), or a file (`music "song.mp3" 0.5`). `music ""` stops it |
+| `play_file "boom.mp3" 0.5` | a sound from a file, half as loud. The game doesn't wait |
+| `if game_button(220, 200, 200, 50, "Play"), start()` | draws a button, and is yes the moment it's clicked. A colour can go at the end |
+| `if every_seconds(2), add_bat()` | yes once every 2 seconds |
+| `shake 8` | the picture shakes for a moment, and a phone or controller that can shakes too |
+| `float_text x y "+10" "yellow"` | words that rise and fade by themselves |
 | `make_sound(wave)` `play(boom)` | make a sound from numbers, play it |
 | `gpu_shader` `gpu_mesh` `gpu_draw` and the other `gpu_` words | your own 3D on the graphics card (WebGL) |
 
@@ -501,7 +675,8 @@ serve 8080
   is its description. `/openapi.json` is there for other tools.
 - Inputs are checked for you: a missing or wrong one gets a clear message, and your code never sees it.
 - `refuse 404 "Not here"` says no. `header("Name")` reads a header. `return html("<b>hi</b>")` sends a page.
-- `share "site"` gives out the files in a folder. Hidden files and paths outside it are refused.
+- `share "site"` gives out the files in a folder. Hidden files, names that start with `_`, `.lak` files, `secrets.txt` files
+  and paths outside it are refused. Give visitors' files a folder of their own, so nothing your program saves is in it.
 - `visit("/hello/Sam")` asks your own API without starting it, so you can use it in a `test`.
 - `needs` lines from `import "proof"` work in routes too: `needs amount > 0`.
 - A mistake in one route answers "problem" and the server keeps going.
@@ -564,6 +739,20 @@ There's nothing to update by hand: when a variable changes, the page redraws the
 | `picture "cat.jpg" "A sleepy cat"` | a picture, with words for people who can't see it |
 | `link "Lakerek" "https://example.com"` | a link |
 | `chart sales months "Sales"` | a bar for each number. The names and the title can be left out, and `chart ages` draws a whole dictionary |
+| `textbox message "Your message"` | a bigger box, for many lines |
+| `date day "Which day?"` | pick a day. `day` becomes text like `"2027-01-02"` |
+| `photo pic "Add a photo"` | pick a picture, or take one on a phone. `picture pic "Your photo"` shows it, and `send` can send it |
+| `popup show_cart "Your cart"` ... `end popup` | a window over the page, open while `show_cart` is yes. Its cross, Escape and a click beside it close it |
+| `stars 4.5 "12 reviews"` | stars out of 5 |
+| `rate score "How was it?"` | five stars to press. `score` becomes 1 to 5 |
+| `slides ["mug.jpg", "boat.jpg"] "Things we made"` | pictures to swipe through, with arrows |
+| `video "making.mp4" "How we make a mug"` | a video with its own play button |
+| `countdown "2027-01-01" "The sale ends in"` | how long until that day, ticking. `"2027-01-01 18:00"` gives it a time too |
+| `fold "How long does it take?"` ... `end fold` | a question that opens to show what's inside |
+| `share_it "Look at this mug!"` | a phone's share menu, with this page's link. Elsewhere it copies them |
+| `print_page()` | print the page, without its buttons |
+| `table orders "ref total"` | <a id="tables"></a>a table with a row for each thing. Leave out the names to show every part. A click on a heading sorts by it. Lists of lists and dictionaries work too |
+| `notice "Added to your cart"` | a short message at the bottom that goes away by itself. `notice("Sold out", "red")` gives it a colour |
 | `progress score 100 "Next level"` | how far along something is |
 | `input pass "Password" hidden` | a box that shows dots |
 | `tabs where ["Shop", "Cart"]` | buttons to switch between parts of the page. On a phone they sit at the bottom. It changes `where` |
@@ -573,12 +762,19 @@ There's nothing to update by hand: when a variable changes, the page redraws the
 | `app "My shop" "icon.png"` | people can put the page on their home screen, and it still opens without internet |
 | `row` `column` `card` ... `end` | side by side, underneath each other, in a box. `gap` leaves some space |
 
+The boxes can change a part of something too: `checkbox job.done "Done"`, `input player.name "Name"`,
+`slider prices["boat"] 1 100 "Price"`. In a loop over a list, each one changes its own.
+
 `if` and `loop` work inside a page, and a function that uses these lines is your own page part.
 `fetch` and `send` work too, so a page can talk to your API: `share` the page's folder from the
 same server and use addresses like `fetch("/players")`.
-See `examples/easy_words.lak`, `examples/click_page.lak` and `examples/todo_page.lak`.
+See `examples/easy_words.lak`, `examples/click_page.lak`, `examples/todo_page.lak` and `examples/little_shop.lak`: a shop with a cart
+and orders on WhatsApp. `lakerek new myshop shop` starts you with your own copy.
 
 ### Websites
+`lakerek run folder` opens the whole website on your own computer, and the page changes each time you save.
+Nobody else can see it. Pages that ask a server of yours need that server's own way of running.
+
 `lakerek web folder` makes a whole website: every `.lak` file in the folder becomes a page in `folder/ready`, already
 filled in, so Google and people with slow phones see the words straight away. Add `--from http://localhost:8080` to fill
 the pages in with what your own server says.
@@ -634,6 +830,20 @@ lakerek secret server.lak EMAIL_PASS   give it a password that only it can read
 
 Files you `save` are kept online too. `share "photos", "/photos", "*.zip, notes.txt"` gives out a folder, and never the
 files named at the end. `send_email to subject words` sends email through your own account.
+<!-- /Websites -->
+
+### Pages in one place, server in another
+Some hosts only have files, like Firebase and GitHub Pages. This puts everything your program shares in a folder for them,
+and tells the pages where the server is:
+
+```
+lakerek files server.lak web-files --server https://my-shop.me.workers.dev
+```
+
+In the pages, `server_address()` is that address, or `""` when they're together. So write
+`fetch(server_address() + "/players")` and it works both ways. The folder has a `firebase.json` with the rules from your
+`_headers` and `_redirects`. Add `--hidden` to keep a test copy out of search engines. Cookies don't travel between two
+addresses, so send a login along yourself: `request("GET", server_address() + "/me", "", dictionary("Authorization", "Bearer " + pass))`.
 <!-- /Websites -->
 
 ### Web server
@@ -758,7 +968,7 @@ print(add_up([1, 2, 3]))
   `double *nums, int how_many`. A list that isn't `const` comes back changed. You need a C compiler: gcc, clang, zig or
   Visual Studio Build Tools. Lakerek finds it by itself. The finished `.exe` has the C part packed inside.
 - **Rust** (`.rs`): every `pub fn` with numbers, `bool`, `&str`, `String` and `Vec`. Nothing extra to install.
-- **JavaScript** (`.js`), on pages: every `function`. Say what it gives back in the note above it: `/** @returns {number} */`.
+- **JavaScript** (`.js`), on pages: every `function`, or only the `export function` ones when there are any. Say what it gives back in the note above it: `/** @returns {number} */`.
 - **Python**: `import numpy as np`, see below.
 - **A .dll** that's already on the computer: `call_library("user32.dll", "GetSystemMetrics", 0)`. Whole numbers and text only.
 

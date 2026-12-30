@@ -77,6 +77,154 @@ function w_roundbox(x, y, w, h, r, line) {
   $ctx.fillStyle = css();
   $ctx.beginPath(); $ctx.roundRect(x, y, Math.max(0, w), Math.max(0, h), Math.max(0, Math.min(r, w / 2, h / 2))); $ctx.fill();
 }
+// image "ship.png" x y 64 64: a picture from a file. It comes in the moment it's there
+const $pics = new Map();
+function $pic(line, name) {
+  let p = $pics.get(name);
+  if (!p) {
+    p = new Image(); p.$bad = false;
+    p.onerror = () => { p.$bad = true; };
+    p.src = (globalThis.$PICS || {})[name] || name;
+    $pics.set(name, p);
+  }
+  if (p.$bad) die(line, "I can't open the picture \"" + name + "\".", "check the name, and that the file is in the same folder as the page.");
+  return p.complete && p.naturalWidth ? p : null;
+}
+function x_image(line, name, x, y, w, h) {
+  needWin(line); flush3d();
+  const p = $pic(line, name);
+  if (p) $ctx.drawImage(p, x, y, w, h);
+}
+function x_image_turned(line, name, x, y, w, h, turn) {
+  needWin(line); flush3d();
+  const p = $pic(line, name);
+  if (!p) return;
+  $ctx.save(); $ctx.translate(x + w / 2, y + h / 2); $ctx.rotate(turn * Math.PI / 180); $ctx.drawImage(p, -w / 2, -h / 2, w, h); $ctx.restore();
+}
+// image_frame "walk.png" 3 8 x y 64 64: the 3rd of 8 pictures that stand side by side in one file
+function x_image_frame(line, name, which, many, x, y, w, h) {
+  needWin(line); flush3d();
+  many = Math.round(many);
+  if (!(many >= 1)) die(line, "A picture can't have " + numtxt(many) + " parts.", "say how many small pictures stand side by side in the file, like 8.");
+  const p = $pic(line, name), wide = p ? p.naturalWidth / many : 0, k = ((Math.floor(which) - 1) % many + many) % many;
+  if (p) $ctx.drawImage(p, k * wide, 0, wide, p.naturalHeight, x, y, w, h);
+}
+// game_button(220, 200, 200, 50, "Play"): draws a button, and says yes the moment it's clicked
+function x_game_button(line, x, y, w, h, words, col = "blue") {
+  needWin(line); flush3d();
+  const c = $anyCol(line, col), mx = w_mousex(line) - $vx, my = w_mousey(line) - $vy, on = mx >= x && mx < x + w && my >= y && my < y + h;
+  const bright = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11, to = on ? 1.18 : 1;
+  $ctx.save();
+  $ctx.fillStyle = "rgb(" + c.map(v => Math.min(255, v * to + (on ? 14 : 0)) | 0).join(",") + ")";
+  $ctx.beginPath(); $ctx.roundRect(x, y, Math.max(0, w), Math.max(0, h), Math.max(0, Math.min(12, w / 2, h / 2))); $ctx.fill();
+  $ctx.fillStyle = bright > 150 ? "#111" : "#fff";
+  $ctx.font = "bold " + clamp3(Math.round(h * 0.42), 10, 60) + "px system-ui, sans-serif"; $ctx.textAlign = "center"; $ctx.textBaseline = "middle";
+  $ctx.fillText(words, x + w / 2, y + h / 2, Math.max(1, w - 12));
+  $ctx.restore();
+  return x_tapped(line, "click") && on;
+}
+function $anyCol(line, col) {
+  const s = col.trim().toLowerCase(), m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/.exec(s), c = m ? m.slice(1).map(v => parseInt(v, 16)) : COLS[s];
+  if (!c) die(line, "I don't know the colour \"" + col + "\".", "try a name like red or sky, or a colour code like \"#8d5a34\".");
+  return c;
+}
+// every_seconds(2): yes once every 2 seconds. Each place in the program that asks has its own count
+const $everys = new Map();
+function x_every_seconds(line, n) {
+  if (!(n > 0)) die(line, "`every_seconds` needs a number bigger than 0.", "like: if every_seconds(2), add_bat()");
+  const now = performance.now() / 1000, at = $everys.get(line + "|" + n);
+  if (at === undefined) { $everys.set(line + "|" + n, now); return false; }
+  if (now - at < n) return false;
+  $everys.set(line + "|" + n, now - at < n * 2 ? at + n : now); // after a pause it doesn't catch up
+  return true;
+}
+// shake 8: the picture shakes for a moment, and so does a controller or a phone that can
+let $shakes = 0, $shakeTo = 0;
+function x_shake(line, n) {
+  needWin(line);
+  n = clamp3(n, 0, 60);
+  try { if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(Math.round(n * 8)); } catch (e) { }
+  for (const p of navigator.getGamepads ? navigator.getGamepads() : []) if (p && p.vibrationActuator) p.vibrationActuator.playEffect("dual-rumble", { duration: 200, strongMagnitude: Math.min(1, n / 20), weakMagnitude: Math.min(1, n / 10) }).catch(() => { });
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const run = $shakeTo > performance.now();
+  $shakes = Math.max(run ? $shakes : 0, n); $shakeTo = performance.now() + 300;
+  if (run) return;
+  const c = $ctx.canvas, go = () => {
+    const left = ($shakeTo - performance.now()) / 300;
+    if (left <= 0) { c.style.translate = ""; return; }
+    const r = () => ((Math.random() * 2 - 1) * $shakes * left).toFixed(1) + "px";
+    c.style.translate = r() + " " + r();
+    requestAnimationFrame(go);
+  };
+  go();
+}
+// float_text x y "+10" "yellow": words that rise and fade by themselves
+function x_float_text(line, x, y, words, col = "white") {
+  needWin(line);
+  $sparks.push([x + $vx, y + $vy, 0, 0, 1, "rgb(" + $anyCol(line, col).join(",") + ")", words]);
+}
+// play_file "boom.mp3" 0.5: a sound from a file, while the game goes on
+const $noises = new Map();
+function $soundFile(line, name) {
+  let a = $noises.get(name);
+  if (!a) {
+    a = new Audio(); a.preload = "auto";
+    a.onerror = () => { a.$bad = true; };
+    a.src = (globalThis.$PICS || {})[name] || name;
+    $noises.set(name, a);
+  }
+  if (a.$bad) die(line, "I can't play the sound \"" + name + "\".", "check the name, and that it's an mp3, wav, ogg or m4a file in the same folder as the page.");
+  return a;
+}
+function x_play_file(line, name, loud = 1) {
+  const a = $soundFile(line, name), one = a.paused || a.ended ? a : a.cloneNode();
+  one.volume = clamp3(loud, 0, 1);
+  if (one === a && a.currentTime) a.currentTime = 0;
+  one.play().catch(() => { }); // browsers stay quiet until the first click or key
+}
+// music "C4 E4 G4 -": plays the notes again and again, softly, while the game goes on. "" stops it
+const $songs = {
+  happy: ["C4 E4 G4 E4 A4 G4 E4 - F4 A4 C5 A4 G4 E4 D4 -", 0.2], calm: ["C4 - G4 - E4 - G4 - A3 - E4 - C4 - E4 -", 0.32],
+  danger: ["A3 A3 C4 A3 D4 A3 C4 B3 A3 A3 C4 A3 E4 D4 C4 B3", 0.15], night: ["A3 - E4 - D4 C4 - B3 - E4 - G3 -", 0.36], race: ["E4 E4 G4 A4 E4 E4 B4 A4 E4 E4 G4 A4 D4 D4 B3 D4", 0.14],
+};
+let $song = null;
+function x_music(line, what, beat = 0) {
+  const w = what.trim(), ready = Object.hasOwn($songs, w.toLowerCase()) ? $songs[w.toLowerCase()] : null, text = ready ? ready[0] : w;
+  const loud = clamp3(beat || 0.5, 0, 1);
+  beat = clamp3(beat || (ready ? ready[1] : 0.25), 0.05, 4);
+  const id = text + "|" + beat;
+  if ($song && $song.id === id) return;
+  if ($song) { clearInterval($song.go); if ($song.a) $song.a.pause(); $song = null; }
+  if (!text) return;
+  if (/\.(mp3|wav|ogg|m4a)$/i.test(text)) { // a song from a file. The second number is how loud
+    const a = $soundFile(line, text).cloneNode(), go = () => { if (document.hidden) a.pause(); else if (a.paused) a.play().catch(() => { }); };
+    a.loop = true; a.volume = loud;
+    $song = { id, a, go: setInterval(go, 400) };
+    return go();
+  }
+  const notes = text.split(/\s+/).map(n => {
+    if (n === "-") return 0;
+    const m = /^([A-Ga-g])([#b]?)([0-8])?$/.exec(n);
+    if (!m) die(line, "`" + n + "` isn't a note I know.", "write notes like C4, F#4 or Bb3 with spaces between them, - for a rest, or one of: " + Object.keys($songs).join(", "));
+    return 440 * 2 ** (({ c: -9, d: -7, e: -5, f: -4, g: -2, a: 0, b: 2 })[m[1].toLowerCase()] / 12 + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0) / 12 + ((m[3] === undefined ? 4 : +m[3]) - 4));
+  });
+  const s = $song = { id, k: 0, at: 0 };
+  s.go = setInterval(() => {
+    const ac = $ac;
+    if (!ac || ac.state !== "running" || document.hidden) { s.at = 0; return; }
+    if (!s.at || s.at < ac.currentTime) s.at = ac.currentTime + 0.05;
+    while (s.at < ac.currentTime + 0.3) {
+      const f = notes[s.k++ % notes.length];
+      if (f) {
+        const o = ac.createOscillator(), gn = ac.createGain();
+        o.type = "triangle"; o.frequency.value = f;
+        gn.gain.setValueAtTime(0.05, s.at); gn.gain.exponentialRampToValueAtTime(0.001, s.at + beat * 1.6);
+        o.connect(gn).connect(ac.destination); o.start(s.at); o.stop(s.at + beat * 1.7);
+      }
+      s.at += beat;
+    }
+  }, 100);
+}
 const $sprites = [null];
 function $pixels(l, w, h, line, deep = 1) {
   const n = w * h * deep * 4;
@@ -100,23 +248,44 @@ function x_stamp(line, s, x, y, w, h) {
 // ---- keys and mouse ----
 function x_tapped(line, k) {
   k = k.trim().toLowerCase();
-  if (!$clicks.includes(k)) w_key(k, line);
+  if (!$clicks.includes(k)) w_key(k, line); else if (k === "rightclick") $padSee(k, line);
   return $taps.has(k === "esc" ? "escape" : k);
 }
-function x_typed() { return $typing; }
-function x_wheel() { return $whl; }
+function x_typed(line) { $padSee("letters", line); return $typing; }
+// the phone's own keyboard, for a game that asks what was typed
+let $typeBox = null;
+function $typeOn() {
+  if (!$typeBox) {
+    $typeBox = document.createElement("input");
+    $typeBox.setAttribute("aria-label", "Type here"); $typeBox.autocapitalize = "off"; $typeBox.autocomplete = "off";
+    $typeBox.style.cssText = "position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px";
+    document.body.append($typeBox);
+    // one letter always waits in the box, so there's something for backspace to take away
+    $typeBox.addEventListener("input", () => {
+      const v = $typeBox.value;
+      if (v === "") $taps.add("backspace"); else $typing += v.replace("\u200b", "");
+      $typeBox.value = "\u200b";
+    });
+    $typeBox.addEventListener("keydown", e => { if (e.key === "Enter") { $taps.add("enter"); $typeBox.blur(); } });
+  }
+  $typeBox.value = "\u200b";
+  $typeBox.focus();
+}
+function x_wheel(line) { $padSee("wheel", line); return $whl; }
 function x_grab_mouse(line) {
   needWin(line);
+  $grabs = true;
+  if ($padOn) { if (!$grabTouch) { $grabTouch = $padNew = true; $padKeys.clear(); } return; } // the menus' keys make room for the game's own
   if (document.pointerLockElement === $canvas) return;
   // the mouse's own movement first: Windows' speeding-up makes turning jumpy. Older browsers get the plain kind.
   const plain = () => { try { const p = $canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (e) { } };
   try { const p = $canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(e => { if (e && e.name === "NotSupportedError") plain(); }); } catch (e) { plain(); }
 }
-function x_free_mouse() { if (document.pointerLockElement) document.exitPointerLock(); }
-function x_grabbed() { return document.pointerLockElement === $canvas; }
+function x_free_mouse() { if ($grabTouch) { $grabTouch = $lb = false; $padNew = true; } if (document.pointerLockElement) document.exitPointerLock(); }
+function x_grabbed() { return $grabTouch || document.pointerLockElement === $canvas; }
 function x_movedx() { return $dx; }
 function x_movedy() { return $dy; }
-function $newTurn() { $taps.clear(); $whl = $dx = $dy = 0; $typing = ""; }
+function $newTurn() { $taps.clear(); $whl = $dx = $dy = 0; $typing = ""; for (const k of $stickTaps.splice(0)) $taps.add(k); if ($stickNext) { $whl = 1; $stickNext = false; } }
 
 // ---- sounds made from a list of numbers from -1 to 1, 22050 every second ----
 const $sounds = [null];

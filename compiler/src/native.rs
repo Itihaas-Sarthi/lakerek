@@ -376,12 +376,17 @@ fn js_functions(src: &str, file: usize) -> Vec<Foreign> {
     let mut out: Vec<Foreign> = Vec::new();
     let mut from = 0;
     let mut last = 0;
+    // a file that says what it gives out keeps the rest to itself
+    let picky = src.lines().any(|l| l.trim_start().starts_with("export function ") || l.contains("*/ export function ") || l.trim_start().starts_with("export async function "));
     while let Some(k) = src[from..].find("function ") {
         let at = from + k;
         from = at + 9;
         let line = src[..at].rfind('\n').map_or(0, |x| x + 1);
         let before = src[line..at].trim();
         if !matches!(before, "" | "export" | "async" | "export async") && !before.ends_with("*/") {
+            continue;
+        }
+        if picky && !before.contains("export") {
             continue;
         }
         let rest = &src[from..];

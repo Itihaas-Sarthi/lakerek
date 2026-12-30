@@ -1,0 +1,53 @@
+# Dodge the rocks. Your best score is still there the next time you play.
+#   lakerek run examples/rocks.lak     or     lakerek web examples/rocks.lak
+thing rock has x, y, speed
+
+saved best = 0
+
+rocks = []
+score = 0
+x = 200
+
+function new_rock =
+  add rock(random(20, 380), 0 - random(20, 300), random(2, 5)) to rocks
+end function
+
+function start_again =
+  score = 0
+  x = 200
+  rocks = []
+  loop 6, new_rock()
+end function
+
+window 400 500 "Dodge the rocks"
+start_again()
+
+loop
+  if key left, x -= 5
+  if key right, x += 5
+  if x < 15, x = 15
+  if x > 385, x = 385
+
+  clear
+  hit = no
+  loop r in rocks
+    r.y += r.speed
+    circle r.x r.y 14 gray
+    if distance(x, 460, r.x, r.y) < 26, hit = yes
+    if r.y > 520
+      r.y = 0 - random(20, 200)
+      r.x = random(20, 380)
+      score += 1
+      effect "pop"
+      if score > best, best = score
+    end if
+  end loop
+  circle x 460 14 cyan
+  write 10 10 "Score {score}   Best {best}"
+  show
+
+  if hit
+    effect "boom"
+    start_again()
+  end if
+end loop

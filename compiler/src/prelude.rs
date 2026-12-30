@@ -7,6 +7,7 @@ thread_local! {
     static OUT: RefCell<(std::io::BufWriter<std::io::Stdout>, std::time::Instant)> =
         RefCell::new((std::io::BufWriter::with_capacity(1 << 16, std::io::stdout()), std::time::Instant::now()));
     static SEED: Cell<u64> = Cell::new(0);
+    static NOBODY: Cell<u32> = Cell::new(0); // how many times in a row there was no answer
 }
 
 fn say(s: String) {
@@ -34,13 +35,25 @@ fn ask(p: String) -> String {
         let _ = o.0.flush();
     });
     let mut s = String::new();
-    let _ = std::io::stdin().lock().read_line(&mut s);
+    let read = std::io::stdin().lock().read_line(&mut s);
+    // nobody can answer (the input is closed). A program that keeps asking would go on forever
+    let gone = NOBODY.with(|n| { n.set(if matches!(read, Ok(0)) { n.get() + 1 } else { 0 }); n.get() });
+    if gone > 1000 {
+        nobody(0);
+    }
     s.trim_end_matches(|c| c == '\r' || c == '\n').to_string()
 }
 
-fn ask_int(p: String) -> f64 {
+fn nobody(line: usize) -> ! {
+    say(String::new());
+    die(line, "This program is waiting for an answer, but there's nobody to type one.".to_string(), "run it in a window where you can type.")
+}
+fn ask_int(p: String, line: usize) -> f64 {
     loop {
         let s = ask(p.clone());
+        if NOBODY.with(|n| n.get()) > 0 {
+            nobody(line);
+        }
         if let Ok(v) = s.trim().parse::<f64>() {
             if v.is_finite() && v.fract() == 0.0 {
                 return v;
@@ -53,7 +66,7 @@ fn ask_int(p: String) -> f64 {
 fn wait(sec: f64) {
     flush_out();
     if sec > 0.0 && sec.is_finite() {
-        std::thread::sleep(std::time::Duration::from_secs_f64(sec));
+        std::thread::sleep(std::time::Duration::from_secs_f64(sec.min(1e9)));
     }
 }
 
@@ -81,12 +94,21 @@ fn enable_vt() {
     }
 }
 
+thread_local! {
+    static LAST_WORDS: Cell<Option<fn()>> = Cell::new(None); // what to do before stopping in the middle
+}
+fn last_words() {
+    if let Some(f) = LAST_WORDS.with(|l| l.take()) {
+        f()
+    }
+}
 fn die(line: usize, msg: String, fix: &str) -> ! {
     if TRY_DEPTH.with(|d| d.get()) > 0 {
         PROBLEM_LINE.with(|p| p.set(line));
         PROBLEM.with(|p| *p.borrow_mut() = msg);
         std::panic::resume_unwind(Box::new(0u8));
     }
+    last_words();
     flush_out();
     let color = std::io::IsTerminal::is_terminal(&std::io::stderr());
     if color { enable_vt(); }
@@ -98,7 +120,8 @@ fn die(line: usize, msg: String, fix: &str) -> ! {
         line = calls.pop().unwrap() as usize;
     }
     let place = WHERE.get(line.wrapping_sub(1)).map(|s| s.to_string()).unwrap_or_else(|| format!("line {}", line));
-    eprintln!("\n{r}{b}Problem while running, {place}{x}");
+    let place = if line == 0 { String::new() } else { format!(", {}", place) };
+    eprintln!("\n{r}{b}Problem while running{place}{x}");
     if let Some(s) = SRC.get(line.wrapping_sub(1)) {
         let n = if WHERE.is_empty() { format!("{:>3}", line) } else { "   ".to_string() };
         eprintln!("  {d}{} |{x} {r}{b}{}{x}", n, s.trim());
@@ -125,6 +148,8 @@ fn die(line: usize, msg: String, fix: &str) -> ! {
 fn numtxt(x: f64) -> String {
     if x.is_finite() && x.fract() == 0.0 && x.abs() < 1e15 {
         (x as i64).to_string()
+    } else if x.is_finite() && (x.abs() >= 1e21 || x.abs() < 1e-12) {
+        format!("{:e}", x) // 2e30, not a 2 with 30 zeros
     } else {
         x.to_string()
     }
@@ -136,8 +161,9 @@ fn booltxt(b: bool) -> String {
 
 fn tonum(s: &str, line: usize) -> f64 {
     match s.trim().parse::<f64>() {
-        Ok(v) => v,
-        Err(_) => die(line, format!("\"{}\" is not a number.", s), "make sure it's a number, like 42. If someone typed it, type digits only."),
+        Ok(v) if v.is_finite() => v,
+        _ if s.contains(',') && s.replace(',', "").trim().parse::<f64>().is_ok() => die(line, format!("\"{}\" has a comma in it, so I can't read it as a number.", s), "write it without commas, or take them out first:  number(replace(answer, \",\", \"\"))"),
+        _ => die(line, format!("\"{}\" is not a number.", s), "make sure it's a number, like 42. If someone typed it, type digits only."),
     }
 }
 
@@ -209,6 +235,9 @@ fn spot(i: f64, n: usize, line: usize, what: &str) -> usize {
         if n == 0 {
             die(line, format!("This {} is empty, so there's no number {}.", what, numtxt(i)), "put something in it first.");
         }
+        if i == 0.0 {
+            die(line, format!("There's no number 0 in this {}: Lakerek counts from 1.", what), "the first one is number 1.");
+        }
         die(line, format!("This {} has {} thing{}, so there's no number {}.", what, n, if n == 1 { "" } else { "s" }, numtxt(i)),
             &format!("use a whole number from 1 up to {}.", n));
     }
@@ -245,9 +274,33 @@ fn lpick<T: Clone>(l: &Lst<T>, line: usize) -> T {
     }
     lget(l, rnd(1.0, n as f64), line)
 }
+fn tlen(s: &str) -> f64 { s.chars().count() as f64 }
+// where the letter with this place (counted from 0) starts, without looking at every letter one by one
+fn letter_at(s: &str, k: usize) -> Option<usize> {
+    let b = s.as_bytes();
+    if k < b.len() && b[..=k].is_ascii() {
+        return Some(k); // plain letters take one byte each
+    }
+    let (mut at, mut left) = (0, k);
+    while at < b.len() {
+        let end = (at + 128).min(b.len());
+        let n = b[at..end].iter().filter(|c| (**c as i8) >= -64).count(); // the first bytes of letters
+        if n > left {
+            return (at..end).filter(|i| (b[*i] as i8) >= -64).nth(left);
+        }
+        left -= n;
+        at = end;
+    }
+    if left == 0 { Some(b.len()) } else { None }
+}
 fn tget(s: &str, i: f64, line: usize) -> String {
-    let c: Vec<char> = s.chars().collect();
-    c[spot(i, c.len(), line, "text")].to_string()
+    if i >= 1.0 && i.fract() == 0.0 {
+        if let Some(c) = letter_at(s, i as usize - 1).and_then(|p| s[p..].chars().next()) {
+            return c.to_string();
+        }
+    }
+    spot(i, s.chars().count(), line, "text");
+    String::new()
 }
 fn thas(a: &str, b: &str) -> bool {
     a.contains(b)
@@ -261,14 +314,44 @@ fn make_room(p: &str) {
         }
     }
 }
+// the new words go in a file beside it first, so stopping halfway never loses the old ones
+fn write_file(p: &str, s: &[u8]) -> std::io::Result<()> {
+    if let Ok(real) = std::fs::canonicalize(p) {
+        if real.is_file() {
+            let mut beside = real.clone().into_os_string();
+            beside.push(".saving");
+            let kept = std::fs::metadata(&real).map(|m| m.permissions());
+            if std::fs::write(&beside, s).is_ok() && kept.and_then(|k| std::fs::set_permissions(&beside, k)).is_ok() && std::fs::rename(&beside, &real).is_ok() {
+                return Ok(());
+            }
+            let _ = std::fs::remove_file(&beside);
+        }
+    }
+    std::fs::write(p, s)
+}
+// text files come in a few kinds: Notepad and PowerShell can put marks at the start, or two bytes for each letter
+fn text_of(b: Vec<u8>) -> String {
+    let wide = |f: fn([u8; 2]) -> u16| String::from_utf16_lossy(&b[2..].chunks_exact(2).map(|c| f([c[0], c[1]])).collect::<Vec<_>>());
+    if b.starts_with(&[0xFF, 0xFE]) {
+        return wide(u16::from_le_bytes);
+    }
+    if b.starts_with(&[0xFE, 0xFF]) {
+        return wide(u16::from_be_bytes);
+    }
+    let b = if b.starts_with(&[0xEF, 0xBB, 0xBF]) { b[3..].to_vec() } else { b };
+    // an old Windows file: every byte is one letter
+    String::from_utf8(b).unwrap_or_else(|e| e.into_bytes().into_iter().map(|c| if (0x80..0xA0).contains(&c) { WIN_LETTERS[c as usize - 0x80] } else { c as char }).collect())
+}
+const WIN_LETTERS: [char; 32] = ['€', ' ', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', ' ', 'Ž', ' ', ' ', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', ' ', 'ž', 'Ÿ'];
+fn read_words(p: &str) -> String { std::fs::read(p).map(text_of).unwrap_or_default() }
 fn fsave(p: &str, s: &str, line: usize) {
     make_room(p);
-    if let Err(e) = std::fs::write(p, s) {
+    if let Err(e) = write_file(p, s.as_bytes()) {
         die(line, format!("I couldn't save to \"{}\" ({}).", p, e), "check the file name, and that the folder exists.");
     }
 }
 fn fload(p: &str) -> String {
-    std::fs::read_to_string(p).map(|s| s.trim_end_matches(|c| c == '\r' || c == '\n').to_string()).unwrap_or_default()
+    read_words(p).trim_end_matches(|c| c == '\r' || c == '\n').to_string()
 }
 
 // ---- colours + sounds ----
@@ -303,6 +386,39 @@ fn sound(freq: f64, secs: f64) {
 }
 fn beep() {
     sound(880.0, 0.15);
+}
+// short sounds that play while the game goes on: notes as (from, to, seconds)
+fn effect(name: String, line: usize) {
+    static BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    let notes: &'static [(f64, f64, f64)] = match name.trim().to_lowercase().as_str() {
+        "boom" => &[(220.0, 60.0, 0.35)],
+        "click" => &[(800.0, 800.0, 0.03)],
+        "coin" => &[(988.0, 988.0, 0.07), (1319.0, 1319.0, 0.2)],
+        "hit" => &[(300.0, 120.0, 0.12)],
+        "jump" => &[(250.0, 600.0, 0.15)],
+        "laser" => &[(900.0, 200.0, 0.14)],
+        "lose" => &[(392.0, 392.0, 0.14), (330.0, 330.0, 0.14), (262.0, 262.0, 0.14), (196.0, 196.0, 0.35)],
+        "pop" => &[(500.0, 900.0, 0.06)],
+        "win" => &[(523.0, 523.0, 0.1), (659.0, 659.0, 0.1), (784.0, 784.0, 0.1), (1047.0, 1047.0, 0.3)],
+        _ => die(line, format!("There's no sound called \"{}\".", name), "use one of: boom, click, coin, hit, jump, laser, lose, pop, win"),
+    };
+    use std::sync::atomic::Ordering::SeqCst;
+    if BUSY.swap(true, SeqCst) {
+        return; // one at a time: the computer's beeper can't mix them
+    }
+    let go = std::thread::Builder::new().spawn(move || {
+        for (from, to, secs) in notes {
+            let steps = if from == to { 1 } else { ((secs / 0.03) as usize).max(2) };
+            for k in 0..steps {
+                let f = from + (to - from) * k as f64 / (steps - 1).max(1) as f64;
+                unsafe { Beep(f as u32, (secs * 1000.0 / steps as f64) as u32); }
+            }
+        }
+        BUSY.store(false, SeqCst);
+    });
+    if go.is_err() {
+        BUSY.store(false, SeqCst);
+    }
 }
 
 // ---- text + file helpers ----
@@ -601,7 +717,7 @@ fn fappend(p: &str, s: &str, line: usize) {
     }
 }
 fn freadlines(p: &str) -> Lst<String> {
-    let s = std::fs::read_to_string(p).unwrap_or_default();
+    let s = read_words(p);
     newlst(s.lines().filter(|l| !l.trim().is_empty()).map(String::from).collect())
 }
 fn tsplit(s: &str, sep: &str) -> Lst<String> {
@@ -655,9 +771,13 @@ fn lpart<T: Clone>(l: &Lst<T>, a: f64, b: f64) -> Lst<T> {
     newlst(v[s..e].to_vec())
 }
 fn tpart(s: &str, a: f64, b: f64) -> String {
-    let c: Vec<char> = s.chars().collect();
-    let (x, y) = crange(c.len(), a, b);
-    c[x..y].iter().collect()
+    // most of the time only the letters up to b matter, so there's no need to count them all
+    let n = if b >= 0.0 && b < s.len() as f64 && letter_at(s, b as usize).is_some() { b.floor() as usize } else { s.chars().count() };
+    let (x, y) = crange(n, a, b);
+    match (letter_at(s, x), letter_at(s, y)) {
+        (Some(p), Some(q)) if p < q => s[p..q].to_string(),
+        _ => String::new(),
+    }
 }
 
 // ---- dictionaries: keys are text, kept in the order they were added ----
@@ -716,6 +836,9 @@ impl<T: Show> Show for Dct<T> {
 }
 
 // ---- more ways to change lists ----
+fn first_of<T: Clone>(l: &Lst<T>, line: usize) -> T {
+    l.borrow().first().cloned().unwrap_or_else(|| die(line, "Nothing in the list fits this check.".to_string(), "say what to use then, after one more comma, like: first_where(players, item.name = who, nobody)"))
+}
 fn ltake<T>(l: &Lst<T>, i: f64, line: usize) -> T {
     let mut v = l.borrow_mut();
     let k = spot(i, v.len(), line, "list");
@@ -802,11 +925,20 @@ impl<T> Th<T> {
 }
 impl<T: Show> Show for Th<T> {
     fn show(&self) -> String {
-        match &self.0 {
-            Some(r) => r.borrow().show(),
-            None => "nothing".to_string(),
+        let Some(r) = &self.0 else { return "nothing".to_string() };
+        // a thing that holds itself would never end
+        let me = std::rc::Rc::as_ptr(r) as *const () as usize;
+        if SHOWING.with(|s| s.borrow().len() > 100 || s.borrow().contains(&me)) {
+            return "...".to_string();
         }
+        SHOWING.with(|s| s.borrow_mut().push(me));
+        let t = r.borrow().show();
+        SHOWING.with(|s| s.borrow_mut().pop());
+        t
     }
+}
+thread_local! {
+    static SHOWING: RefCell<Vec<usize>> = RefCell::new(Vec::new());
 }
 fn mkth<T>(x: T) -> Th<T> {
     Th(Some(std::rc::Rc::new(RefCell::new(x))))
@@ -954,7 +1086,7 @@ fn dbg_stop(line: usize, g: &G, locals: &dyn Fn() -> Vec<(&'static str, String)>
             "" | "n" => { STEP.with(|x| x.set(true)); return; }
             "c" => { STEP.with(|x| x.set(false)); return; }
             "v" => dbg_vars(g, locals),
-            "q" => { flush_out(); std::process::exit(0); }
+            "q" => { last_words(); flush_out(); std::process::exit(0); }
             _ => eprintln!("  Enter = run the next line, v = show variables, c = keep running, q = stop"),
         }
     }
@@ -1067,6 +1199,7 @@ fn spawn_job<F: FnOnce(&mut G) + 'static>(g: &mut G, f: F) {
     let h = std::thread::Builder::new()
         .stack_size(64 << 20)
         .spawn(move || {
+            stack_room(64 << 20);
             let (gp, job) = (gp, job);
             take_turn();
             let g = unsafe { &mut *gp.0 };
@@ -1095,10 +1228,27 @@ thread_local! {
     static CALLS: RefCell<Vec<usize>> = RefCell::new(Vec::new());
     static PROBLEM_LINE: Cell<usize> = Cell::new(0);
 }
+// a function that keeps calling itself fills the computer's memory for calls. This stops it with a message, before the system does without one
+thread_local! {
+    static STACK_END: Cell<usize> = Cell::new(0);
+}
+fn stack_room(size: usize) {
+    let here = 0u8;
+    STACK_END.with(|s| s.set((&here as *const u8 as usize).saturating_sub(size - size / 8)));
+}
+#[cold]
+fn too_deep(line: usize) -> ! {
+    let n = CALLS.with(|c| c.borrow().len());
+    die(line, format!("Your functions called each other {} times without finishing, so I stopped.", n), "a function that calls itself needs a line that stops it, like: if n = 0, return 0")
+}
 struct Cs;
 impl Cs {
     #[inline]
     fn at(line: usize) -> Cs {
+        let here = 0u8;
+        if (&here as *const u8 as usize) < STACK_END.with(|s| s.get()) {
+            too_deep(line);
+        }
         CALLS.with(|c| c.borrow_mut().push(line));
         Cs
     }
@@ -1165,6 +1315,7 @@ fn par_map<T: Send + Clone, R: Send>(g: &mut G, items: Vec<T>, f: impl Fn(&mut G
                 std::thread::Builder::new()
                     .stack_size(64 << 20)
                     .spawn_scoped(s, move || {
+                        stack_room(64 << 20);
                         let g = unsafe { &mut *(gp as *mut G) };
                         let r: Vec<R> = part.into_iter().map(|x| f(g, x)).collect();
                         flush_out();
@@ -1190,6 +1341,24 @@ fn lfill<T: Clone>(n: f64, v: T, line: usize) -> Lst<T> {
     newlst(vec![v; n as usize])
 }
 // ---- small helpers for the shorter ways to write things ----
+fn lcat<T: Clone>(a: &Lst<T>, b: &Lst<T>) -> Lst<T> {
+    let mut v = a.borrow().clone();
+    v.extend(b.borrow().iter().cloned());
+    newlst(v)
+}
+// loop i from 1 to 10 by 2: how many rounds, and the number in each one
+fn span(a: f64, z: f64, by: f64, down: bool, line: usize) -> i64 {
+    if !(by > 0.0) {
+        die(line, format!("A loop can't go in steps of {}.", numtxt(by)), "use a number above 0. To count backwards, write  down to , like: loop i from 10 down to 1");
+    }
+    // a tiny bit extra, because steps like 0.1 aren't exact
+    let n = ((if down { a - z } else { z - a }) / by + 1e-9).floor() + 1.0;
+    if n > 0.0 { n as i64 } else { 0 }
+}
+fn span_at(a: f64, round: f64, by: f64, down: bool) -> f64 {
+    let v = if down { a - (round - 1.0) * by } else { a + (round - 1.0) * by };
+    if (a.fract() == 0.0 && by.fract() == 0.0) || v.abs() > 1e5 { v } else { (v * 1e10).round() / 1e10 }
+}
 fn times_text(t: &str, n: f64) -> String { t.repeat(n.clamp(0.0, 10_000_000.0) as usize) }
 fn lplaces<T>(l: &Lst<T>) -> Lst<f64> { newlst((1..=l.borrow().len()).map(|x| x as f64).collect()) }
 fn lw_pull<T>(l: &Lst<T>, i: f64, line: usize) -> T {

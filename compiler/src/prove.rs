@@ -204,10 +204,10 @@ fn callee(e: &Expr, funs: &HashMap<String, Rc<Fun>>) -> Option<Rc<Fun>> {
 }
 // words whose answer can be different every time
 const CHANGING: &[&str] = &[
-    "ask", "input", "int.input", "random", "pick", "shuffle", "load", "readlines", "now", "seconds", "key", "pressed", "mousex", "mousey", "click", "rightclick", "visitor", "method", "posted", "fetch", "env", "files", "exists", "command", "args", "send", "dig", "dig_all", "json", "header", "visit", "html",
+    "ask", "input", "int.input", "random", "pick", "shuffle", "load", "readlines", "now", "seconds", "key", "pressed", "mousex", "mousey", "click", "rightclick", "visitor", "method", "posted", "fetch", "request", "env", "files", "exists", "command", "args", "send", "dig", "dig_all", "json", "header", "visit", "html",
 ];
 // words that only do something, and don't change any value
-const DOING: &[&str] = &["print", "wait", "clear", "beep", "sound", "save", "append", "show", "window", "color", "circle", "box", "line", "write", "camera", "cube", "ball", "block", "cone", "tube", "spin", "light", "fog"];
+const DOING: &[&str] = &["print", "wait", "clear", "beep", "sound", "effect", "sparks", "triangle", "camera_follow", "camera_off", "save", "append", "show", "window", "color", "circle", "box", "line", "write", "camera", "cube", "ball", "block", "cone", "tube", "spin", "light", "fog"];
 
 fn list_kind(e: E) -> Option<Sort> {
     match e {
@@ -1231,7 +1231,7 @@ impl Pv {
             S::Ui(..) => return self.hard("pages can't be followed", "keep the page outside functions that make promises."),
             S::Put(..) | S::AddAt(..) => return self.hard("I can only follow changes to a list or thing by its own name", "put the inner list or thing in a function of its own."),
             S::SortBy(..) => return self.hard("I can't follow  sort ... by", "use  sort(nums)  on a list of numbers, or keep this outside functions that make promises."),
-            S::Name(n) => return self.hard(format!("I can't follow a named loop yet (`{}`)", n), "use  loop nums  with  item  and  count  here."),
+            S::Name(n) | S::Span(n, _) => return self.hard(format!("I can't follow a named loop yet (`{}`)", n), "use  loop nums  with  item  and  count  here."),
             S::Live(..) | S::Leave(..) => return self.hard("Other people can change shared values at any moment", "keep this outside functions that make promises."),
             S::Skip(_) => return self.hard("I can't follow `skip` in a proof yet", "put the rest of the loop inside an  if  instead."),
             S::Try(..) => return self.hard("I can't follow  try  blocks", "a proven function never has problems, so take out the try."),
@@ -1261,7 +1261,7 @@ impl Pv {
                         }
                     }
                 },
-                S::Try(..) | S::Start(_) | S::WaitAll | S::Ui(..) | S::Import(..) | S::Put(..) | S::AddAt(..) | S::SortBy(..) | S::Name(_) | S::Live(..) | S::Leave(..) => all = true,
+                S::Try(..) | S::Start(_) | S::WaitAll | S::Ui(..) | S::Import(..) | S::Put(..) | S::AddAt(..) | S::SortBy(..) | S::Name(_) | S::Span(..) | S::Live(..) | S::Leave(..) => all = true,
                 _ => {}
             },
             &mut |e, spec| {

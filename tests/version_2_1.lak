@@ -1,0 +1,36 @@
+# What's new in 2.1.
+#   lakerek test tests/version_2_1.lak
+
+function size x = if x > 9 then "big" else "small"
+function sign x = if x < 0 then -1 else if x = 0 then 0 else 1
+
+test "a one-line function can choose"
+  expect size(10) = "big"
+  expect size(3) = "small"
+  expect sign(-7) = -1
+  expect sign(0) = 0
+  expect sign(4) = 1
+end test
+
+test "request says what went wrong"
+  words = ""
+  try
+    words = request("GET", "http://localhost:1/nothing", "", dictionary("apikey", "abc"))
+  if it fails
+    words = problem
+  end try
+  expect words has "I couldn't open"
+  expect not (words has "abc")
+  try
+    words = request("DANCE", "http://localhost:1/", "", dictionary("", ""))
+  if it fails
+    words = problem
+  end try
+  expect words has "isn't a way to ask"
+  try
+    words = request("GET", "file:///C:/secret.txt", "", dictionary("", ""))
+  if it fails
+    words = problem
+  end try
+  expect words has "isn't a web address"
+end test

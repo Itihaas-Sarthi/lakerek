@@ -56,6 +56,8 @@ extern "system" {
 }
 #[link(name = "gdi32")]
 extern "system" {
+    fn SetViewportOrgEx(dc: HW, x: i32, y: i32, old: *mut Pt) -> i32;
+    fn Polygon(dc: HW, p: *const Pt, n: i32) -> i32;
     fn CreateCompatibleDC(dc: HW) -> HW;
     fn CreateCompatibleBitmap(dc: HW, w: i32, h: i32) -> HW;
     fn SelectObject(dc: HW, o: HW) -> HW;
@@ -139,6 +141,7 @@ fn pump() {
     }
     if CLOSED.with(|c| c.get()) {
         flush_out();
+        last_words();
         std::process::exit(0);
     }
 }
@@ -252,6 +255,62 @@ fn w_circle(x: f64, y: f64, r: f64, line: usize) {
         })
     })
 }
+fn w_triangle(a: f64, b: f64, c: f64, d: f64, e: f64, f: f64, line: usize) {
+    let p = [Pt { x: a as i32, y: b as i32 }, Pt { x: c as i32, y: d as i32 }, Pt { x: e as i32, y: f as i32 }];
+    with_win(line, |w| unsafe { paint(w, 1, |dc| { Polygon(dc, p.as_ptr(), 3); }) })
+}
+// camera_follow hero.x hero.y: that spot is in the middle of the window, until the picture is shown or  camera_off
+thread_local! { static VIEW: Cell<(i32, i32)> = Cell::new((0, 0)); }
+fn w_follow(x: f64, y: f64, line: usize) {
+    with_win(line, |w| {
+        let v = ((w.w as f64 / 2.0 - x).round() as i32, (w.h as f64 / 2.0 - y).round() as i32);
+        VIEW.with(|o| o.set(v));
+        unsafe { SetViewportOrgEx(w.mem, v.0, v.1, std::ptr::null_mut()) };
+    })
+}
+fn w_follow_off() {
+    if VIEW.with(|v| v.replace((0, 0))) != (0, 0) {
+        WIN.with(|x| if let Some(w) = x.borrow().as_ref() { unsafe { SetViewportOrgEx(w.mem, 0, 0, std::ptr::null_mut()) }; });
+    }
+}
+// sparks x y orange: a burst of little dots that fly apart and go out by themselves, a bit more every picture
+thread_local! {
+    static SPARKS: RefCell<Vec<([f64; 5], u32)>> = RefCell::new(Vec::new()); // across, down, their speeds, how much is left
+    static SPARK_DICE: Cell<u32> = Cell::new(12345); // its own dice, so  seed  gives the same game as before
+}
+fn w_sparks(x: f64, y: f64, line: usize) {
+    let c = with_win(line, |_| PEN.with(|p| p.get()));
+    let v = VIEW.with(|v| v.get());
+    let (x, y) = (x + v.0 as f64, y + v.1 as f64);
+    let dice = || SPARK_DICE.with(|d| { d.set(d.get().wrapping_mul(1664525).wrapping_add(1013904223)); (d.get() >> 8) as f64 / 16777216.0 });
+    SPARKS.with(|s| {
+        let mut s = s.borrow_mut();
+        for _ in 0..18 {
+            let (turn, fast) = (dice() * 6.2832, 1.0 + dice() * 4.0);
+            s.push(([x, y, turn.cos() * fast, turn.sin() * fast, 0.7 + dice() * 0.3], c));
+        }
+        let extra = s.len().saturating_sub(600);
+        s.drain(..extra);
+    });
+}
+fn draw_sparks(line: usize) {
+    let mut all = SPARKS.with(|s| std::mem::take(&mut *s.borrow_mut()));
+    if all.is_empty() {
+        return;
+    }
+    let was = PEN.with(|p| p.get());
+    for (p, c) in all.iter_mut() {
+        PEN.with(|x| x.set(*c));
+        w_circle(p[0], p[1], 1.0 + p[4] * 3.0, line);
+        p[0] += p[2];
+        p[1] += p[3];
+        p[3] += 0.12;
+        p[4] -= 0.03;
+    }
+    PEN.with(|x| x.set(was));
+    all.retain(|p| p.0[4] > 0.0);
+    SPARKS.with(|s| *s.borrow_mut() = all);
+}
 fn w_box(x: f64, y: f64, bw: f64, bh: f64, line: usize) {
     with_win(line, |w| unsafe {
         paint(w, 1, |dc| {
@@ -276,6 +335,7 @@ fn w_write(x: f64, y: f64, s: String, line: usize) {
     })
 }
 fn w_clear() {
+    w_follow_off();
     let open = WIN.with(|x| {
         if let Some(w) = x.borrow().as_ref() {
             CUBES.with(|c| c.borrow_mut().clear());
@@ -293,6 +353,8 @@ fn w_clear() {
 }
 fn w_show(line: usize) {
     flush_out();
+    w_follow_off();
+    draw_sparks(line);
     with_win(line, |w| unsafe {
         flush3d(w);
         BitBlt(w.dc, 0, 0, w.w, w.h, w.mem, 0, 0, 0x00CC0020);

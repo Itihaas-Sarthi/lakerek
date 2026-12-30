@@ -50,6 +50,8 @@ const KINDS: &[(&str, &str, &str)] = &[
     ("page", "a web page", "title \"My page\"\nclicks = 0\n\npage\n  text \"My page\" big bold\n  text \"You pressed it {clicks} times.\"\n  button \"Press me\"\n    clicks++\n  end button\nend page\n"),
     ("game", "a game in a window", "window 640 400 \"My game\"\nx = 300\nscore = 0\n\nloop\n  clear\n  if pressed left, x -= 5\n  if pressed right, x += 5\n  x = clamp(x, 0, 600)\n  box x 360 40 15 blue\n  write 10 10 \"score: {score}\" white\n  show\nend loop\n"),
     ("server", "a web server", "when get \"/\"\n  return html(\"<h1>It works!</h1>\")\nend when\n\nwhen get \"/hello/{name}\"\n  return \"hi \" + name\nend when\n\nserve 8080\n"),
+    ("cave", "a cave game with levels you draw as text", include_str!("../../examples/treasure.lak")),
+    ("shop", "a little shop with a cart", include_str!("../../examples/little_shop.lak")),
 ];
 pub fn new(name: &str, kind: Option<&str>) -> Result<i32, String> {
     let kind = kind.unwrap_or("program");
@@ -65,8 +67,10 @@ pub fn new(name: &str, kind: Option<&str>) -> Result<i32, String> {
     if dir.exists() {
         return Err(format!("There's already something called \"{}\" here, so I left it alone.\nWhat to do: pick another name.", name));
     }
-    let file = dir.join("main.lak");
-    std::fs::create_dir(dir).and_then(|_| std::fs::write(&file, format!("# {}: {}\n\n{}", name, k.1, k.2))).map_err(|e| format!("I couldn't make {}: {}", file.display(), e))?;
+    // a website's first page is index
+    let file = dir.join(if kind == "shop" { "index.lak" } else { "main.lak" });
+    let text = k.2.replace("#   lakerek run examples/little_shop.lak      Change", "# Change").replace("#   lakerek run examples/treasure.lak      Arrow", "# Arrow");
+    std::fs::create_dir(dir).and_then(|_| std::fs::write(&file, format!("# {}: {}\n\n{}", name, k.1, text))).map_err(|e| format!("I couldn't make {}: {}", file.display(), e))?;
     println!("Made {}\n\nTry it:   lakerek run {}\nOr keep it running while you change it:   lakerek watch {}", file.display(), file.display(), file.display());
     Ok(0)
 }

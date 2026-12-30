@@ -204,16 +204,23 @@ impl<T: Js> Js for Th<T> {
 trait Take: Sized {
     fn take(j: &J) -> Result<Self, String>;
     fn what() -> String;
+    fn blank() -> Option<Self> { None } // when a part isn't there
+}
+thread_local! {
+    static TAKE_SOFT: Cell<bool> = Cell::new(false); // a missing part is fine: it starts blank
 }
 impl Take for f64 {
     fn take(j: &J) -> Result<f64, String> {
         match j {
             J::Num(n) => Ok(*n),
+            J::Str(s) if s.trim().is_empty() && TAKE_SOFT.with(|s| s.get()) => Ok(0.0),
+            J::Str(s) if s.contains(',') && TAKE_SOFT.with(|s| s.get()) && s.trim().split(['.']).next().unwrap().trim_start_matches('-').split(',').enumerate().all(|(i, p)| p.bytes().all(|b| b.is_ascii_digit()) && if i == 0 { (1..=3).contains(&p.len()) } else { (2..=3).contains(&p.len()) }) => s.trim().replace(',', "").parse().map_err(|_| format!("needs to be a number, like 5, but it was {}", jquote(s))),
             J::Str(s) => s.trim().parse::<f64>().ok().filter(|x| x.is_finite()).ok_or_else(|| format!("needs to be a number, like 5, but it was {}", jquote(s))),
             x => Err(format!("needs to be a number, like 5, but it was {}", x.text())),
         }
     }
     fn what() -> String { "a number".into() }
+    fn blank() -> Option<f64> { Some(0.0) }
 }
 impl Take for String {
     fn take(j: &J) -> Result<String, String> {
@@ -224,6 +231,7 @@ impl Take for String {
         }
     }
     fn what() -> String { "some text".into() }
+    fn blank() -> Option<String> { Some(String::new()) }
 }
 impl Take for bool {
     fn take(j: &J) -> Result<bool, String> {
@@ -235,6 +243,7 @@ impl Take for bool {
         }
     }
     fn what() -> String { "true or false".into() }
+    fn blank() -> Option<bool> { Some(false) }
 }
 impl<T: Take> Take for std::rc::Rc<RefCell<Vec<T>>> {
     fn take(j: &J) -> Result<Self, String> {
@@ -242,14 +251,16 @@ impl<T: Take> Take for std::rc::Rc<RefCell<Vec<T>>> {
             J::Arr(v) => {
                 let mut o = Vec::new();
                 for (i, x) in v.iter().enumerate() {
-                    o.push(T::take(x).map_err(|e| format!("has a mistake: number {} {}", i + 1, e))?);
+                    o.push(take_in(x).map_err(|e| format!("has a mistake: number {} {}", i + 1, e))?);
                 }
                 Ok(newlst(o))
             }
+            J::Str(s) if TAKE_SOFT.with(|t| t.get()) && s.trim_start().starts_with('[') && matches!(jparse(s), Some(J::Arr(_))) => Self::take(&jparse(s).unwrap()),
             x => Err(format!("needs to be a list, but it was {}", x.text())),
         }
     }
     fn what() -> String { "a list".into() }
+    fn blank() -> Option<Self> { Some(newlst(Vec::new())) }
 }
 impl<T: Take> Take for Dct<T> {
     fn take(j: &J) -> Result<Self, String> {
@@ -257,23 +268,115 @@ impl<T: Take> Take for Dct<T> {
             J::Obj(v) => {
                 let mut o = Vec::new();
                 for (k, x) in v {
-                    o.push((k.clone(), T::take(x).map_err(|e| format!("has a mistake: \"{}\" {}", k, e))?));
+                    o.push((k.clone(), take_in(x).map_err(|e| format!("has a mistake: \"{}\" {}", k, e))?));
                 }
                 Ok(newdct(o))
             }
+            J::Str(s) if TAKE_SOFT.with(|t| t.get()) && s.trim_start().starts_with('{') && matches!(jparse(s), Some(J::Obj(_))) => Self::take(&jparse(s).unwrap()),
             x => Err(format!("needs to be a dictionary, but it was {}", x.text())),
         }
     }
     fn what() -> String { "a dictionary".into() }
+    fn blank() -> Option<Self> { Some(newdct(Vec::new())) }
 }
 impl<T: Take> Take for Th<T> {
     fn take(j: &J) -> Result<Self, String> { T::take(j).map(mkth) }
     fn what() -> String { T::what() }
 }
+fn take_in<T: Take>(j: &J) -> Result<T, String> {
+    match (j, TAKE_SOFT.with(|s| s.get())) {
+        (J::Null, true) => T::blank().map_or_else(|| T::take(j), Ok),
+        _ => T::take(j),
+    }
+}
+// a part with a ready-made value:  price or 5
+fn part_or<T: Take>(j: &J, name: &str, ready: T) -> Result<T, String> {
+    match j {
+        J::Obj(v) if TAKE_SOFT.with(|s| s.get()) && !v.iter().any(|(k, x)| k.to_lowercase() == name && !matches!(x, J::Null)) => Ok(ready),
+        _ => part_of(j, name),
+    }
+}
+// csv(orders): a list as a spreadsheet, with the names of the parts on top
+fn csv_out(s: &str) -> String {
+    let Some(J::Arr(rows)) = jparse(s) else { return String::new() };
+    let mut heads: Vec<String> = Vec::new();
+    for r in &rows {
+        if let J::Obj(v) = r {
+            v.iter().for_each(|x| if !heads.contains(&x.0) { heads.push(x.0.clone()) });
+        }
+    }
+    let cell = |j: &J| {
+        let t = match j { J::Str(s) => s.clone(), J::Null => String::new(), J::Bool(b) => if *b { "yes".into() } else { "no".into() }, _ => j.text() };
+        // a spreadsheet would run text like  =1+2  as a formula, and that text may come from a stranger
+        let t = if matches!(j, J::Str(_)) && t.starts_with(['=', '+', '-', '@', '\t', '\r']) && !t[1..].chars().all(|c| c.is_ascii_digit() || " .()-".contains(c)) && t.trim().parse::<f64>().is_err() { format!("'{}", t) } else { t };
+        if t.contains(['"', ',', '\n', '\r']) || t.trim() != t { format!("\"{}\"", t.replace('"', "\"\"")) } else { t }
+    };
+    let mut out: Vec<String> = Vec::new();
+    if !heads.is_empty() {
+        out.push(heads.iter().map(|h| cell(&J::Str(h.clone()))).collect::<Vec<_>>().join(","));
+    }
+    for r in &rows {
+        out.push(match r {
+            J::Obj(v) => heads.iter().map(|h| v.iter().find(|x| x.0 == *h).map_or(String::new(), |x| cell(&x.1))).collect::<Vec<_>>().join(","),
+            J::Arr(v) => v.iter().map(cell).collect::<Vec<_>>().join(","),
+            j => cell(j),
+        });
+    }
+    out.join("\n")
+}
+// read_csv(cake, text): a spreadsheet as JSON. Commas, semicolons or tabs between the cells
+fn csv_in(s: &str, parts: &[&str], line: usize) -> String {
+    let s = s.trim_start_matches('\u{feff}');
+    if s.trim().is_empty() {
+        return String::new();
+    }
+    let top = s.lines().find(|l| !l.trim().is_empty()).unwrap_or("");
+    let sep = [',', ';', '\t'].into_iter().rev().max_by_key(|c| top.matches(*c).count()).unwrap_or(',');
+    let (mut rows, mut row, mut cell, mut quoted, mut was) = (Vec::new(), Vec::new(), String::new(), false, false);
+    let mut it = s.chars().peekable();
+    while let Some(c) = it.next() {
+        if quoted {
+            if c != '"' { cell.push(c) } else if it.peek() == Some(&'"') { cell.push('"'); it.next(); } else { quoted = false }
+        } else if c == '"' && cell.trim().is_empty() {
+            cell.clear();
+            quoted = true;
+            was = true;
+        } else if c == sep || c == '\n' {
+            row.push(if was { std::mem::take(&mut cell) } else { std::mem::take(&mut cell).trim().to_string() });
+            was = false;
+            if c == '\n' { rows.push(std::mem::take(&mut row)) }
+        } else if c != '\r' {
+            cell.push(c);
+        }
+    }
+    row.push(if was { cell } else { cell.trim().to_string() });
+    rows.push(row);
+    rows.retain(|r| r.iter().any(|c| !c.is_empty()));
+    let heads: Vec<String> = rows.remove(0).iter().map(|h| h.trim().to_lowercase().replace([' ', '-'], "_")).collect();
+    if !heads.iter().any(|h| parts.contains(&h.as_str())) {
+        die(line, format!("The top line of this spreadsheet doesn't name any of the parts. It says: {}", cut_short(top.trim())), &format!("the first line needs the names: {}", parts.join(",")));
+    }
+    format!("[{}]", rows.iter().map(|r| format!("{{{}}}", heads.iter().zip(r).filter(|x| !x.1.is_empty()).map(|(h, c)| format!("{}:{}", jquote(h), jquote(c.strip_prefix('\'').filter(|x| x.starts_with(['=', '+', '-', '@'])).unwrap_or(c)))).collect::<Vec<_>>().join(","))).collect::<Vec<_>>().join(","))
+}
+// read_things(cake, text)   read_thing(cake, text)
+fn read_as<T: Take>(s: &str, none: J, thing: &str, line: usize) -> T {
+    let j = if s.trim().is_empty() { none } else {
+        jparse(s).unwrap_or_else(|| die(line, format!("This text isn't JSON, so I can't read a {} from it: {}", thing, cut_short(s.trim())), "print the text first, to see what's in it. It starts with [ or {."))
+    };
+    TAKE_SOFT.with(|s| s.set(true));
+    let r = T::take(&j);
+    TAKE_SOFT.with(|s| s.set(false));
+    r.unwrap_or_else(|e| die(line, format!("What was read {}.", cut_short(&e)), "check it with  print , or change the thing's parts so they fit."))
+}
+fn cut_short(s: &str) -> String {
+    if s.chars().count() > 160 { format!("{}...", s.chars().take(160).collect::<String>()) } else { s.to_string() }
+}
 fn part_of<T: Take>(j: &J, name: &str) -> Result<T, String> {
     let J::Obj(v) = j else { return Err(format!("needs to look like {{\"{}\": ...}}, but it was {}", name, j.text())) };
-    match v.iter().find(|(k, _)| k.to_lowercase() == name) {
+    let soft = TAKE_SOFT.with(|s| s.get());
+    match v.iter().find(|(k, x)| k.to_lowercase() == name && !(soft && matches!(x, J::Null))) {
         Some((_, x)) => T::take(x).map_err(|e| format!("has a mistake: \"{}\" {}", name, e)),
+        None if soft && T::blank().is_some() => Ok(T::blank().unwrap()),
         None => Err(format!("is missing \"{}\" ({})", name, T::what())),
     }
 }
@@ -376,6 +479,42 @@ fn web_get(url: &str, data: Option<String>, key: &str, line: usize) -> String {
     let code: u32 = code.trim().parse().unwrap_or(0);
     if code >= 400 {
         let start: String = body.chars().take(200).collect();
+        die(line, format!("{} answered with mistake {}{}", url, code, if start.trim().is_empty() { ".".to_string() } else { format!(": {}", start.trim()) }), "check the address, or put it inside  try ... if it fails.");
+    }
+    body.to_string()
+}
+
+// request("PATCH", url, data, dictionary("apikey", key)): any way of asking, with your own headers. Everything goes in quietly
+fn web_request(method: &str, url: &str, data: &str, heads: &[(String, String)], line: usize) -> String {
+    let (url, method) = (url.trim(), method.trim().to_uppercase());
+    let low = url.to_lowercase();
+    if !(low.starts_with("http://") || low.starts_with("https://")) || url.chars().any(|c| c.is_control()) {
+        die(line, format!("\"{}\" isn't a web address.", url), "web addresses start with https://");
+    }
+    if !["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"].contains(&method.as_str()) {
+        die(line, format!("\"{}\" isn't a way to ask a server.", method), "use GET, POST, PUT, PATCH or DELETE.");
+    }
+    let mut s = format!("url = {}\n", curl_quote(url));
+    s.push_str(&if method == "HEAD" { "head\n".to_string() } else { format!("request = {}\n", curl_quote(&method)) });
+    for (k, v) in heads {
+        s.push_str(&format!("header = {}\n", curl_quote(&format!("{}: {}", k.trim(), v.trim()))));
+    }
+    if !data.is_empty() {
+        if !heads.iter().any(|h| h.0.trim().eq_ignore_ascii_case("content-type")) {
+            s.push_str("header = \"Content-Type: application/json\"\n");
+        }
+        // a line in curl's settings can't have a line break in it, so those are written as \n
+        s.push_str(&format!("data-raw = \"{}\"\n", data.replace('\\', "\\\\").replace('"', "\\\"").replace('\r', "\\r").replace('\n', "\\n")));
+    }
+    let (ok, text, why) = curl_with(&s, &["--proto", "=http,https", "-A", "Lakerek", "-w", "\n%{http_code}"], line);
+    if !ok {
+        let why = why.trim().splitn(2, ") ").last().unwrap_or("").to_string();
+        die(line, format!("I couldn't open {} ({}).", url, why), "check your internet, and the address.");
+    }
+    let (body, code) = text.rsplit_once('\n').unwrap_or((&text, "0"));
+    let code: u32 = code.trim().parse().unwrap_or(0);
+    if code >= 400 {
+        let start: String = body.chars().take(1000).collect();
         die(line, format!("{} answered with mistake {}{}", url, code, if start.trim().is_empty() { ".".to_string() } else { format!(": {}", start.trim()) }), "check the address, or put it inside  try ... if it fails.");
     }
     body.to_string()

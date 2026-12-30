@@ -1,0 +1,113 @@
+# Treasure cave: collect every coin, keep away from the bats, and find the door.
+#   lakerek run examples/treasure.lak      Arrow keys, a controller, or the buttons on a phone.
+# Draw your own cave: # is a wall, o is a coin, D is the door, P is where you start, B is a bat.
+fixed cave = [
+  "##############################",
+  "#P..o....#.......o...#......o#",
+  "#.####.#.#.#####.###.#.#####.#",
+  "#.#..o.#...#...#...#...#.o.#.#",
+  "#.#.####.###.#.###.#####.#.#.#",
+  "#...#..B.....#....o......#...#",
+  "###.#.######.#####.#####.###.#",
+  "#o..#.#..o.#.....#.....#...#.#",
+  "#.###.#.##.#####.#.###.###.#.#",
+  "#...o.#..........B...#..o..#D#",
+  "##############################"
+]
+fixed size = 40
+colours = dictionary("#", "#4a3f55")
+
+thing bat has x, y, dx, dy
+
+saved best = 0
+level = cave
+start_at = map_places(cave, "P", size)[1]
+x = start_at[1] + 8
+y = start_at[2] + 8
+coins = 0
+lives = 3
+ticks = 0
+won = no
+bats = []
+loop spot in map_places(cave, "B", size), add bat(spot[1] + 8, spot[2] + 8, 2, 0) to bats
+
+function wall ax ay = map_hit(cave, ax, ay, 24, 24, size, "#")
+
+function draw_bat b =
+  flap = if ticks % 20 < 10 then 8 else -4
+  triangle b.x + 12 b.y + 12 b.x - 8 b.y + 12 - flap b.x + 4 b.y + 18 purple
+  triangle b.x + 12 b.y + 12 b.x + 32 b.y + 12 - flap b.x + 20 b.y + 18 purple
+  circle b.x + 12 b.y + 13 6 pink
+end function
+
+function move_bat b =
+  if wall(b.x + b.dx, b.y + b.dy)
+    way = pick([1, 2, 3, 4])
+    b.dx = if way = 1 then 2 else if way = 2 then -2 else 0
+    b.dy = if way = 3 then 2 else if way = 4 then -2 else 0
+  else
+    b.x += b.dx
+    b.y += b.dy
+  end if
+end function
+
+function again =
+  level = cave
+  coins = 0
+  lives = 3
+  won = no
+  x = start_at[1] + 8
+  y = start_at[2] + 8
+end function
+
+window 640 440 "Treasure cave"
+music "night"
+
+loop
+  ticks += 1
+  if lives > 0 and not won
+    if pressed left and not wall(x - 4, y), x -= 4
+    if pressed right and not wall(x + 4, y), x += 4
+    if pressed up and not wall(x, y - 4), y -= 4
+    if pressed down and not wall(x, y + 4), y += 4
+
+    here = map_at(level, x + 12, y + 12, size)
+    if here = "o"
+      level = map_change(level, x + 12, y + 12, size, ".")
+      coins += 1
+      if coins > best, best = coins
+      effect "coin"
+      float_text x + 12 y "+1" "yellow"
+    end if
+    if here = "D" and length(map_places(level, "o", size)) = 0
+      won = yes
+      effect "win"
+    end if
+    loop b in bats
+      move_bat(b)
+      if distance(x, y, b.x, b.y) < 20
+        lives -= 1
+        effect "hit"
+        shake 8
+        sparks x + 12 y + 12 red
+        x = start_at[1] + 8
+        y = start_at[2] + 8
+      end if
+    end loop
+  else if tapped enter
+    again()
+  end if
+
+  camera_follow x + 12 y + 12
+  draw_map(level, size, colours)
+  loop spot in map_places(level, "o", size), circle spot[1] + 20 spot[2] + 20 8 yellow
+  loop spot in map_places(level, "D", size), box spot[1] + 6 spot[2] 28 40 brown
+  loop b in bats, draw_bat(b)
+  circle x + 12 y + 12 12 cyan
+  camera_off
+
+  write 12 10 "Coins {coins}   Most ever {best}   Lives {lives}"
+  if won, write 230 160 "You did it!" yellow
+  if lives = 0, write 230 160 "Caught!" red
+  if (won or lives = 0) and game_button(220, 200, 200, 50, "Play again"), again()
+end loop

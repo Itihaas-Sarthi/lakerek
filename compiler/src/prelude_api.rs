@@ -160,6 +160,9 @@ fn api_limit(g: &mut G, most: f64, secs: f64, what: Option<String>, line: usize)
 fn api_share(p: &str, at: &str, not: &str, line: usize) {
     match std::fs::canonicalize(p) {
         Ok(d) if d.is_dir() || !at.trim_matches('/').is_empty() => {
+            if d.is_dir() && std::env::current_dir().and_then(std::fs::canonicalize).map_or(false, |c| c.starts_with(&d)) {
+                say("Careful: this shares the folder your program is in, with everything it saves there.\nWhat to do: put the files for visitors in a folder of their own, like:  share \"site\"\n".to_string());
+            }
             let not = not.split(',').map(|x| x.trim().to_lowercase()).filter(|x| !x.is_empty()).collect();
             SHARED.lock().unwrap().push((d, at.trim_matches('/').to_string(), not))
         }
@@ -175,12 +178,13 @@ fn left_out(name: &str, not: &[String]) -> bool {
         None => n == *x,
     })
 }
-// a file from a shared folder. Never outside it, and never hidden files like .env
+// a file from a shared folder. Never outside it, and never hidden files like .env, the program's own code or its passwords
 fn shared_file(path: &str) -> Option<Out> {
     let rel = path.trim_start_matches('/');
-    if rel.split(['/', '\\']).any(|p| p.starts_with('.') || p.contains(':')) {
+    if rel.split(['/', '\\']).any(|p| p.starts_with(['.', '_']) || p.contains(':')) {
         return None;
     }
+    let mine = |n: &str| { let n = n.trim_end_matches(['.', ' ']).to_lowercase(); n.ends_with(".lak") || n.ends_with("secrets.txt") || n.ends_with("_saved.json") || n.ends_with(".before-fix.txt") };
     (|| {
         let s = SHARED.lock().unwrap();
         for (root, at, not) in s.iter() {
@@ -199,7 +203,7 @@ fn shared_file(path: &str) -> Option<Out> {
                 p = p.join("index.html");
             }
             let Ok(p) = std::fs::canonicalize(&p) else { continue };
-            if p.starts_with(root) && p.is_file() {
+            if p.starts_with(root) && p.is_file() && !mine(&p.to_string_lossy()) {
                 if let Ok(d) = std::fs::read(&p) {
                     return Some(Out { code: 200, kind: String::from(ctype_of(&p.to_string_lossy())), body: d });
                 }
@@ -334,8 +338,8 @@ fn api_visit(g: &mut G, what: &str, data: Option<String>, line: usize) -> String
 
 fn reason(c: u16) -> &'static str {
     match c {
-        200 => "OK", 204 => "No Content", 400 => "Bad Request", 401 => "Unauthorized", 403 => "Forbidden", 404 => "Not Found", 405 => "Method Not Allowed",
-        409 => "Conflict", 411 => "Length Required", 413 => "Content Too Large", 418 => "I'm a teapot", 422 => "Unprocessable Content", 429 => "Too Many Requests",
+        200 => "OK", 204 => "No Content", 206 => "Partial Content", 304 => "Not Modified", 400 => "Bad Request", 401 => "Unauthorized", 403 => "Forbidden", 404 => "Not Found", 405 => "Method Not Allowed",
+        409 => "Conflict", 411 => "Length Required", 413 => "Content Too Large", 416 => "Range Not Satisfiable", 418 => "I'm a teapot", 422 => "Unprocessable Content", 429 => "Too Many Requests",
         431 => "Request Header Fields Too Large", 500 => "Internal Server Error", 501 => "Not Implemented", 503 => "Service Unavailable", _ => "Refused",
     }
 }
@@ -425,7 +429,8 @@ fn api_client(s: std::net::TcpStream, tx: std::sync::mpsc::SyncSender<ApiJob>, e
         let mut cross = String::new();
         let t = std::time::Instant::now();
         let mut shown = String::new();
-        let out = match read_req(&mut rd, &mut w) {
+        let (mut part, mut have, mut plain_get) = (None, None, false);
+        let mut out = match read_req(&mut rd, &mut w) {
             Err(0) => return,
             Err(c) => say_problem(c, reason(c)),
             Ok(r) => {
@@ -433,6 +438,7 @@ fn api_client(s: std::net::TcpStream, tx: std::sync::mpsc::SyncSender<ApiJob>, e
                 head_only = r.method == "HEAD";
                 shown = format!("{} {}", r.method, r.target);
                 let h = |n: &str| r.heads.iter().find(|h| h.0.eq_ignore_ascii_case(n)).map(|h| h.1.clone());
+                (part, have, plain_get) = (h("range").filter(|_| h("if-range").is_none()), h("if-none-match"), r.method == "GET" || head_only);
                 let (host, origin) = (h("host").unwrap_or_default(), h("origin"));
                 // only on this computer: other websites open in the browser can't reach in
                 if !everyone && (!local_name(&host) || origin.as_ref().map_or(false, |o| !local_name(o))) {
@@ -442,7 +448,7 @@ fn api_client(s: std::net::TcpStream, tx: std::sync::mpsc::SyncSender<ApiJob>, e
                         cross = format!("Access-Control-Allow-Origin: {}\r\nVary: Origin\r\n", if everyone { "*" } else { &o });
                     }
                     if r.method == "OPTIONS" {
-                        cross.push_str("Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE\r\nAccess-Control-Allow-Headers: Content-Type, Authorization\r\n");
+                        cross.push_str("Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE\r\nAccess-Control-Allow-Headers: Content-Type, Authorization\r\nAccess-Control-Max-Age: 86400\r\n");
                         Out { code: 204, kind: String::from("text/plain"), body: vec![] }
                     } else {
                         let (rt, rr) = std::sync::mpsc::sync_channel(1);
@@ -460,10 +466,13 @@ fn api_client(s: std::net::TcpStream, tx: std::sync::mpsc::SyncSender<ApiJob>, e
                 }
             }
         };
+        if plain_get && out.code == 200 && !cross.contains("Set-Cookie:") {
+            again(&mut out, &mut cross, part, have);
+        }
         let mut msg = format!(
             "HTTP/1.1 {} {}\r\n{}{}X-Content-Type-Options: nosniff\r\nX-Frame-Options: SAMEORIGIN\r\nReferrer-Policy: strict-origin-when-cross-origin\r\nCache-Control: no-cache\r\nConnection: {}\r\n\r\n",
             out.code, reason(out.code),
-            if out.code == 204 { String::new() } else { format!("Content-Type: {}\r\nContent-Length: {}\r\n", out.kind, out.body.len()) },
+            if out.code == 204 || out.code == 304 { String::new() } else { format!("Content-Type: {}\r\nContent-Length: {}\r\n", out.kind, out.body.len()) },
             cross, if keep { "keep-alive" } else { "close" }
         ).into_bytes();
         if !head_only {
@@ -480,6 +489,41 @@ fn api_client(s: std::net::TcpStream, tx: std::sync::mpsc::SyncSender<ApiJob>, e
         }
     }
 }
+// a browser that already has the same thing doesn't get it twice, and a video player can ask for one piece of a film
+fn again(out: &mut Out, heads: &mut String, part: Option<String>, have: Option<String>) {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    out.body.hash(&mut h);
+    let tag = format!("\"{:016x}\"", h.finish());
+    heads.push_str(&format!("ETag: {}\r\n", tag));
+    if have.map_or(false, |l| l.split(',').any(|x| x.trim().trim_start_matches("W/") == tag)) {
+        out.code = 304;
+        out.body.clear();
+        return;
+    }
+    if !["video/", "audio/", "image/", "application/pdf", "application/zip", "application/octet-stream"].iter().any(|k| out.kind.starts_with(k)) {
+        return;
+    }
+    heads.push_str("Accept-Ranges: bytes\r\n");
+    let Some((a, z)) = part.as_deref().and_then(|p| p.trim().strip_prefix("bytes=")).filter(|p| !p.contains(',')).and_then(|p| p.split_once('-')) else { return };
+    let all = out.body.len();
+    // 0-99  is the first hundred,  100-  is everything after them, and  -100  is the last hundred
+    let (from, to) = match (a.trim().parse::<usize>(), z.trim().parse::<usize>()) {
+        (Ok(f), Ok(t)) if f <= t => (f, t.saturating_add(1).min(all)),
+        (Ok(f), _) if z.trim().is_empty() => (f, all),
+        (_, Ok(n)) if a.trim().is_empty() && n > 0 => (all.saturating_sub(n), all),
+        _ => return,
+    };
+    if from >= all {
+        out.code = 416;
+        out.body.clear();
+        heads.push_str(&format!("Content-Range: bytes */{}\r\n", all));
+        return;
+    }
+    out.code = 206;
+    out.body = out.body[from..to].to_vec();
+    heads.push_str(&format!("Content-Range: bytes {}-{}/{}\r\n", from, to - 1, all));
+}
 // answers visitors, one at a time. Only one that's waiting for the internet lets the next one in
 fn api_work(g: &mut G, rx: &std::sync::Mutex<std::sync::mpsc::Receiver<ApiJob>>, everyone: bool) {
     loop {
@@ -488,6 +532,7 @@ fn api_work(g: &mut G, rx: &std::sync::Mutex<std::sync::mpsc::Receiver<ApiJob>>,
         visit_on();
         take_turn();
         let o = api_answer(g, &r, !everyone);
+        keep(g);
         flush_out();
         // only this website gets its cookies back, and scripts can't read them
         let more: String = GIVEN.with(|g| std::mem::take(&mut *g.borrow_mut())).iter().map(|(n, v, days)| format!("Set-Cookie: {}={}; Path=/; Max-Age={}; HttpOnly; SameSite=Strict{}\r\n", n, v, (days * 86400.0) as u64, if r.heads.iter().any(|h| h.0.eq_ignore_ascii_case("x-forwarded-proto") && h.1 == "https") { "; Secure" } else { "" })).collect();
@@ -525,7 +570,24 @@ fn api_serve(g: &mut G, port: f64, who: &str, line: usize) {
         std::thread::spawn(move || {
             for s in l.incoming().flatten() {
                 use std::sync::atomic::Ordering::SeqCst;
+                // one visitor can't take every place and keep the others out
+                static HERE: std::sync::Mutex<Vec<(std::net::IpAddr, usize)>> = std::sync::Mutex::new(Vec::new());
+                let ip = s.peer_addr().map(|a| a.ip()).ok().filter(|i| !i.is_loopback());
+                if let Some(ip) = ip {
+                    let mut all = HERE.lock().unwrap_or_else(|e| e.into_inner());
+                    match all.iter_mut().find(|x| x.0 == ip) {
+                        Some(x) if x.1 >= 100 => continue,
+                        Some(x) => x.1 += 1,
+                        None => all.push((ip, 1)),
+                    }
+                }
+                let left = move || if let Some(ip) = ip {
+                    let mut all = HERE.lock().unwrap_or_else(|e| e.into_inner());
+                    all.iter_mut().filter(|x| x.0 == ip).for_each(|x| x.1 -= 1);
+                    all.retain(|x| x.1 > 0);
+                };
                 if API_CONNS.load(SeqCst) >= 500 {
+                    left();
                     continue; // too busy: drop it
                 }
                 API_CONNS.fetch_add(1, SeqCst);
@@ -533,8 +595,10 @@ fn api_serve(g: &mut G, port: f64, who: &str, line: usize) {
                 let ok = std::thread::Builder::new().stack_size(256 * 1024).spawn(move || {
                     api_client(s, tx, everyone, log);
                     API_CONNS.fetch_sub(1, SeqCst);
+                    left();
                 });
                 if ok.is_err() {
+                    left();
                     API_CONNS.fetch_sub(1, SeqCst);
                 }
             }
@@ -548,6 +612,7 @@ fn api_serve(g: &mut G, port: f64, who: &str, line: usize) {
         let gp = SendBox(g as *mut G);
         let rx = rx.clone();
         let _ = std::thread::Builder::new().stack_size(64 << 20).spawn(move || {
+            stack_room(64 << 20);
             let gp = gp;
             let g = unsafe { &mut *gp.0 };
             api_work(g, &rx, everyone);

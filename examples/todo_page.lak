@@ -26,13 +26,8 @@ end
 # a function can be a piece of the page
 function job_row j =
   row
-    if j.done
-      text "Done: {j.name}" gray
-    else
-      text "{j.name}" bold
-    end
+    checkbox j.done j.name
     text "{j.stars} stars" small
-    button "Switch", j.done = not j.done
     button "Remove" red
       remove j from jobs
     end

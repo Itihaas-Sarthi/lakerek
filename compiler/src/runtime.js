@@ -62,6 +62,8 @@ async function $waitJobs() {
   if ($halt) throw $HALT;
 }
 
+// quit(): the program is done, and nothing after this happens
+function quit() { flushOut(); $halt = true; throw $HALT; }
 async function tick() {
   if ($halt) throw $HALT;
   $n = 2000;
@@ -112,17 +114,19 @@ function numtxt(x) {
   if (isFinite(x) && Number.isInteger(x) && Math.abs(x) < 1e15) return String(x);
   if (x === Infinity) return "inf";
   if (x === -Infinity) return "-inf";
-  return String(x);
+  const t = String(x), e = t.indexOf("e");
+  if (e < 0) return t;
+  if (Math.abs(x) >= 1) return t.replace("e+", "e");
+  // 1e-7 is 0.0000001, the same as in an exe
+  const far = -Number(t.slice(e + 1)), minus = t[0] === "-";
+  return far > 12 ? t : (minus ? "-0." : "0.") + "0".repeat(far - 1) + t.slice(minus ? 1 : 0, e).replace(".", "");
 }
 function booltxt(b) { return b ? "true" : "false"; }
-const NUM_RE = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$|^[+-]?(inf|infinity|nan)$/i;
+const NUM_RE = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
 function tonum(s, line) {
-  const t = s.trim();
-  if (!NUM_RE.test(t)) die(line, "\"" + s + "\" is not a number.", "make sure it's a number, like 42. If someone typed it, type digits only.");
-  const l = t.toLowerCase().replace(/^[+-]/, "");
-  if (l === "nan") return NaN;
-  if (l.startsWith("inf")) return t[0] === "-" ? -Infinity : Infinity;
-  return parseFloat(t);
+  if (isnum(s)) return parseFloat(s.trim());
+  if (s.includes(",") && isnum(s.replace(/,/g, ""))) die(line, "\"" + s + "\" has a comma in it, so I can't read it as a number.", "write it without commas, or take them out first:  number(replace(answer, \",\", \"\"))");
+  die(line, "\"" + s + "\" is not a number.", "make sure it's a number, like 42. If someone typed it, type digits only.");
 }
 function isnum(s) { const t = s.trim(); return NUM_RE.test(t) && isFinite(parseFloat(t)); }
 function div(a, b, line) {
@@ -225,6 +229,22 @@ async function web_get(url, data, line, key) {
   if (!r.ok) die(line, url + " answered with mistake " + r.status + (t.trim() ? ": " + t.trim().slice(0, 200) : "."), "check the address, or put it inside  try ... if it fails.");
   return t;
 }
+// request("PATCH", url, data, dictionary("apikey", key)): any way of asking, with your own headers
+async function web_request(method, url, data, heads, line) {
+  let r, t = "";
+  flushOut();
+  const how = { method: method.trim().toUpperCase(), headers: Object.fromEntries(heads), signal: AbortSignal.timeout(30000) };
+  if (data !== "") { how.body = data; if (![...heads.keys()].some(k => k.toLowerCase() === "content-type")) how.headers["Content-Type"] = "application/json"; }
+  if (!["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"].includes(how.method)) die(line, "\"" + method + "\" isn't a way to ask a server.", "use GET, POST, PUT, PATCH or DELETE.");
+  if (/^[a-z][a-z0-9+.-]*:/i.test(url.trim()) && !/^https?:/i.test(url.trim())) die(line, "\"" + url + "\" isn't a web address.", "it starts with http:// or https://");
+  try {
+    await $letIn(async () => { r = await fetch(url.trim(), how); t = await r.text(); });
+  } catch (e) { die(line, "I couldn't open " + url + ".", "check your internet and the address. Some websites don't let other pages read them."); }
+  $last = performance.now();
+  if (!r.ok) { let why = null; try { why = JSON.parse(t).problem; } catch (e) { } if (typeof why === "string" && why) die(line, why, "that's the answer from " + url + ". Put it inside  try ... if it fails  to show it nicely."); }
+  if (!r.ok) die(line, url + " answered with mistake " + r.status + (t.trim() ? ": " + t.trim().slice(0, 1000) : "."), "check the address, or put it inside  try ... if it fails.");
+  return t;
+}
 function file_exists(p) { return localStorage.getItem(FKEY + p) !== null; }
 function rround(x) { return x < 0 ? -Math.round(-x) : Math.round(x); }
 function rnd(a, b) {
@@ -232,7 +252,13 @@ function rnd(a, b) {
   if (hi <= lo) return lo;
   return lo + Math.floor(Math.random() * (hi - lo + 1));
 }
-function tlen(s) { let n = 0; for (const _ of s) n++; return n; }
+// the letters of some text. Emoji are two pieces in JavaScript, so text that has them is taken apart once and kept for next time
+let $said = "", $letters = "";
+function letters(s) {
+  if (s !== $said) { $said = s; $letters = /[\ud800-\udfff]/.test(s) ? Array.from(s) : s; }
+  return $letters;
+}
+function tlen(s) { return letters(s).length; }
 function thas(a, b) { return a.includes(b); }
 function tsplit(s, sep) { return sep === "" ? Array.from(s) : s.split(sep); }
 function treplace(s, a, b) { return a === "" ? s : s.split(a).join(b); }
@@ -309,6 +335,7 @@ function signed_ok(m, key, mark, line) {
 function now_txt() { return new Date().toISOString().slice(0, 19).replace("T", " ") + " UTC"; }
 
 // ---- lists ----
+const $showing = [];
 function show1(x) {
   if (typeof x === "number") return numtxt(x);
   if (typeof x === "boolean") return booltxt(x);
@@ -316,7 +343,13 @@ function show1(x) {
   if (x === null || x === undefined) return "nothing";
   if (Array.isArray(x)) return ltxt(x);
   if (x instanceof Map) return dtxt(x);
-  if (x.$t) return x.$t + "(" + Object.keys(x).filter(k => k !== "$t").map(k => k.slice(2) + ": " + show1(x[k])).join(", ") + ")";
+  if (x.$t) {
+    // a thing that holds itself would never end
+    if ($showing.length > 100 || $showing.includes(x)) return "...";
+    $showing.push(x);
+    try { return x.$t + "(" + Object.keys(x).filter(k => k !== "$t").map(k => k.slice(2) + ": " + show1(x[k])).join(", ") + ")"; }
+    finally { $showing.pop(); }
+  }
   return String(x);
 }
 function lsort(l) { l.sort((a, b) => a < b ? -1 : a > b ? 1 : 0); }
@@ -328,6 +361,11 @@ function crange(n, a, b) {
   return a > b ? [0, 0] : [a - 1, b];
 }
 // ---- small helpers for the shorter ways to write things ----
+function $firstOf(l, line, other) {
+  if (l.length) return l[0];
+  if (other === undefined) die(line, "Nothing in the list fits this check.", "say what to use then, after one more comma, like: first_where(players, item.name = who, nobody)");
+  return other;
+}
 // passwords, slow on purpose: 6 rounds of 100,000, each starting from the last one's answer
 async function $slow(p, salt, rounds) {
   const te = new TextEncoder();
@@ -341,6 +379,15 @@ async function $slow(p, salt, rounds) {
 async function stretch(p, salt, line) {
   if (!globalThis.crypto || !crypto.subtle) die(line, "`stretch` only works on a safe address.", "open the page with https://  or on this computer with http://localhost");
   return $slow(p, salt, 6);
+}
+// loop i from 1 to 10 by 2: how many rounds, and the number in each one
+function span(a, z, by, down, line) {
+  if (!(by > 0)) die(line, "A loop can't go in steps of " + numtxt(by) + ".", "use a number above 0. To count backwards, write  down to , like: loop i from 10 down to 1");
+  return Math.floor((down ? a - z : z - a) / by + 1e-9) + 1;
+}
+function span_at(a, round, by, down) {
+  const v = down ? a - (round - 1) * by : a + (round - 1) * by;
+  return Number.isInteger(a) && Number.isInteger(by) || Math.abs(v) > 1e5 ? v : rround(v * 1e10) / 1e10;
 }
 function times_text(t, n) { return t.repeat(Math.max(0, Math.min(1e7, Math.floor(n)))); }
 function lplaces(l) { return l.map((_, i) => i + 1); }
@@ -373,7 +420,7 @@ function lw_show(t, look) {
   return fixed(x, Number(look));
 }
 function lpart(l, a, b) { const [s, e] = crange(l.length, a, b); return l.slice(s, e); }
-function tpart(t, a, b) { const c = Array.from(t); const [x, y] = crange(c.length, a, b); return c.slice(x, y).join(""); }
+function tpart(t, a, b) { const c = letters(t), [x, y] = crange(c.length, a, b), p = c.slice(x, y); return typeof p === "string" ? p : p.join(""); }
 
 // ---- dictionaries ----
 function dget(d, k, line) {
@@ -391,11 +438,13 @@ function thf(o, line) {
   if (!o) die(line, "This thing was never made.", "make it first, like: p = player(\"Sam\", 100)");
   return o;
 }
-function problemText(e) { return e instanceof LakErr ? e.message : String(e && e.message || e || "something went wrong"); }
+const $deep = e => e instanceof RangeError && /call stack|recursion/i.test(e.message);
+function problemText(e) { return $deep(e) ? "Your functions called each other too many times without finishing, so I stopped." : e instanceof LakErr ? e.message : String(e && e.message || e || "something went wrong"); }
 function ltxt(l) { return "[" + l.map(show1).join(", ") + "]"; }
 function spot(i, n, line, what) {
   if (!Number.isInteger(i) || i < 1 || i > n) {
     if (n === 0) die(line, "This " + what + " is empty, so there's no number " + numtxt(i) + ".", "put something in it first.");
+    if (i === 0) die(line, "There's no number 0 in this " + what + ": Lakerek counts from 1.", "the first one is number 1.");
     die(line, "This " + what + " has " + n + " thing" + (n === 1 ? "" : "s") + ", so there's no number " + numtxt(i) + ".", "use a whole number from 1 up to " + n + ".");
   }
   return i - 1;
@@ -429,7 +478,7 @@ function lpick(l, line) {
   if (!l.length) die(line, "You can't pick from an empty list.", "add something to it first, like: add \"Sam\" to names");
   return l[rnd(0, l.length - 1)];
 }
-function tget(s, i, line) { const c = Array.from(s); return c[spot(i, c.length, line, "text")]; }
+function tget(s, i, line) { const c = letters(s); return c[spot(i, c.length, line, "text")]; }
 
 // ---- files: kept in the browser's storage ----
 const FKEY = "lakerek:" + (globalThis.$SITE ? "" : location.pathname) + ":"; // the pages of one website share what they save
@@ -440,6 +489,104 @@ function fsave(p, s, line) {
 function fload(p) { return (localStorage.getItem(FKEY + p) || "").replace(/[\r\n]+$/, ""); }
 function fappend(p, s, line) { fsave(p, (localStorage.getItem(FKEY + p) || "") + s + "\n", line); }
 function freadlines(p) { return (localStorage.getItem(FKEY + p) || "").split(/\r?\n/).filter(l => l.trim() !== ""); }
+
+// ---- saved best = 0: a variable that's still there the next time ----
+const $sv = new Map(); // name -> where it is, its kind, and what's in the storage now
+// JSON as a value of this kind. A part that isn't there gets its ready-made value, or starts blank
+function $fit(k, j) {
+  const t = k[0], isText = typeof j === "string", low = isText ? j.toLowerCase() : "";
+  const no = m => { throw Error(m + ", but it was " + tojson($likeJson(j))); };
+  const inside = (where, f) => { try { return f(); } catch (e) { e.message = "has a mistake: " + where + " " + e.message; throw e; } };
+  if (j === null && t !== "t") return $blank(t);
+  if (t === "n") {
+    if (typeof j === "number") return j;
+    if (isText && !j.trim()) return 0;
+    if (isText && /^-?\d{1,3}(,\d{2,3})+(\.\d+)?$/.test(j.trim())) return +j.replace(/,/g, "");
+    return isText && /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(j.trim()) && Number.isFinite(+j) ? +j : no("needs to be a number, like 5");
+  }
+  if (t === "s") return typeof j === "object" ? no("needs to be text") : typeof j === "number" ? numtxt(j) : String(j);
+  if (t === "b") return typeof j === "boolean" ? j : !isText ? no("needs to be true or false") : /^(true|yes|on|1)$/.test(low) ? true : /^(false|no|off|0|)$/.test(low) ? false : no("needs to be true or false");
+  if (isText && (t === "l" && /^\s*\[/.test(j) || t === "d" && /^\s*\{/.test(j))) { let x; try { x = JSON.parse(j); } catch (e) { } if (x) return $fit(k, x); }
+  if (t === "l") return Array.isArray(j) ? j.map((x, i) => inside("number " + (i + 1), () => $fit(k[1], x))) : no("needs to be a list");
+  const obj = j !== null && typeof j === "object" && !Array.isArray(j);
+  if (t === "d") return obj ? new Map(Object.entries(j).map(([n, x]) => [n, inside(JSON.stringify(n), () => $fit(k[1], x))])) : no("needs to be a dictionary");
+  const [name, parts] = $THINGS[k[1]], o = { $t: name };
+  if (!obj) no("needs to look like {\"" + parts[0][0] + "\": ...}");
+  for (const [p, id, kind, ready] of parts) {
+    const at = Object.keys(j).find(x => x.toLowerCase() === p && j[x] !== null);
+    if (at === undefined && kind[0] === "t") throw Error("is missing \"" + p + "\" (a " + $THINGS[kind[1]][0] + " with " + $THINGS[kind[1]][1].map(x => x[0]).join(", ") + ")");
+    o["f_" + id] = at === undefined ? ready === undefined ? $blank(kind[0]) : ready : inside("\"" + p + "\"", () => $fit(kind, j[at]));
+  }
+  return o;
+}
+const $blank = t => ({ n: 0, s: "", b: false, l: [], d: new Map() })[t];
+const $likeJson = j => Array.isArray(j) ? j.map($likeJson) : j && typeof j === "object" ? new Map(Object.entries(j).map(([k, x]) => [k, $likeJson(x)])) : j;
+// csv(orders): a list as a spreadsheet, with the names of the parts on top
+function $csvOut(list) {
+  const rows = list.map(x => JSON.parse(tojson(x))), obj = r => r !== null && typeof r === "object" && !Array.isArray(r);
+  const heads = [...new Set(list.flatMap((x, i) => x instanceof Map ? [...x.keys()] : obj(rows[i]) ? Object.keys(rows[i]) : []))];
+  const cell = j => {
+    let t = typeof j === "string" ? j : j === null || j === undefined ? "" : typeof j === "boolean" ? (j ? "yes" : "no") : typeof j === "number" ? numtxt(j) : JSON.stringify(j);
+    // a spreadsheet would run text like  =1+2  as a formula, and that text may come from a stranger
+    if (typeof j === "string" && /^[=+\-@\t\r]/.test(t) && !/^.[\d .()-]*$/.test(t) && !isnum(t)) t = "'" + t;
+    return /[",\n\r]/.test(t) || t.trim() !== t ? '"' + t.replace(/"/g, '""') + '"' : t;
+  };
+  return [...(heads.length ? [heads.map(cell).join(",")] : []), ...rows.map(r => obj(r) ? heads.map(h => cell(r[h])).join(",") : Array.isArray(r) ? r.map(cell).join(",") : cell(r))].join("\n");
+}
+// read_csv(cake, text): a spreadsheet as JSON. Commas, semicolons or tabs between the cells
+function $csvIn(s, parts, line) {
+  s = s.replace(/^\ufeff+/, "");
+  if (!s.trim()) return "";
+  const top = s.split(/\r?\n/).find(l => l.trim()), many = c => top.split(c).length;
+  const sep = [",", ";", "\t"].reduce((a, b) => many(b) > many(a) ? b : a);
+  let rows = [], row = [], cell = "", quoted = false, was = false;
+  const put = () => { row.push(was ? cell : cell.trim()); cell = ""; was = false; };
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (quoted) { if (c !== '"') cell += c; else if (s[i + 1] === '"') { cell += '"'; i++; } else quoted = false; }
+    else if (c === '"' && !cell.trim()) { cell = ""; quoted = was = true; }
+    else if (c === sep || c === "\n") { put(); if (c === "\n") { rows.push(row); row = []; } }
+    else if (c !== "\r") cell += c;
+  }
+  put(); rows.push(row);
+  rows = rows.filter(r => r.some(c => c !== ""));
+  const heads = rows.shift().map(h => h.trim().toLowerCase().replace(/[ -]/g, "_"));
+  if (!heads.some(h => parts.includes(h))) die(line, "The top line of this spreadsheet doesn't name any of the parts. It says: " + ([...top.trim()].length > 160 ? [...top.trim()].slice(0, 160).join("") + "..." : top.trim()), "the first line needs the names: " + parts.join(","));
+  return JSON.stringify(rows.map(r => Object.fromEntries(heads.map((h, i) => [h, r[i]]).filter(x => x[1]).map(([h, c]) => [h, /^'[=+\-@]/.test(c) ? c.slice(1) : c]))));
+}
+// read_things(cake, text)   read_thing(cake, text)
+function $readAs(s, kind, thing, line) {
+  const cut = s => [...s].length > 160 ? [...s].slice(0, 160).join("") + "..." : s;
+  let j = kind[0] === "l" ? [] : {};
+  if (s.trim()) try { j = JSON.parse(s); } catch (e) { die(line, "This text isn't JSON, so I can't read a " + thing + " from it: " + cut(s.trim()), "print the text first, to see what's in it. It starts with [ or {."); }
+  try { return $fit(kind, j); } catch (e) { die(line, "What was read " + cut(e.message) + ".", "check it with  print , or change the thing's parts so they fit."); }
+}
+function $saved(n, at, kind) {
+  const s = { at, kind, was: "" };
+  try { s.was = fload("saved " + n); } catch (e) { }
+  $sv.set(n, s);
+  $svLoad(s);
+  if ($sv.size > 1 || typeof document === "undefined") return;
+  setInterval($keep, 1000);
+  addEventListener("pagehide", $keep);
+  document.addEventListener("visibilitychange", $keep);
+  // the same thing changed in another tab: go on from there, so neither one is lost
+  addEventListener("storage", e => {
+    for (const [n, s] of $sv) if (e.key === FKEY + "saved " + n && e.newValue !== null) { s.was = e.newValue; $svLoad(s); if ($page) $draw(); }
+  });
+}
+function $svLoad(s) {
+  try { if (s.was !== "") g[s.at] = $fit(s.kind, JSON.parse(s.was)); }
+  catch (e) { s.was = tojson(g[s.at]); } // it doesn't fit any more. It stays in the storage until this program changes its own
+}
+function $keep() {
+  for (const [n, s] of $sv) {
+    const now = tojson(g[s.at]);
+    if (now === s.was) continue;
+    s.was = now;
+    try { fsave("saved " + n, now, 0); } catch (e) { console.warn("Lakerek couldn't save " + n + ": the browser's storage may be full or turned off."); }
+  }
+}
 
 // ---- sounds ----
 let $ac = null;
@@ -466,6 +613,34 @@ async function sound(freq, secs) {
   $last = performance.now();
 }
 function beep() { return sound(880, 0.15); }
+// short sounds that play while the game goes on: notes as [from, to, seconds]
+const $effects = {
+  boom: [[220, 40, 0.4]], click: [[800, 800, 0.03]], coin: [[988, 988, 0.07], [1319, 1319, 0.2]], hit: [[300, 120, 0.12]], jump: [[250, 600, 0.15]],
+  laser: [[900, 200, 0.14]], lose: [[392, 392, 0.14], [330, 330, 0.14], [262, 262, 0.14], [196, 196, 0.35]], pop: [[500, 900, 0.06]],
+  win: [[523, 523, 0.1], [659, 659, 0.1], [784, 784, 0.1], [1047, 1047, 0.3]],
+};
+let $playing = 0;
+function effect(name, line) {
+  const n = name.trim().toLowerCase(), notes = Object.hasOwn($effects, n) ? $effects[n] : null;
+  if (!notes) die(line, "There's no sound called \"" + name + "\".", "use one of: " + Object.keys($effects).sort().join(", "));
+  const ac = audio();
+  if (!ac || ac.state !== "running" || $playing > 11) return; // a browser stays quiet until the first click or key
+  let at = ac.currentTime;
+  for (const [from, to, secs] of notes) {
+    const o = ac.createOscillator(), gn = ac.createGain();
+    o.type = n === "boom" || n === "hit" ? "sawtooth" : n === "laser" ? "square" : "triangle";
+    o.frequency.setValueAtTime(from, at);
+    if (from !== to) o.frequency.exponentialRampToValueAtTime(to, at + secs);
+    gn.gain.setValueAtTime(n === "laser" ? 0.06 : 0.14, at);
+    gn.gain.exponentialRampToValueAtTime(0.001, at + secs + 0.04);
+    o.connect(gn).connect(ac.destination);
+    $playing++;
+    o.onended = () => { $playing--; };
+    o.start(at);
+    o.stop(at + secs + 0.05);
+    at += secs;
+  }
+}
 
 // ---- game window: a canvas ----
 const $canvas = document.getElementById("lak-canvas");
@@ -510,6 +685,7 @@ function $inputs() {
   window.addEventListener("keydown", e => {
     if (e.target && e.target.tagName === "INPUT") return;
     audio();
+    if ($padOn && e.isTrusted) $padShow(false); // there's a keyboard after all
     const k = key(e);
     KEYS.add(k);
     if (!e.repeat || k === "backspace") $taps.add(k);
@@ -517,14 +693,33 @@ function $inputs() {
     if (["left", "right", "up", "down", "space"].includes(k) || $big && (["tab", "alt", "backspace", "/", "'"].includes(k) || e.ctrlKey && /^[adsefqzr]$/.test(k))) e.preventDefault();
   });
   window.addEventListener("keyup", e => KEYS.delete(key(e)));
-  window.addEventListener("blur", () => { KEYS.clear(); $lb = $rb = false; });
+  window.addEventListener("blur", () => { KEYS.clear(); $latched.clear(); $lb = $rb = false; });
   const pos = e => {
     const r = $canvas.getBoundingClientRect();
     $mx = (e.clientX - r.left) * ($W / r.width);
     $my = (e.clientY - r.top) * ($H / r.height);
   };
-  $canvas.addEventListener("pointermove", pos);
+  // on a phone, a game that holds the mouse: drag to look, tap to click, keep a finger still to hold the button down
+  let look = null;
+  const done = () => { if (look) { clearTimeout(look.slow); $lb = false; look = null; } };
+  $canvas.addEventListener("pointermove", e => {
+    if (look && e.pointerId === look.id) {
+      const x = e.clientX - look.x, y = e.clientY - look.y;
+      look.far += Math.hypot(x, y); look.x = e.clientX; look.y = e.clientY;
+      if (look.far > 10 && !look.held) clearTimeout(look.slow);
+      $dx += x * 2; $dy += y * 2;
+    } else if (!$grabTouch) pos(e);
+  });
+  window.addEventListener("pointerup", e => { if (look && e.pointerId === look.id) { if (!look.held && look.far <= 10) $taps.add("click"); done(); } });
+  window.addEventListener("pointercancel", e => { if (look && e.pointerId === look.id) done(); });
+  $padShow(!!window.matchMedia && matchMedia("(pointer: coarse)").matches);
+  window.addEventListener("pointerdown", e => { if (e.pointerType === "touch" && !$padOn) $padShow(true); });
   $canvas.addEventListener("pointerdown", e => {
+    if ($grabTouch && e.pointerType === "touch") {
+      audio(); e.preventDefault();
+      if (!look) { look = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0, held: false }; look.slow = setTimeout(() => { if (look) { look.held = $lb = true; $taps.add("click"); } }, 280); }
+      return;
+    }
     pos(e); audio(); $canvas.focus();
     if (e.button === 2) $rb = true; else if (e.button === 0) $lb = true;
     $taps.add($clicks[e.button] || "");
@@ -554,6 +749,45 @@ function w_circle(x, y, r, line) {
   $ctx.fillStyle = css();
   $ctx.beginPath(); $ctx.arc(x, y, Math.max(0, r), 0, Math.PI * 2); $ctx.fill();
 }
+function w_triangle(a, b, c, d, e, f, line) {
+  needWin(line); flush3d();
+  $ctx.fillStyle = css();
+  $ctx.beginPath(); $ctx.moveTo(a, b); $ctx.lineTo(c, d); $ctx.lineTo(e, f); $ctx.closePath(); $ctx.fill();
+}
+// camera_follow hero.x hero.y: that spot is in the middle of the window, until the picture is shown or  camera_off
+let $vx = 0, $vy = 0;
+function w_follow(x, y, line) {
+  needWin(line); flush3d(); w_follow_off();
+  $vx = Math.round($W / 2 - x); $vy = Math.round($H / 2 - y);
+  $ctx.translate($vx, $vy);
+}
+function w_follow_off() { if ($vx || $vy) { $ctx.translate(-$vx, -$vy); $vx = $vy = 0; } }
+// sparks x y orange: a burst of little dots that fly apart and go out by themselves, a bit more every picture
+let $sparks = [];
+function w_sparks(x, y, line) {
+  needWin(line);
+  for (let k = 0; k < 18; k++) {
+    const turn = Math.random() * 6.2832, fast = 1 + Math.random() * 4;
+    $sparks.push([x + $vx, y + $vy, Math.cos(turn) * fast, Math.sin(turn) * fast, 0.7 + Math.random() * 0.3, css()]);
+  }
+  if ($sparks.length > 600) $sparks.splice(0, $sparks.length - 600);
+}
+function $drawSparks() {
+  flush3d();
+  const solid = $ctx.globalAlpha;
+  for (const p of $sparks) {
+    $ctx.fillStyle = p[5];
+    $ctx.globalAlpha = solid * Math.min(1, p[4] * 1.6);
+    if (p[6]) { // float_text
+      $ctx.save(); $ctx.font = "bold 22px system-ui, sans-serif"; $ctx.textAlign = "center"; $ctx.fillText(p[6], p[0], p[1]); $ctx.restore();
+      p[1] -= 0.9; p[4] -= 0.018; continue;
+    }
+    $ctx.beginPath(); $ctx.arc(p[0], p[1], 1 + p[4] * 3, 0, Math.PI * 2); $ctx.fill();
+    p[0] += p[2]; p[1] += p[3]; p[3] += 0.12; p[4] -= 0.03;
+  }
+  $ctx.globalAlpha = solid;
+  $sparks = $sparks.filter(p => p[4] > 0);
+}
 function w_box(x, y, w, h, line) { needWin(line); flush3d(); $ctx.fillStyle = css(); $ctx.fillRect(x, y, w, h); }
 function w_line(x1, y1, x2, y2, line) {
   needWin(line); flush3d();
@@ -563,6 +797,7 @@ function w_line(x1, y1, x2, y2, line) {
 function w_write(x, y, s, line) { needWin(line); flush3d(); $ctx.fillStyle = css(); $ctx.fillText(s, x, y); }
 function w_clear() {
   if (!$ctx) { term_clear(); return; }
+  w_follow_off();
   CUBES.length = SHAPES.length = 0; $spin = [0, 0];
   $ctx.fillStyle = "#000";
   $ctx.fillRect(0, 0, $W, $H);
@@ -570,8 +805,12 @@ function w_clear() {
 async function w_show(line) {
   flushOut();
   needWin(line);
+  w_follow_off();
+  if ($sparks.length) $drawSparks();
+  $stick();
   flush3d();
   $newTurn();
+  if ($padNew) $padDraw();
   if ($big) { // a big game counts real time itself, so it can use every picture the screen can show
     const at = await new Promise(r => requestAnimationFrame(r));
     if ($picAt) $picGap = Math.max(at - $picAt, 0) / 1000;
@@ -596,12 +835,146 @@ function w_key(name, line) {
   if (!(KEYNAMES.includes(n) || /^[a-z0-9]$/.test(n))) die(line, "I don't know the key \"" + name + "\".", "use a letter like \"a\", a digit, or: left, right, up, down, space, enter, escape, shift, tab, ctrl, alt, backspace");
   if (n === "esc") n = "escape";
   needWin(line);
+  $padSee(n, line);
   return KEYS.has(n);
 }
 function w_mousex(line) { needWin(line); return Math.floor($mx); }
 function w_mousey(line) { needWin(line); return Math.floor($my); }
 function w_click(line) { needWin(line); return $lb; }
-function w_rclick(line) { needWin(line); return $rb; }
+function w_rclick(line) { needWin(line); $padSee("rightclick", line); return $rb; }
+
+// ---- a game on a phone: buttons on the screen for the keys the game asks about ----
+const $padKeys = new Map(); // key -> the lines that ask for it
+const $padHeld = new Map(); // finger -> what it's on, and the keys it holds down
+let $padOn = false, $padNew = false, $padEl = null, $grabs = false, $grabTouch = false;
+function $padSee(k, line) {
+  let l = $padKeys.get(k);
+  if (!l) $padKeys.set(k, l = new Set());
+  if (!l.has(line)) { l.add(line); $padNew = true; }
+}
+function $padShow(on) { $padOn = on; $padNew = true; if (!on) $grabTouch = false; if (!on && $padEl) $padDraw(); }
+function $padDraw() {
+  $padNew = false;
+  if (!$padEl) {
+    if (!$padOn) return;
+    const st = document.createElement("style");
+    st.textContent = "#lak-pad{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;gap:10px;padding:0 14px calc(14px + env(safe-area-inset-bottom));pointer-events:none;z-index:9;-webkit-user-select:none;user-select:none;font:600 15px system-ui,sans-serif;color:#fff}#lak-pad[hidden]{display:none}#lak-pad>*{pointer-events:auto;touch-action:none}#lak-pad .pad{position:relative;width:144px;height:144px;border-radius:50%;background:#ffffff1f;border:1px solid #ffffff40}#lak-pad .flat{width:168px;height:84px;border-radius:42px}#lak-pad .pad i{position:absolute;font-style:normal;transform:translate(-50%,-50%);pointer-events:none;opacity:.85;font-size:22px}#lak-pad .keys{display:flex;flex-wrap:wrap-reverse;justify-content:flex-end;gap:10px;max-width:min(46vw,260px)}#lak-pad .key{min-width:52px;height:52px;padding:0 12px;border-radius:26px;background:#ffffff1f;border:1px solid #ffffff40;display:flex;align-items:center;justify-content:center;box-sizing:border-box}#lak-pad .main{min-width:80px;height:80px;border-radius:40px}#lak-pad .on{background:#ffffff59}@media(max-width:640px){#lak-pad.two{flex-wrap:wrap}#lak-pad.two .keys{order:-1;flex:1 1 100%;max-width:none;justify-content:center;flex-wrap:wrap}}.lak-padded{max-height:100vh;max-height:100dvh;margin-top:0!important}";
+    document.head.append(st);
+    $padEl = document.createElement("div");
+    $padEl.id = "lak-pad";
+    document.body.append($padEl);
+    $padEl.addEventListener("pointerdown", $padTouch);
+    $padEl.addEventListener("pointermove", e => { if ($padHeld.has(e.pointerId)) $padTouch(e); });
+    for (const n of ["pointerup", "pointercancel"]) window.addEventListener(n, e => { if ($padHeld.has(e.pointerId)) $padHold(e.pointerId, null, []); });
+    $padEl.addEventListener("contextmenu", e => e.preventDefault());
+  }
+  for (const f of [...$padHeld.keys()]) $padHold(f, null, []);
+  const show = $padOn && $padKeys.size > 0;
+  $padEl.hidden = !show;
+  $canvas.classList.toggle("lak-padded", show && !$big);
+  if (!show) return;
+  // its menus are for tapping, so only the way out stays
+  const menu = $grabs && !$grabTouch, has = k => $padKeys.has(k) && (!menu || ["escape", "letters", "enter"].includes(k)), arrows = ["up", "left", "down", "right"], letters = ["w", "a", "s", "d"];
+  // `if pressed left or pressed a`: two keys for the same thing need only one button
+  const same = arrows.some((k, i) => has(k) && has(letters[i]) && [...$padKeys.get(k)].some(l => $padKeys.get(letters[i]).has(l)));
+  const pads = [], left = new Set([...$padKeys.keys()].filter(has));
+  // the wheel goes through things one by one, so nine number buttons aren't needed
+  if (has("wheel")) for (const k of left) if (/^[0-9]$/.test(k)) left.delete(k);
+  const pad = l => { pads.push(l.map(k => has(k) ? k : "")); l.forEach(k => left.delete(k)); };
+  if (same) letters.forEach((k, i) => { if (has(arrows[i])) left.delete(k); });
+  else if (has("a") && has("d") || has("w") && has("s")) pad(letters);
+  if (arrows.some(has)) pad(arrows);
+  const make = (cls, keys, text) => { const el = document.createElement("div"); el.className = cls; el.$keys = keys; if (text) el.textContent = text; return el; };
+  const draw = p => {
+    const flat = !p[0] && !p[2], el = make(flat ? "pad flat" : "pad", p);
+    [["▲", 50, 17], ["◀", flat ? 22 : 17, 50], ["▼", 50, 83], ["▶", flat ? 78 : 83, 50]].forEach(([t, x, y], i) => {
+      if (!p[i]) return;
+      const s = document.createElement("i");
+      s.textContent = t; s.style.left = x + "%"; s.style.top = y + "%";
+      el.append(s);
+    });
+    return el;
+  };
+  const keys = make("keys");
+  for (const k of [...left].sort((a, b) => (b === "space") - (a === "space"))) keys.append(make(k === "space" ? "key main" : "key", [k], k.length === 1 ? k.toUpperCase() : k === "rightclick" ? "use" : k === "letters" ? "Aa" : k === "wheel" ? "next" : k === "escape" ? "menu" : k));
+  for (const el of keys.children) if ($latched.has(el.$keys[0])) el.classList.add("on");
+  $padEl.className = pads[1] ? "two" : "";
+  $padEl.replaceChildren(pads[0] ? draw(pads[0]) : make("gap"), keys, ...(pads[1] ? [draw(pads[1])] : []));
+}
+function $padTouch(e) {
+  e.preventDefault();
+  if (e.type === "pointerdown") { audio(); try { $padEl.setPointerCapture(e.pointerId); } catch (x) { } }
+  // a thumb that slid off its button still holds it
+  const el = $padHeld.has(e.pointerId) ? $padHeld.get(e.pointerId)[0] : e.target.closest(".pad, .key");
+  if (!el) return;
+  if (el.$keys.length === 1) return $padHold(e.pointerId, el, el.$keys);
+  const r = el.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2, far = Math.hypot(x, y);
+  const flat = el.classList.contains("flat"), [up, left, down, right] = el.$keys, out = [];
+  if (far > r.width * 0.08) {
+    if (flat || Math.abs(x) > far * 0.38) out.push(x < 0 ? left : right);
+    if (!flat && Math.abs(y) > far * 0.38) out.push(y < 0 ? up : down);
+  }
+  $padHold(e.pointerId, el, out.filter(k => k));
+}
+const $latched = new Set(); // shift and ctrl stay down until the next tap, since both thumbs are busy
+function $padHold(finger, el, keys) {
+  const [was, old] = $padHeld.get(finger) || [el, []];
+  if (el) $padHeld.set(finger, [el, keys]); else $padHeld.delete(finger);
+  if (was) was.classList.toggle("on", !!el);
+  for (const k of old) {
+    if ([...$padHeld.values()].some(h => h[1].includes(k))) continue;
+    if (k === "letters") { $typeOn(); continue; }
+    if (k === "rightclick") $rb = false;
+    if ($latched.has(k)) was.classList.add("on"); else KEYS.delete(k);
+  }
+  for (const k of keys) {
+    if (old.includes(k)) continue;
+    if (k === "letters") continue;
+    if (k === "wheel") { $whl++; continue; }
+    if ($big && (k === "shift" || k === "ctrl")) { if ($latched.has(k)) { $latched.delete(k); KEYS.delete(k); continue; } $latched.add(k); }
+    $taps.add(k);
+    if (k === "rightclick") $rb = true; else KEYS.add(k);
+  }
+}
+
+// ---- a game controller: it presses the keys the game asks about ----
+const $stickOn = new Map(); // what's held on the controller -> true
+function $stick() {
+  if (!navigator.getGamepads || !document.hasFocus()) return;
+  let c = null;
+  for (const p of navigator.getGamepads()) if (p && p.connected && (!c || p.timestamp > c.timestamp)) c = p;
+  if (!c) { if ($stickOn.size) $stickKeys(new Set()); return; }
+  const has = k => $padKeys.has(k), down = new Set(), hit = i => c.buttons[i] && c.buttons[i].pressed, [lx = 0, ly = 0, rx = 0, ry = 0] = c.axes;
+  const move = (x, y, keys) => [y < -0.45 && keys[0], x < -0.45 && keys[1], y > 0.45 && keys[2], x > 0.45 && keys[3]].forEach(k => { if (k && has(k)) down.add(k); });
+  const arrows = ["up", "left", "down", "right"], letters = ["w", "a", "s", "d"], walk = has("a") && has("d") || has("w") && has("s");
+  move(lx, ly, walk ? letters : arrows);
+  if (walk) move(rx, ry, arrows);
+  [12, 14, 13, 15].forEach((b, i) => { if (hit(b)) for (const k of [arrows[i], letters[i]]) if (has(k)) down.add(k); });
+  if ($grabs && x_grabbed()) { if (Math.abs(rx) > 0.15) $dx += rx * 14; if (Math.abs(ry) > 0.15) $dy += ry * 10; }
+  // the big buttons get the big jobs, and the rest go round in the order the game asked
+  const jobs = [["space", 0], ["enter", has("space") ? 9 : 0], ["escape", 9], ["shift", 10], ["ctrl", 11], ["rightclick", 6]], used = new Set([7]), at = new Map();
+  for (const [k, b] of jobs) if (has(k) && !used.has(b)) { at.set(k, b); used.add(b); }
+  const free = [0, 2, 3, 1, 5, 4, 8, 6, 9, 10, 11].filter(b => !used.has(b));
+  for (const k of $padKeys.keys()) if (!at.has(k) && ![...arrows, ...letters, "letters"].includes(k) && !/^[0-9]$/.test(k) && free.length) at.set(k, free.shift());
+  for (const [k, b] of at) if (hit(b)) down.add(k);
+  if (hit(7)) down.add("click");
+  if (down.size) audio();
+  $stickKeys(down);
+}
+function $stickKeys(down) {
+  for (const k of [...$stickOn.keys()]) if (!down.has(k)) {
+    $stickOn.delete(k);
+    if (k === "click") $lb = false; else if (k === "rightclick") $rb = false; else KEYS.delete(k);
+  }
+  for (const k of down) if (!$stickOn.has(k)) {
+    $stickOn.set(k, true);
+    if (k === "wheel") { $stickNext = true; continue; }
+    $stickTaps.push(k);
+    if (k === "click") $lb = true; else if (k === "rightclick") $rb = true; else KEYS.add(k);
+  }
+}
+let $stickNext = false;
+const $stickTaps = [];
 
 // ---- 3D: camera + cubes, drawn all at once with a depth buffer ----
 const CUBES = [];
@@ -807,6 +1180,7 @@ async function dbg_pause(line, locals) {
 // ---- starting + mistakes while running ----
 let showProblem = $showProblem;
 function $showProblem(e) {
+  if ($deep(e)) e = new LakErr($cs[$cs.length - 1] || 0, problemText(e), "a function that calls itself needs a line that stops it, like: if n = 0, return 0");
   if (globalThis.$SITE) {
     // visitors of a website get a short note; the details are for whoever makes it
     console.error(e instanceof LakErr ? e.message + (e.fix ? " " + e.fix : "") + " (" + (WHERE[e.line - 1] || "line " + e.line) + ")" : e);
@@ -844,6 +1218,7 @@ async function lakStart(run, mods) {
   } catch (e) {
     if (e !== $HALT) showProblem(e);
   }
+  $keep();
   flushOut();
   flush3d();
 }

@@ -49,6 +49,75 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 fn good_key(k: &str) -> bool {
     !k.is_empty() && k.len() < 200 && k.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'.' | b':'))
 }
+// a value has to be proper JSON, or it would stop everyone else's page
+fn good_value(s: &str) -> bool {
+    fn one(b: &[u8], i: &mut usize, deep: u32) -> bool {
+        match b.get(*i) {
+            Some(b'"') => {
+                *i += 1;
+                while let Some(&c) = b.get(*i) {
+                    *i += 1;
+                    match c {
+                        b'"' => return true,
+                        b'\\' => {
+                            let k = b.get(*i).copied().unwrap_or(0);
+                            *i += 1;
+                            if k == b'u' {
+                                if !b.get(*i..*i + 4).map_or(false, |h| h.iter().all(u8::is_ascii_hexdigit)) {
+                                    return false;
+                                }
+                                *i += 4;
+                            } else if !b"\"\\/bfnrt".contains(&k) {
+                                return false;
+                            }
+                        }
+                        c if c < 32 => return false,
+                        _ => {}
+                    }
+                }
+                false
+            }
+            Some(&c @ (b'[' | b'{')) => {
+                *i += 1;
+                let end = if c == b'[' { b']' } else { b'}' };
+                if deep > 60 {
+                    return false;
+                }
+                if b.get(*i) == Some(&end) {
+                    *i += 1;
+                    return true;
+                }
+                loop {
+                    if c == b'{' {
+                        if b.get(*i) != Some(&b'"') || !one(b, i, deep + 1) || b.get(*i) != Some(&b':') {
+                            return false;
+                        }
+                        *i += 1;
+                    }
+                    if !one(b, i, deep + 1) {
+                        return false;
+                    }
+                    *i += 1;
+                    match b.get(*i - 1) {
+                        Some(b',') => {}
+                        Some(e) if *e == end => return true,
+                        _ => return false,
+                    }
+                }
+            }
+            _ => {
+                let from = *i;
+                while b.get(*i).map_or(false, |c| c.is_ascii_alphanumeric() || b"+-.".contains(c)) {
+                    *i += 1;
+                }
+                let w = std::str::from_utf8(&b[from..*i]).unwrap_or("");
+                matches!(w, "true" | "false" | "null") || w.starts_with(|c: char| c == '-' || c.is_ascii_digit()) && !w.ends_with('.') && w.parse::<f64>().is_ok()
+            }
+        }
+    }
+    let mut i = 0;
+    one(s.as_bytes(), &mut i, 0) && i == s.len()
+}
 // the things a value points at:  {"r":"a1.5"}. Quotes inside text are written \" so text can't look like this
 fn refs(s: &str) -> impl Iterator<Item = &str> {
     s.split("{\"r\":\"").skip(1).filter_map(|p| p.split_once('"').map(|p| p.0))
@@ -104,7 +173,7 @@ impl World {
     }
     // a page changed something. Err: someone else changed the same thing first (or it uses things that are gone)
     fn put(&mut self, base: u64, pairs: &[&str]) -> Result<(), Vec<String>> {
-        if pairs.len() % 2 == 1 || pairs.chunks(2).any(|p| !good_key(p[0])) {
+        if pairs.len() % 2 == 1 || pairs.chunks(2).any(|p| !good_key(p[0]) || !good_value(p[1])) {
             return Err(vec![]);
         }
         if pairs.chunks(2).any(|p| self.set.get(p[0]).map_or(false, |o| o.1 > base)) {
@@ -249,7 +318,7 @@ fn sha1(msg: &[u8]) -> [u8; 20] {
     }
     out
 }
-fn base64(b: &[u8]) -> String {
+pub fn base64(b: &[u8]) -> String {
     const T: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut s = String::new();
     for c in b.chunks(3) {
@@ -367,6 +436,11 @@ fn visitor(room: Arc<Room>, mut s: TcpStream) {
             "mp3" => "audio/mpeg",
             "wav" => "audio/wav",
             "ogg" => "audio/ogg",
+            "m4a" => "audio/mp4",
+            "mp4" => "video/mp4",
+            "webm" => "video/webm",
+            "svg" => "image/svg+xml",
+            "glb" => "model/gltf-binary",
             _ => "",
         };
         let safe = !kind.is_empty() && !name.contains(['\\', ':', '\0']) && name.split('/').all(|p| !p.is_empty() && !p.starts_with('.'));
@@ -424,7 +498,15 @@ fn visitor(room: Arc<Room>, mut s: TcpStream) {
         let _ = out.send(Out::Text(Arc::new(hi)));
         me
     };
+    // a page sends a few changes for every picture it draws. Thousands a second is somebody trying to break things
+    let (mut since, mut sent) = (std::time::Instant::now(), 0u32);
     while let Some(m) = read_message(&mut s, &out) {
+        sent += 1;
+        if since.elapsed() > Duration::from_secs(5) {
+            (since, sent) = (std::time::Instant::now(), 0);
+        } else if sent > 5000 {
+            break;
+        }
         let p: Vec<&str> = m.split('\x01').collect();
         let mut w = lock(&room.world);
         match p[0] {
@@ -439,7 +521,7 @@ fn visitor(room: Arc<Room>, mut s: TcpStream) {
                 };
                 let _ = out.send(Out::Text(Arc::new(reply)));
             }
-            "bye" if p.len() == 3 && good_key(p[1]) && w.byes.iter().filter(|b| b.0 == me).count() < 50 => {
+            "bye" if p.len() == 3 && good_key(p[1]) && good_value(p[2]) && w.byes.iter().filter(|b| b.0 == me).count() < 50 => {
                 w.byes.push((me, p[1].to_string(), p[2].to_string()));
                 w.dirty = true;
             }
@@ -458,7 +540,7 @@ fn start_time() -> u64 {
     static T: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
     *T.get_or_init(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_millis() as u64))
 }
-fn decode(s: &str) -> String {
+pub fn decode(s: &str) -> String {
     let b = s.as_bytes();
     let (mut out, mut i) = (Vec::new(), 0);
     while i < b.len() {
@@ -527,8 +609,19 @@ pub fn host(html: String, file: PathBuf, folder: &Path, open: bool, join: &str, 
     let r = room.clone();
     std::thread::spawn(move || {
         for s in net.incoming().flatten() {
+            static OPEN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+            use std::sync::atomic::Ordering::SeqCst;
+            if OPEN.load(SeqCst) > MANY_PEOPLE * 3 + 50 {
+                continue; // far too busy: drop it
+            }
             let r = r.clone();
-            let _ = std::thread::Builder::new().stack_size(256 << 10).spawn(move || visitor(r, s));
+            OPEN.fetch_add(1, SeqCst);
+            if std::thread::Builder::new().stack_size(256 << 10).spawn(move || {
+                let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| visitor(r, s)));
+                OPEN.fetch_sub(1, SeqCst);
+            }).is_err() {
+                OPEN.fetch_sub(1, SeqCst);
+            }
         }
     });
     loop {
@@ -562,6 +655,15 @@ mod checks {
     fn splitting() {
         assert_eq!(pieces(r#"["l",1,"a,\"]b",{"r":"x"},[1,2]]"#), vec!["\"l\"", "1", r#""a,\"]b""#, r#"{"r":"x"}"#, "[1,2]"]);
         assert_eq!(refs(r#"["l",{"r":"a"},"{\"r\":\"no\"}",{"r":"b"}]"#).collect::<Vec<_>>(), vec!["a", "b"]);
+    }
+    #[test]
+    fn values() {
+        for ok in ["1", "-2.5e3", "true", "null", "\"a\\n\\u00e9\"", "[]", "{}", r#"["l",1,{"r":"x"},[2]]"#, r#"{"a":1,"b":"c"}"#] {
+            assert!(good_value(ok), "{}", ok);
+        }
+        for bad in ["", "nan", "1 2", "[1,]", "[1", "\"a", "\"a\nb\"", "{a:1}", "{\"a\"}", "alert(1)", "[1]]"] {
+            assert!(!good_value(bad), "{}", bad);
+        }
     }
     #[test]
     fn two_people() {

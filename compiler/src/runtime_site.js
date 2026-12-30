@@ -107,12 +107,12 @@ function $siteMake(v) {
 const $seen = globalThis.IntersectionObserver ? new IntersectionObserver(list => {
   for (const e of list) if (e.isIntersecting || e.boundingClientRect.top < 0) { $seen.unobserve(e.target); $gain(e.target, e.target.$seenAs, true); $gain(e.target, "waiting", false); }
 }, { rootMargin: "0px 0px -8% 0px" }) : null;
-// something further down the page waits (class "waiting") until you get to it. What's on the screen already just stays
+// something further down the page waits (class "waiting") until you get to it. What's on the screen already has been seen
 const $fresh = [];
 function $below(el) {
   if (!$fresh.length) requestAnimationFrame(() => {
     const list = $fresh.splice(0), far = list.map(e => e.isConnected && e.getBoundingClientRect().top > innerHeight);
-    list.forEach((e, i) => { if (far[i]) { if (e.$letters) $spell(e); $gain(e, "waiting", true); $seen.observe(e); } });
+    list.forEach((e, i) => { if (far[i]) { if (e.$letters) $spell(e); $gain(e, "waiting", true); $seen.observe(e); } else $gain(e, e.$seenAs, true); });
   });
   $fresh.push(el);
 }
@@ -167,8 +167,6 @@ function $scrolled() {
     for (const [name, far] of el.$far) if (far === "down") { if (Math.abs(y - $wasY) > 4) $gain(el, name, y > $wasY && y > 200); } else $gain(el, name, y > (far.endsWith("%") ? tall * parseFloat(far) / 100 : parseFloat(far)));
   }
   $wasY = y;
-  const all = document.documentElement.scrollHeight - tall;
-  document.documentElement.style.setProperty("--scrolled", all > 0 ? (y / all).toFixed(4) : 0);
 }
 if (globalThis.$SITE) addEventListener("scroll", () => { if (!$scrolling) { $scrolling = true; requestAnimationFrame($scrolled); } }, { passive: true });
 const $KEYS = { enter: "Enter", escape: "Escape" };
@@ -225,7 +223,7 @@ function $siteUpdate(el, v) {
   }
   if ("letters" in now && !now.seen) now.seen = "seen";
   if ("letters" in now) el.$letters = true;
-  if (now.seen && !el.$seenAs) { el.$seenAs = now.seen; const low = $seen && !$still() && el.isConnected !== false; if (low) $below(el); }
+  if (now.seen && !el.$seenAs) { el.$seenAs = now.seen; const low = $seen && !$still() && el.isConnected !== false; if (low) $below(el); else if (!globalThis.$PRE) $gain(el, now.seen, true); }
   if ("counts" in now && !el.$tally && $tallies && !$still()) { el.$tally = 1; $tallies.observe(el); }
   if (now.scrolled && !el.$far) { el.$far = now.scrolled.split(",").map(x => x.trim().split(/\s+/)); $scrollers.add(el); $scrolled(); }
   const on = { ...(v.on || {}) };
@@ -305,6 +303,25 @@ function $head(html) {
     else document.head.append(n);
   }
 }
+// the same for the easy blocks: row, card, link, picture...
+function $easyHtml(v, at) {
+  const p = v.props, tag = $TAG[v.kind], cls = ["ui-" + v.kind, ...(p.look || []).filter(x => $LOOK[x]).map(x => "is-" + x)].join(" ");
+  if (["theme", "app"].includes(v.kind)) return "";
+  if (v.kind === "fold") return "<details class=\"ui-fold\"><summary>" + $esc(p.text) + "</summary><div>" + $html(v.kids || []) + "</div></details>";
+  if (v.kind === "video") return "<video class=\"ui-video\" controls src=\"" + $esc(p.url) + "\"></video>";
+  if (v.kind === "slides") return "<div class=\"ui-slides\"><div>" + p.pics.map(u => "<img src=\"" + $esc(u) + "\" alt=\"" + $esc(p.text) + "\">").join("") + "</div></div>";
+  if (v.kind === "popup") return "<div class=\"ui-popup\" hidden></div>";
+  if (v.kind === "picture") return "<img" + at({ class: cls, src: p.url, alt: p.text }) + ">";
+  const o = { class: cls };
+  let inner = v.kids ? $html(v.kids) : "";
+  if (v.kind === "link") o.href = $okUrl(p.url) ? p.url : "#";
+  if (["text", "title", "button", "link", "stars", "countdown"].includes(v.kind)) inner = $esc(p.text);
+  else if (v.kind === "tabs") inner = p.list.map((x, i) => "<button type=\"button\">" + $esc(show1(p.names && i < p.names.length ? p.names[i] : x)) + "</button>").join("");
+  else if (["input", "checkbox", "slider", "choose", "textbox", "date", "photo", "progress"].includes(v.kind)) inner = "<span>" + $esc(p.text) + "</span>";
+  else if (v.kind === "table") inner = $table(p);
+  else if (v.kind === "chart") inner = "<figcaption>" + $esc(p.text) + "</figcaption>";
+  return "<" + tag + at(o) + ">" + inner + "</" + tag + ">";
+}
 // the page as HTML, for the file search engines and slow phones read first
 function $html(list) {
   const VOID = /^(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/;
@@ -320,7 +337,7 @@ function $html(list) {
       if (!["checkbox", "radio", "file"].includes(a.type) && show1(now) !== "") a.value = show1(now);
       return "<input" + at(a) + ">";
     }
-    if (v.kind !== "tag") return "<" + $TAG[v.kind] + " class=\"ui-" + v.kind + "\">" + (["text", "title", "button"].includes(v.kind) ? $esc(p.text) : "") + "</" + $TAG[v.kind] + ">";
+    if (v.kind !== "tag") return $easyHtml(v, at);
     const o = $sel(p.sel), inner = v.kids ? $html(v.kids) : p.rich !== undefined ? $rich(p.rich) : $esc(p.text || "");
     return !o.tag ? inner : VOID.test(o.tag) ? "<" + o.tag + at($attrs(v)) + ">" : "<" + o.tag + at($attrs(v)) + ">" + inner + "</" + o.tag + ">";
   }).join("");
@@ -328,6 +345,8 @@ function $html(list) {
 
 // ---- small jobs a website needs ----
 const x_rich = (line, t) => t;
+// where the server is, when these pages live somewhere else:  lakerek files server.lak folder --server https://...
+function x_server_address() { return globalThis.$PRE ? "" : globalThis.$SERVER || ""; }
 function x_address_part(line, name) { return name === "#" ? decodeURIComponent(location.hash.slice(1)) : new URLSearchParams(location.search).get(name) || ""; }
 function x_go_to(line, url) {
   if (!$okUrl(url)) die(line, "I can't go to " + url + ".", "use an address like /cart.html or https://example.com");
@@ -340,6 +359,37 @@ function x_scroll_down(line, q) { $after(() => { const el = document.querySelect
 const $reveals = new Map();
 function x_reveal(line, q, how) { $reveals.set(q, how); }
 function x_focus_on(line, q) { $after(() => { const el = document.querySelector(q); if (el) el.focus(); }); }
+// share_it "Look at this mug!": the phone's own share sheet, with this page's address. Elsewhere it copies them
+function x_share_it(line, words) {
+  if (globalThis.$PRE) return;
+  const url = location.href.split("#")[0];
+  if (navigator.share) navigator.share({ title: document.title, text: words, url }).catch(() => { });
+  else { x_copy_text(line, words + " " + url); x_notice(line, "Copied. Paste it anywhere to share it."); }
+}
+function x_print_page() { if (!globalThis.$PRE) window.print(); }
+// notice "Added to your cart": a short message at the bottom that goes away by itself
+let $noticeEl = null, $noticeOff = 0;
+function x_notice(line, words, col = "") {
+  if (globalThis.$PRE || typeof document === "undefined") return;
+  const c = COLS[col.trim().toLowerCase()];
+  if (col && !c) die(line, "I don't know the colour \"" + col + "\".", "like: notice(\"Sold out\", \"red\")");
+  if (!$noticeEl) {
+    const st = document.createElement("style");
+    st.textContent = "#lak-notice{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:min(480px,calc(100vw - 32px));box-sizing:border-box;padding:12px 20px;border-radius:12px;background:#222;color:#fff;font:600 16px/1.4 system-ui,sans-serif;box-shadow:0 6px 24px #0005;z-index:9999;opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s;overflow-wrap:anywhere}#lak-notice.on{opacity:1;visibility:visible}@media(prefers-reduced-motion:reduce){#lak-notice{transition:none}}";
+    $noticeEl = document.createElement("div");
+    $noticeEl.id = "lak-notice";
+    $noticeEl.setAttribute("role", "status");
+    document.head.append(st);
+    document.body.append($noticeEl);
+    $noticeEl.addEventListener("click", () => $noticeEl.classList.remove("on"));
+  }
+  $noticeEl.style.background = c ? "rgb(" + c.join(",") + ")" : "";
+  $noticeEl.style.color = c && c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114 > 140 ? "#111" : "#fff";
+  $noticeEl.textContent = words;
+  $noticeEl.classList.add("on");
+  clearTimeout($noticeOff);
+  $noticeOff = setTimeout(() => $noticeEl.classList.remove("on"), Math.min(9000, 2500 + words.length * 60));
+}
 function x_copy_text(line, t) {
   const old = () => { const a = document.createElement("textarea"); a.value = t; a.style.position = "fixed"; a.style.opacity = 0; document.body.append(a); a.select(); document.execCommand("copy"); a.remove(); };
   if (navigator.clipboard) navigator.clipboard.writeText(t).catch(old); else old();
@@ -375,7 +425,7 @@ let $offer = null, $offers = false;
 if (globalThis.$SITE && !globalThis.$PRE && globalThis.addEventListener) {
   addEventListener("beforeinstallprompt", e => { if ($offers) { e.preventDefault(); $offer = e; $do(() => { }); } });
   addEventListener("appinstalled", () => { $offer = null; $do(() => { }); });
-  if ($SITE === 2 && navigator.serviceWorker && isSecureContext) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => { }));
+  if ($SITE === 2 && navigator.serviceWorker && isSecureContext) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").then(r => r.update()).catch(() => { }));   // update: a website that was here before lets go at once
 }
 function x_can_install(line) {
   $offers = true;

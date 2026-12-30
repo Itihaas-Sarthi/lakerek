@@ -1,0 +1,77 @@
+# A little shop: a list of things to buy, a cart that stays, and an order sent on WhatsApp.
+#   lakerek run examples/little_shop.lak      Change the goods, the name and the phone number to make it yours.
+thing good has name, price, about
+thing cart_line has name or "", price or 0, qty or 1
+
+shop_name = "My little shop"
+whatsapp = "910000000000"        # your number, with the country in front and no spaces
+
+goods = [
+  good("Clay mug", 350, "Holds tea, coffee or pencils."),
+  good("Paper boat", 90, "Floats for about an hour."),
+  good("Wool cat", 500, "Never needs feeding.")
+]
+
+saved cart = []
+show_cart = no
+name = ""
+address = ""
+
+function total = sum(each(cart, item.price * item.qty))
+
+function buy g =
+  at = place_where(cart, item.name = g.name)
+  if at = 0
+    add cart_line(g.name, g.price, 1) to cart
+  else
+    cart[at].qty += 1
+  end if
+  notice "{g.name} is in your cart"
+end function
+
+function order_words =
+  lines = each(cart, "{item.qty} x {item.name}")
+  return "Hello! I'd like to order: " + join(lines, ", ") + ". Total Rs {total():,}. Name: {name}. Address: {address}"
+end function
+
+page shop_name
+  row
+    title shop_name
+    button "Cart ({sum(each(cart, item.qty))})", show_cart = yes
+  end row
+  loop g in goods
+    card
+      text g.name bold
+      text g.about
+      row
+        text "Rs {g.price:,}" big
+        button "Add to cart", buy(g)
+      end row
+    end card
+  end loop
+
+  fold "How long does it take?"
+    text "Three days in the city, and about a week everywhere else."
+  end fold
+  fold "Can I send something back?"
+    text "Yes, for 7 days, if it's still like new."
+  end fold
+  button "Tell a friend", share_it "Look at this little shop!"
+
+  popup show_cart "Your cart"
+    if length(cart) = 0
+      text "Nothing in it yet."
+    else
+      table cart "name qty price"
+      text "Total: Rs {total():,}" bold
+      input name "Your name"
+      textbox address "Your address"
+      if trim(name) = "" or trim(address) = ""
+        text "Fill in your name and address to order." small
+      else
+        link "Send my order on WhatsApp" "https://wa.me/{whatsapp}?text={for_address(order_words())}"
+      end if
+      button "Empty the cart", cart = []
+    end if
+  end popup
+end page

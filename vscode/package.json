@@ -3,7 +3,7 @@
   "displayName": "Lakerek",
   "description": "Lakerek language: colours, live mistake checking in plain English, proofs, suggestions, hover info, go to definition, rename, auto-format, and a Run button.",
   "publisher": "lakerek",
-  "version": "2.0.0",
+  "version": "2.2.0",
   "engines": {
     "vscode": "^1.60.0"
   },
@@ -44,6 +44,10 @@
       {
         "command": "lakerek.prove",
         "title": "Prove this Lakerek program"
+      },
+      {
+        "command": "lakerek.fix",
+        "title": "Fix the mistakes in this Lakerek program"
       }
     ],
     "menus": {

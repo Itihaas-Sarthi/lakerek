@@ -1,0 +1,22 @@
+burger = 250
+pizza = 250
+fries = 100
+tableselector = int.input("which table?")
+if tableselector==1
+  print("ok")
+  order = int.input("what do u want")
+  bill = order
+  if order == burger
+    print(bill = "250")
+    if order== burger pizza
+      print(bill = "500")
+      if order == burger pizza fries
+        print(bill = "600")
+        if order == fries
+          print(bill = "100")
+          if order == fries burger
+            print(bill = "350")
+            if order == pizza
+              print(bill = "250")
+              if order == pizza fries
+                print(bill = "350")

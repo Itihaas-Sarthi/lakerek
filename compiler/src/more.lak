@@ -110,11 +110,9 @@ end function
 
 #like backwards("hello")
 function backwards lt_a =
-  lw_out = ""
-  loop lw_word in split(lt_a, "")
-    lw_out = lw_word + lw_out
-  end loop
-  return lw_out
+  lw_out = split(lt_a, "")
+  reverse(lw_out)
+  return join(lw_out, "")
 end function
 
 #like wrap("a long line of words", 20)
@@ -429,6 +427,22 @@ function lw_daynumber lt_a =
   return 365 * lw_y + floor(lw_y / 4) - floor(lw_y / 100) + floor(lw_y / 400) + floor((153 * (lw_m - 3) + 2) / 5) + number(lw_bits[3])
 end function
 
+# the same, for words that need a real date
+function lw_realday lt_a =
+  lw_bits = split(part(trim(lt_a), 1, 10), "-")
+  lw_ok = length(lw_bits) = 3
+  if lw_ok
+    lw_ok = isnumber(lw_bits[1]) and isnumber(lw_bits[2]) and isnumber(lw_bits[3])
+  end if
+  if lw_ok
+    lw_ok = number(lw_bits[2]) >= 1 and number(lw_bits[2]) <= 12 and number(lw_bits[3]) >= 1 and number(lw_bits[3]) <= 31
+  end if
+  if not lw_ok
+    fail('"' + lt_a + '" is not a date. Dates are written like 2026-12-25: the year, the month, then the day.')
+  end if
+  return lw_daynumber(lt_a)
+end function
+
 function lw_daytext lw_n =
   lw_y = floor(lw_n / 365.2425) + 1
   loop while lw_daynumber("{lw_y}-3-1") > lw_n
@@ -445,25 +459,96 @@ function lw_daytext lw_n =
   return pad(lw_y, 4) + "-" + pad(lw_m, 2) + "-" + pad(lw_d, 2)
 end function
 
+#like dig_number(answer, "price")
+function dig_number lt_a lw_path =
+  lw_found = trim(dig(lt_a, lw_path))
+  if isnumber(lw_found), return number(lw_found)
+  return 0
+end function
+
+#like draw_map(level, 32, dictionary("#", "gray"))
+function draw_map lw_level lw_size lw_colours =
+  loop lw_level
+    lw_down = count
+    loop split(item, "")
+      if lw_colours has item
+        color lw_colours[item]
+        box((count - 1) * lw_size, (lw_down - 1) * lw_size, lw_size, lw_size)
+      end if
+    end loop
+  end loop
+end function
+
+#like map_at(["#.", ".P"], 40, 40, 32) -> "P"
+function map_at lw_level lw_x lw_y lw_size =
+  lw_down = floor(lw_y / lw_size) + 1
+  lw_over = floor(lw_x / lw_size) + 1
+  if lw_down < 1 or lw_down > length(lw_level) or lw_over < 1, return ""
+  return part(lw_level[lw_down], lw_over, lw_over)
+end function
+
+#like map_hit(["..", ".#"], 20, 20, 16, 16, 32, "#") -> yes
+function map_hit lw_level lw_x lw_y lw_w lw_h lw_size lt_what =
+  lw_top = floor(lw_y / lw_size)
+  lw_end = ceiling((lw_y + lw_h) / lw_size) - 1
+  lw_left = floor(lw_x / lw_size)
+  lw_right = ceiling((lw_x + lw_w) / lw_size) - 1
+  loop lw_down from lw_top to lw_end
+    loop lw_over from lw_left to lw_right
+      lw_letter = map_at(lw_level, lw_over * lw_size, lw_down * lw_size, lw_size)
+      if lw_letter != "" and lt_what has lw_letter, return yes
+    end loop
+  end loop
+  return no
+end function
+
+#like map_places(["#.", ".P"], "P", 32) -> [[32, 32]]
+function map_places lw_level lt_what lw_size =
+  lw_out = [[0, 0]]
+  lw_out = []
+  loop lw_level
+    lw_down = count
+    loop split(item, "")
+      if item = lt_what, add [(count - 1) * lw_size, (lw_down - 1) * lw_size] to lw_out
+    end loop
+  end loop
+  return lw_out
+end function
+
+#like map_change(["#.", ".P"], 40, 40, 32, ".") -> ["#.", ".."]
+function map_change lw_level lw_x lw_y lw_size lt_new =
+  lw_out = copy(lw_level)
+  lw_down = floor(lw_y / lw_size) + 1
+  lw_over = floor(lw_x / lw_size) + 1
+  if map_at(lw_level, lw_x, lw_y, lw_size) != ""
+    lw_row = lw_level[lw_down]
+    lw_out[lw_down] = part(lw_row, 1, lw_over - 1) + lt_new + part(lw_row, lw_over + 1, length(lw_row))
+  end if
+  return lw_out
+end function
+
 #like weekday("2026-12-25")
 function weekday lt_a =
   lw_names = ["Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "Monday"]
-  return lw_names[lw_daynumber(lt_a) % 7 + 1]
+  return lw_names[lw_realday(lt_a) % 7 + 1]
 end function
 
 #like days_between("2026-12-25", "2027-01-01")
 function days_between lt_a lt_b =
-  return lw_daynumber(lt_b) - lw_daynumber(lt_a)
+  # an empty date counts as long ago, so one missing date in a list doesn't stop everything
+  lw_from = if trim(lt_a) = "" then 0 else lw_realday(lt_a)
+  lw_to = if trim(lt_b) = "" then 0 else lw_realday(lt_b)
+  return lw_to - lw_from
 end function
 
 #like add_days("2026-12-25", 7)
 function add_days lt_a lw_n =
-  return lw_daytext(lw_daynumber(lt_a) + lw_n)
+  return lw_daytext(lw_realday(lt_a) + lw_n)
 end function
 
 #like nicedate("2026-12-25")
 function nicedate lt_a =
   lw_names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
-  lw_day = lw_daytext(lw_daynumber(lt_a))
+  lw_day = lw_daytext(lw_realday(lt_a))
   return text(number(part(lw_day, 9, 10))) + " " + lw_names[number(part(lw_day, 6, 7))] + " " + part(lw_day, 1, 4)
 end function
