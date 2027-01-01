@@ -1510,3 +1510,5 @@ After changing the compiler: `cd compiler` then `cargo build --release`, and cop
 
 Lakerek is open source, under [Apache 2.0 with the LLVM exception](LICENSE). Use it, change it and share it for free.
 The programs you make with it are your own, and the exception means you don't have to put Lakerek's licence in them.
+
+The name Lakerek isn't part of the licence. If you share a changed version, give it a different name and keep the credit. The [name rules](NAME-RULES.md) say what's fine.
