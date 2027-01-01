@@ -3,7 +3,7 @@ thing cat has name, age or 3
 thing dog has name, age or 5
 base = 10
 
-function last_of things = return things[length(things)]
+function last_of things = return things[length(things) - 1]
 function swapped a, b = return [b, a]
 function double x = return x + x
 function hello who = return "hi {who.name}"
@@ -24,7 +24,7 @@ function backwards things =
   loop length(things) - 1
     add things[count + 1] to rest
   end loop
-  return backwards(rest) + [things[1]]
+  return backwards(rest) + [things[0]]
 end function
 
 function add_one n = return n + 1
@@ -71,8 +71,8 @@ test "any kind of value"
   expect last_of([yes, no]) = no
   expect double(4) + 1 = 9
   expect double("ha") = "haha"
-  expect swapped("x", "y")[1] + "!" = "y!"
-  expect swapped(1, 2)[1] + 1 = 3
+  expect swapped("x", "y")[0] + "!" = "y!"
+  expect swapped(1, 2)[0] + 1 = 3
   expect first_two(["a", "b", "c"]) = ["a", "b"]
   expect first_two([1, 2, 3]) = [1, 2]
   expect same_two(1, 1) and same_two("a", "a") and not same_two(yes, no)
@@ -101,7 +101,7 @@ test "a function given to a function"
   expect change(["a", "bb"], length(item)) = [1, 2]
   expect change(["a", "bb"], length) = [1, 2]
   expect pick_out([1, 5, 9], item > 3) = [5, 9]
-  expect pick_out([cat("Tom"), cat("Bo", 9)], item.age > 5)[1].name = "Bo"
+  expect pick_out([cat("Tom"), cat("Bo", 9)], item.age > 5)[0].name = "Bo"
   expect fold([1, 2, 3], 0, add_up) = 6
   expect fold(["a", "b"], "", add_up) = "ab"
   expect thrice(add_one, 1) = 4

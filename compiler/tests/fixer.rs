@@ -83,7 +83,7 @@ fn a_real_one() {
     // nothing to the right shows where the loop stops, but its name does. And a program that forgot its page
     assert_eq!(fixed("total = 0\nloop price in [1,2,3]\ntotal = total + price\nprint(total)\n"), "total = 0\nloop price in [1,2,3]\ntotal = total + price\nend loop\nprint(total)\n");
     assert_eq!(fixed("n = 0\nbutton \"Add\", n += 1\n"), "n = 0\npage \"My page\"\nbutton \"Add\", n += 1\nend page\n");
-    assert_eq!(fixed("list = [1, 2]\nprint(list[1])\nprint(length(list))\n"), "list = [1, 2]\nprint(list[1])\nprint(length(list))\n");
+    assert_eq!(fixed("list = [1, 2]\nprint(list[0])\nprint(length(list))\n"), "list = [1, 2]\nprint(list[0])\nprint(length(list))\n");
     assert_eq!(fixed("print(\"a\")print(\"b\")\n"), "print(\"a\")\nprint(\"b\")\n");
 }
 
@@ -108,7 +108,9 @@ fn games_and_pages() {
         ("thing pet\n  name\n  age\nend thing\np = pet(\"Rex\", 3)\nprint(p.name)\n", "thing pet has name, age\np = pet(\"Rex\", 3)\nprint(p.name)\n"),
         ("print(\"a\", 5, end=\"\")\n", "print(\"a\", 5)\n"),
         ("x = 5\nif x > 3, print(\"big\")\nelse print(\"small\")\n", "x = 5\nif x > 3, print(\"big\")\nelse print(\"small\")\n"),
-        ("x = [1, 2, 3]\nprint(x[1:2])\nprint(x[1:])\n", "x = [1, 2, 3]\nprint(part(x, 2, 2))\nprint(part(x, 2, length(x)))\n"),
+        ("x = [1, 2, 3]\nprint(x[1:2])\nprint(x[1:])\n", "x = [1, 2, 3]\nprint(part(x, 1, 2))\nprint(part(x, 1, length(x)))\n"),
+        ("x = [n * 2 for n in range(5)]\nprint(x)\n", "x = each(5, count * 2)\nprint(x)\n"),
+        ("x = list(range(2, 6))\nprint(x)\n", "x = numbers_between(2, 5)\nprint(x)\n"),
         ("t = 6\nif t > 5 and\n   t < 10\n  print(\"a\")\nend if\n", "t = 6\nif t > 5 and t < 10\n  print(\"a\")\nend if\n"),
         // an input that's missing is for the person to give
         ("thing pet has name, age\np = pet(\"Rex\")\nprint(p.name)\n", "thing pet has name, age\np = pet(\"Rex\")\nprint(p.name)\n"),
@@ -148,8 +150,7 @@ fn a_broken_shop() {
     std::fs::write(&file, &src).unwrap();
     let run = |what: &str| String::from_utf8(Command::new(env!("CARGO_BIN_EXE_lakerek")).arg(what).arg(&file).env("LAKEREK_FIX_SECONDS", "90").stdin(Stdio::null()).output().unwrap().stdout).unwrap();
     let said = run("fix");
-    // its lists count from 1 already, so there's nothing to look over
-    assert!(said.contains("No mistakes are left.") && !said.contains("yourself: Lakerek counts places"), "{}", said);
+    assert!(said.contains("No mistakes are left."), "{}", said);
     assert!(run("check").starts_with("No mistakes found"));
     let _ = std::fs::remove_file(&file);
     let _ = std::fs::remove_file(file.with_extension("before-fix.txt"));
@@ -180,7 +181,7 @@ fn typed_functions() {
         ("function tax(price: number, rate: number = 18): number {\n  return price * rate / 100\n}\nprint(tax(100))\n", "function tax price as number, rate as number or 18 gives number =\n  return price * rate / 100\nend function\nprint(tax(100))\n"),
         ("public static double half(double x) {\n  return x / 2;\n}\nprint(half(3))\n", "function half x as number gives number =\n  return x / 2\nend function\nprint(half(3))\n"),
         ("def greet(name: str, times: int = 2) -> str:\n    return name * times\nprint(greet(\"a\"))\n", "function greet name as text, times as number or 2 gives text =\n    return name * times\nend function\nprint(greet(\"a\"))\n"),
-        ("String join(List<String> all) {\n  return all[1];\n}\nprint(join([\"a\"]))\n", "function join all as list of text gives text =\n  return all[1]\nend function\nprint(join([\"a\"]))\n"),
+        ("String join(List<String> all) {\n  return all[0];\n}\nprint(join([\"a\"]))\n", "function join all as list of text gives text =\n  return all[0]\nend function\nprint(join([\"a\"]))\n"),
     ];
     for (broken, right) in all {
         assert_eq!(fixed(broken), right, "\nbroken:\n{}", broken);

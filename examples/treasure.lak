@@ -21,15 +21,15 @@ thing bat has x, y, dx, dy
 
 saved best = 0
 level = cave
-start_at = map_places(cave, "P", size)[1]
-x = start_at[1] + 8
-y = start_at[2] + 8
+start_at = map_places(cave, "P", size)[0]
+x = start_at[0] + 8
+y = start_at[1] + 8
 coins = 0
 lives = 3
 ticks = 0
 won = no
 bats = []
-loop spot in map_places(cave, "B", size), add bat(spot[1] + 8, spot[2] + 8, 2, 0) to bats
+loop spot in map_places(cave, "B", size), add bat(spot[0] + 8, spot[1] + 8, 2, 0) to bats
 
 ghosts = map_places(cave, "G", size)
 
@@ -58,8 +58,8 @@ function caught =
   effect "hit"
   shake 8
   sparks x + 12 y + 12 red
-  x = start_at[1] + 8
-  y = start_at[2] + 8
+  x = start_at[0] + 8
+  y = start_at[1] + 8
   ghosts = map_places(cave, "G", size)
 end function
 
@@ -69,8 +69,8 @@ function again =
   lives = 3
   won = no
   ghosts = map_places(cave, "G", size)
-  x = start_at[1] + 8
-  y = start_at[2] + 8
+  x = start_at[0] + 8
+  y = start_at[1] + 8
 end function
 
 window 640 440 "Treasure cave"
@@ -98,29 +98,29 @@ loop
     end if
     loop b in bats
       move_bat(b)
-      if distance(x, y, b.x, b.y) < 20, caught()
+      if distance(x, y, b.x, b.y) < 20, caught
     end loop
     loop g in ghosts
       # one step along the shortest way to you
-      to = map_chase(level, g[1], g[2], x + 12, y + 12, 0.8, size, "#")
-      g[1] = to[1]
-      g[2] = to[2]
-      if distance(x + 12, y + 12, g[1] + 20, g[2] + 20) < 22, caught()
+      to = map_chase(level, g[0], g[1], x + 12, y + 12, 0.8, size, "#")
+      g[0] = to[1]
+      g[1] = to[2]
+      if distance(x + 12, y + 12, g[0] + 20, g[1] + 20) < 22, caught
     end loop
   else if tapped enter
-    again()
+    again
   end if
 
   camera_follow x + 12 y + 12
   draw_map(level, size, colours)
-  loop spot in map_places(level, "o", size), circle spot[1] + 20 spot[2] + 20 8 yellow
-  loop spot in map_places(level, "D", size), box spot[1] + 6 spot[2] 28 40 brown
+  loop spot in map_places(level, "o", size), circle spot[0] + 20 spot[1] + 20 8 yellow
+  loop spot in map_places(level, "D", size), box spot[0] + 6 spot[1] 28 40 brown
   loop b in bats, draw_bat(b)
   loop g in ghosts
-    circle g[1] + 20 g[2] + 18 12 white
-    box g[1] + 8 g[2] + 18 24 14 white
-    circle g[1] + 16 g[2] + 17 2 black
-    circle g[1] + 24 g[2] + 17 2 black
+    circle g[0] + 20 g[1] + 18 12 white
+    box g[0] + 8 g[1] + 18 24 14 white
+    circle g[0] + 16 g[1] + 17 2 black
+    circle g[0] + 24 g[1] + 17 2 black
   end loop
   circle x + 12 y + 12 12 cyan
   camera_off
@@ -128,5 +128,5 @@ loop
   write 12 10 "Coins {coins}   Most ever {best}   Lives {lives}"
   if won, write 230 160 "You did it!" yellow
   if lives = 0, write 230 160 "Caught!" red
-  if (won or lives = 0) and game_button(220, 200, 200, 50, "Play again"), again()
+  if (won or lives = 0) and game_button(220, 200, 200, 50, "Play again"), again
 end loop

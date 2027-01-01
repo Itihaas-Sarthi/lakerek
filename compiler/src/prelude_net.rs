@@ -254,7 +254,7 @@ impl<T: Take> Take for std::rc::Rc<RefCell<Vec<T>>> {
             J::Arr(v) => {
                 let mut o = Vec::new();
                 for (i, x) in v.iter().enumerate() {
-                    o.push(take_in(x).map_err(|e| format!("has a mistake: number {} {}", i + 1, e))?);
+                    o.push(take_in(x).map_err(|e| format!("has a mistake: number {} {}", i, e))?);
                 }
                 Ok(newlst(o))
             }
@@ -384,7 +384,7 @@ fn cut_short(s: &str) -> String {
 fn part_of<T: Take>(j: &J, name: &str) -> Result<T, String> {
     // a row like  ["Mug", 2]  has places in place of names
     if let (J::Arr(v), Ok(n)) = (j, name.parse::<usize>()) {
-        return v.get(n - 1).map_or(Err(format!("needs {} or more things in it", n)), |x| T::take(x).map_err(|e| format!("has a mistake: number {} {}", n, e)));
+        return v.get(n - 1).map_or(Err(format!("needs {} or more things in it", n + 1)), |x| T::take(x).map_err(|e| format!("has a mistake: number {} {}", n - 1, e)));
     }
     let J::Obj(v) = j else { return Err(format!("needs to look like {{\"{}\": ...}}, but it was {}", name, j.text())) };
     let soft = TAKE_SOFT.with(|s| s.get());
@@ -395,12 +395,12 @@ fn part_of<T: Take>(j: &J, name: &str) -> Result<T, String> {
     }
 }
 
-// dig(answer, "main.temp")   dig(answer, "players.1.name")   -> text ("" if it isn't there)
+// dig(answer, "main.temp")   dig(answer, "players.0.name")   -> text ("" if it isn't there)
 fn jdig<'a>(mut j: &'a J, path: &str) -> Option<&'a J> {
     for p in path.split('.').map(|p| p.trim()).filter(|p| !p.is_empty()) {
         j = match j {
             J::Obj(v) => &v.iter().find(|(k, _)| k == p).or_else(|| v.iter().find(|(k, _)| k.eq_ignore_ascii_case(p)))?.1,
-            J::Arr(v) => v.get(p.parse::<usize>().ok()?.checked_sub(1)?)?,
+            J::Arr(v) => v.get(p.parse::<usize>().ok()?)?,
             _ => return None,
         };
     }
@@ -502,10 +502,22 @@ fn web_get(url: &str, data: Option<String>, key: &str, line: usize) -> String {
 }
 
 // request("PATCH", url, data, dictionary("apikey", key)): any way of asking, with your own headers. Everything goes in quietly
+// try_request("GET", url, "", ...): any answer is fine, also "404 not found". answer_code() says which one it was, 0 when nobody answered
+thread_local!(static LAST_ANSWER: std::cell::RefCell<(u32, Vec<(String, String)>)> = std::cell::RefCell::new((0, Vec::new())));
+fn answer_code() -> f64 { LAST_ANSWER.with(|l| l.borrow().0 as f64) }
+fn answer_header(n: &str) -> String { LAST_ANSWER.with(|l| l.borrow().1.iter().find(|h| h.0.eq_ignore_ascii_case(n.trim())).map_or(String::new(), |h| h.1.clone())) }
+fn try_request(method: &str, url: &str, data: &str, heads: &[(String, String)], line: usize) -> String {
+    let (code, all, body) = web_ask(method, url, data, heads, line, true).unwrap_or_default();
+    LAST_ANSWER.with(|l| *l.borrow_mut() = (code, all));
+    body
+}
 fn web_request(method: &str, url: &str, data: &str, heads: &[(String, String)], line: usize) -> String {
+    web_ask(method, url, data, heads, line, false).unwrap_or_default().2
+}
+fn web_ask(method: &str, url: &str, data: &str, heads: &[(String, String)], line: usize, any: bool) -> Option<(u32, Vec<(String, String)>, String)> {
     let (url, method) = (url.trim(), method.trim().to_uppercase());
     if let Some(t) = pretended(&method, url, data, line) {
-        return t;
+        return Some((200, Vec::new(), t));
     }
     let low = url.to_lowercase();
     if !(low.starts_with("http://") || low.starts_with("https://")) || url.chars().any(|c| c.is_control()) {
@@ -526,10 +538,23 @@ fn web_request(method: &str, url: &str, data: &str, heads: &[(String, String)], 
         // a line in curl's settings can't have a line break in it, so those are written as \n
         s.push_str(&format!("data-raw = \"{}\"\n", data.replace('\\', "\\\\").replace('"', "\\\"").replace('\r', "\\r").replace('\n', "\\n")));
     }
-    let (ok, text, why) = curl_with(&s, &["--proto", "=http,https", "-A", "Lakerek", "-w", "\n%{http_code}"], line);
+    let (ok, text, why) = curl_with(&s, &["--proto", "=http,https", "-A", "Lakerek", "-w", if any { "\n%{header_json}\u{1}%{http_code}" } else { "\n%{http_code}" }], line);
+    if !ok && any {
+        return None;
+    }
     if !ok {
         let why = why.trim().splitn(2, ") ").last().unwrap_or("").to_string();
         die(line, format!("I couldn't open {} ({}).", url, why), "check your internet, and the address.");
+    }
+    if any {
+        let (rest, code) = text.rsplit_once('\u{1}').unwrap_or((&text, "0"));
+        // the headers are the JSON at the very end
+        let at = rest.rfind("\n{\"").unwrap_or(rest.len());
+        let all = match jparse(rest.get(at + 1..).unwrap_or("")) {
+            Some(J::Obj(v)) => v.into_iter().map(|(k, x)| (k, match x { J::Arr(v) => v.into_iter().map(|x| match x { J::Str(s) => s, _ => String::new() }).collect::<Vec<_>>().join(", "), _ => String::new() })).collect(),
+            _ => Vec::new(),
+        };
+        return Some((code.trim().parse().unwrap_or(0), all, rest[..at].to_string()));
     }
     let (body, code) = text.rsplit_once('\n').unwrap_or((&text, "0"));
     let code: u32 = code.trim().parse().unwrap_or(0);
@@ -537,7 +562,7 @@ fn web_request(method: &str, url: &str, data: &str, heads: &[(String, String)], 
         let start: String = body.chars().take(1000).collect();
         die(line, format!("{} answered with mistake {}{}", url, code, if start.trim().is_empty() { ".".to_string() } else { format!(": {}", start.trim()) }), "check the address, or put it inside  try ... if it fails.");
     }
-    body.to_string()
+    Some((code, Vec::new(), body.to_string()))
 }
 
 // a setting comes from the computer's own settings first, then  settings.txt  and  anything.secrets.txt  beside the program, with a line for each:  PORT = 8080
@@ -681,7 +706,7 @@ fn files_in(p: &str, line: usize) -> Lst<String> {
     newlst(v)
 }
 // command("git status"): runs another program and gives back what it printed
-fn run_program(s: &str, line: usize) -> String {
+fn shell_line(s: &str) -> std::process::Command {
     let mut c = if cfg!(windows) { std::process::Command::new("cmd") } else { std::process::Command::new("sh") };
     #[cfg(windows)]
     {
@@ -690,6 +715,58 @@ fn run_program(s: &str, line: usize) -> String {
     }
     #[cfg(not(windows))]
     c.arg("-c").arg(s);
+    c
+}
+// try_command("git push"): the same, but a command that fails doesn't stop the program. command_worked() says how it went
+thread_local!(static LAST_RUN: std::cell::RefCell<(bool, String)> = std::cell::RefCell::new((true, String::new())));
+fn command_worked() -> bool { LAST_RUN.with(|l| l.borrow().0) }
+fn command_mistake() -> String { LAST_RUN.with(|l| l.borrow().1.clone()) }
+fn try_command(s: &str, give: &str, folder: &str, most: f64, line: usize) -> String {
+    use std::process::Stdio;
+    let mut c = shell_line(s);
+    if !folder.is_empty() {
+        if !std::path::Path::new(folder).is_dir() { die(line, format!("There's no folder \"{}\" to run that command in.", folder), "check the folder's name."); }
+        c.current_dir(folder);
+    }
+    flush_out();
+    let said = |ok: bool, why: String| LAST_RUN.with(|l| *l.borrow_mut() = (ok, why));
+    let tidy = |v: Vec<u8>| String::from_utf8_lossy(&v).trim_end().replace("\r\n", "\n");
+    let mut p = match c.stdin(if give.is_empty() { Stdio::null() } else { Stdio::piped() }).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn() {
+        Ok(p) => p,
+        Err(e) => { said(false, e.to_string()); return String::new(); }
+    };
+    // all three at once, so a program that says a lot before it has read everything doesn't get stuck
+    let (o, e, give) = (p.stdout.take(), p.stderr.take(), give.to_string());
+    let i = p.stdin.take();
+    std::thread::spawn(move || { if let Some(mut i) = i { let _ = i.write_all(give.as_bytes()); } });
+    let (ots, os) = std::sync::mpsc::channel(); let (ets, es) = std::sync::mpsc::channel();
+    std::thread::spawn(move || { let mut v = Vec::new(); if let Some(mut o) = o { let _ = std::io::Read::read_to_end(&mut o, &mut v); } let _ = ots.send(v); });
+    std::thread::spawn(move || { let mut v = Vec::new(); if let Some(mut e) = e { let _ = std::io::Read::read_to_end(&mut e, &mut v); } let _ = ets.send(v); });
+    let from = std::time::Instant::now();
+    loop {
+        match p.try_wait() {
+            Ok(Some(st)) => {
+                // a helper it left running may keep the output open, so don't wait for that forever
+                let wait = std::time::Duration::from_secs(5);
+                let (o, e) = (tidy(os.recv_timeout(wait).unwrap_or_default()), tidy(es.recv_timeout(wait).unwrap_or_default()));
+                said(st.success(), e);
+                return o;
+            }
+            Ok(None) if most > 0.0 && from.elapsed().as_secs_f64() > most => {
+                #[cfg(windows)]
+                let _ = std::process::Command::new("taskkill").args(["/T", "/F", "/PID", &p.id().to_string()]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+                let _ = p.kill();
+                let _ = p.wait();
+                said(false, format!("it took longer than {} seconds, so it was stopped", most));
+                return String::new();
+            }
+            Ok(None) => std::thread::sleep(std::time::Duration::from_millis(15)),
+            Err(e) => { said(false, e.to_string()); return String::new(); }
+        }
+    }
+}
+fn run_program(s: &str, line: usize) -> String {
+    let mut c = shell_line(s);
     flush_out();
     match c.stdin(std::process::Stdio::null()).output() {
         Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).trim_end().replace("\r\n", "\n"),

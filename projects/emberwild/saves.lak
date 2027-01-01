@@ -19,7 +19,7 @@ function remember_world =
   loop readlines(list_file)
     bits = split(item, "|")
     if length(bits) = 5
-      if number(bits[1]) != world_id, add item to rows
+      if number(bits[0]) != world_id, add item to rows
     end if
   end loop
   out = ""
@@ -38,7 +38,7 @@ function delete_world id =
   list_text = ""
   loop rows
     bits = split(item, "|")
-    if number(bits[1]) != id, append_line(item)
+    if number(bits[0]) != id, append_line(item)
   end loop
   save(list_file, list_text)
   list_text = ""
@@ -50,7 +50,7 @@ function numbers_text l = join(l, ",")
 function read_numbers t size =
   out = fill(size, 0)
   loop split(t, ",")
-    if count <= size and isnumber(item), out[count] = number(item)
+    if count + 1 <= size and isnumber(item), out[count] = number(item)
   end loop
   return out
 end function
@@ -142,15 +142,15 @@ function seed_number t =
   abc = "abcdefghijklmnopqrstuvwxyz0123456789 "
   n = 7
   loop length(t)
-    n = (n * 41 + find(abc, lower(t[count]))) % 2147480000
+    n = (n * 41 + find(abc, lower(t[count])) + 1) % 2147480000
   end loop
   return n + 1
 end function
 function find_home =
   # walk outwards until there's dry land that isn't a tree or a peak
   loop 400
-    a = count * 47
-    r = count * 2.2
+    a = count * 47 + 47
+    r = count * 2.2 + 2.2
     x = floor(sin(a) * r)
     z = floor(cos(a) * r)
     h = land_high(x, z)
@@ -165,8 +165,8 @@ end function
 # a flat bit of ground close by, so nobody's first look at a world is the bottom of a pit
 function find_clearing =
   loop 160
-    a = count * 47
-    r = 1 + count * 0.24
+    a = count * 47 + 47
+    r = 1.24 + count * 0.24
     x = floor(home_x + sin(a) * r)
     z = floor(home_z + cos(a) * r)
     h = open_ground(x, z)
@@ -174,7 +174,7 @@ function find_clearing =
     if h > sea + 1 and h < 70 and (b = 1 or b = 51 or b = 5 or b = 27)
       fine = yes
       loop 8
-        if abs(open_ground(x + floor(sin(count * 45) * 3 + 0.5), z + floor(cos(count * 45) * 3 + 0.5)) - h) > 1, fine = no
+        if abs(open_ground(x + floor(sin(count * 45 + 45) * 3 + 0.5), z + floor(cos(count * 45 + 45) * 3 + 0.5)) - h) > 1, fine = no
       end loop
       if fine and not bumps(x + 0.5, h + 0.01, z + 0.5, 0.3, 1.75)
         me_x = x + 0.5
@@ -268,42 +268,42 @@ function read_rows rows =
   loop rows
     row = trim(item)
     bits = split(row, " ")
-    k = bits[1]
-    if k = "name", world_name = part(row, 6, length(row))
-    if k = "seed", world_seed = number(bits[2])
-    if k = "builder", builder = bits[2] = "yes" or bits[2] = "true"
+    k = bits[0]
+    if k = "name", world_name = part(row, 5, length(row))
+    if k = "seed", world_seed = number(bits[1])
+    if k = "builder", builder = bits[1] = "yes" or bits[1] = "true"
     if k = "day"
-      world_day = number(bits[2])
-      days = number(bits[3])
+      world_day = number(bits[1])
+      days = number(bits[2])
     end if
     if k = "me"
-      me_x = number(bits[2])
-      me_y = number(bits[3])
-      me_z = number(bits[4])
-      me_turn = number(bits[5])
-      me_look = number(bits[6])
-      me_health = number(bits[7])
-      me_food = number(bits[8])
-      slot_now = number(bits[9])
+      me_x = number(bits[1])
+      me_y = number(bits[2])
+      me_z = number(bits[3])
+      me_turn = number(bits[4])
+      me_look = number(bits[5])
+      me_health = number(bits[6])
+      me_food = number(bits[7])
+      slot_now = number(bits[8])
     end if
     if k = "home"
-      home_x = number(bits[2])
-      home_y = number(bits[3])
-      home_z = number(bits[4])
+      home_x = number(bits[1])
+      home_y = number(bits[2])
+      home_z = number(bits[3])
     end if
     if k = "store"
-      size = length(split(bits[4], ","))
-      s = store(bits[2], number(bits[3]), read_numbers(bits[4], size), read_numbers(bits[5], size), read_numbers(bits[6], size), 0, 0, 0)
+      size = length(split(bits[3], ","))
+      s = store(bits[1], number(bits[2]), read_numbers(bits[3], size), read_numbers(bits[4], size), read_numbers(bits[5], size), 0, 0, 0)
       if s.kind = 1
         bag = s
-        stores[1] = s
+        stores[0] = s
       else
         add s to stores
       end if
     end if
     if k = "edit" and length(bits) > 2
-      edits[bits[2]] = bits[3]
-      find_growing(bits[2], bits[3])
+      edits[bits[1]] = bits[2]
+      find_growing(bits[1], bits[2])
     end if
   end loop
 end function
@@ -312,10 +312,10 @@ function find_growing where t =
   loop split(t, ";")
     if length(item) > 0
       two = split(item, ":")
-      b = number(two[2])
+      b = number(two[1])
       if (b >= 36 and b <= 44 and b != 41 and b != 37)
-        i = number(two[1]) - 1
-        will_grow(number(spot2[1]) * 16 + i % 16, floor(i / 256), number(spot2[2]) * 16 + floor(i / 16) % 16)
+        i = number(two[0]) - 1
+        will_grow(number(spot2[0]) * 16 + i % 16, floor(i / 256), number(spot2[1]) * 16 + floor(i / 16) % 16)
       end if
     end if
   end loop
@@ -345,11 +345,11 @@ function save_settings = save("emberwild settings", volume + "|" + mouse_speed +
 function load_settings =
   t = split(load("emberwild settings"), "|")
   if length(t) = 6
-    volume = number(t[1])
-    mouse_speed = number(t[2])
-    wide_view = number(t[3])
-    see_far = number(t[4])
-    music_on = t[5] = "true" or t[5] = "yes"
-    eng_shadows = number(t[6])
+    volume = number(t[0])
+    mouse_speed = number(t[1])
+    wide_view = number(t[2])
+    see_far = number(t[3])
+    music_on = t[4] = "true" or t[4] = "yes"
+    eng_shadows = number(t[5])
   end if
 end function

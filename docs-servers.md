@@ -59,7 +59,7 @@ open_database "prices.db"
 keep_history
 
 first = db_add(price(0, "mug", 350))
-one = db_read(price, "where id = ?", first)[1]
+one = db_read(price, "where id = ?", first)[0]
 one.rupees = 399
 db_change(one)
 print(db_text("select was || ' became ' || now from history order by id desc limit 1"))
@@ -77,7 +77,7 @@ with every question, as `Authorization: Bearer ...`. Your server only has to che
 ```lakerek
 sign_in_with setting("SIGN_IN", "https://accounts.google.com"), setting("APP_ID", "my-app")
 
-when get "/me" return "Hello {signed_in()}, your name is {signed_in("name")}"
+when get "/me" return "Hello {signed_in}, your name is {signed_in("name")}"
 
 when delete "/orders/:id" id as number
   must_be "admin, manager"
@@ -90,7 +90,7 @@ serve 8080
 | line | what it does |
 |---|---|
 | `sign_in_with "https://...", "my-app"` | tokens from this service are fine, when they're for this app. Write it twice for two services |
-| `signed_in()` | who it is: their email, or their name there. Nobody signed in? They get 401 |
+| `signed_in` | who it is: their email, or their name there. Nobody signed in? They get 401 |
 | `signed_in("name")` | one thing the token says about them |
 | `must_be "admin, manager"` | one of these is enough. Everyone else gets 403 |
 
@@ -122,7 +122,7 @@ when post "/sign-in" text name, text password
   return make_token(name, "admin", 60)
 end when
 
-when get "/me" return signed_in()
+when get "/me" return signed_in
 
 serve 8080
 ```
@@ -141,7 +141,7 @@ when post "/orders" text item
   count_up "orders_taken"
   measure "waiting_orders", 12
   log "an order for {item}"
-  return "thanks, this is visit {request_id()}"
+  return "thanks, this is visit {request_id}"
 end when
 
 serve 8080
@@ -152,7 +152,7 @@ serve 8080
   route, how long they took, and your own from `count_up` (only goes up) and `measure` (goes up and down).
 - With a key, `/metrics` only answers `Authorization: Bearer the-key`. Without one, everyone who can reach the server can read it.
 - `log_as "json"` writes one JSON object on each line, for programs that collect logs. `log_visits` adds a line for each visit.
-- Every visit has a number, `request_id()`. It's in the answer too, as `X-Request-Id`, and in the log. When another server sends one along, that one is used.
+- Every visit has a number, `request_id`. It's in the answer too, as `X-Request-Id`, and in the log. When another server sends one along, that one is used.
 
 ## Many visitors at once
 
@@ -182,10 +182,10 @@ thing payment has id as number or 0, who as text, amount as number
 open_database "payments.db"
 
 when post "/pay" number amount
-  who = signed_in()
+  who = signed_in
   answer = send("https://bank.example.com/pay", {who: who, amount: amount})
   db_add(payment(0, who, amount))
-  return "paid on {today()}: {answer}"
+  return "paid on {today}: {answer}"
 end when
 
 serve 8080
@@ -195,7 +195,7 @@ test "paying"
   pretend_time "2027-01-31 09:00"
   pretend "https://bank.example.com/", "ok"
   expect visit("/pay", {amount: 250}) = "paid on 2027-01-31: ok"
-  expect asked("https://bank.example.com/")[1] contains "250"
+  expect asked("https://bank.example.com/")[0] contains "250"
   expect db_number("select sum(amount) from payment") = 250
 end test
 

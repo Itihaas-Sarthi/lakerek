@@ -269,26 +269,29 @@ fn ltxt<T: Show>(l: &Lst<T>) -> String {
 }
 #[inline(always)]
 fn spot(i: f64, n: usize, line: usize, what: &str) -> usize {
-    if i >= 1.0 && i <= n as i64 as f64 {
+    if i >= 0.0 && i < n as i64 as f64 {
         let k = unsafe { i.to_int_unchecked::<i64>() };
-        if k as f64 == i { return k as usize - 1; }
+        if k as f64 == i { return k as usize; }
     }
     no_spot(i, n, line, what)
 }
 #[cold]
 #[inline(never)]
 fn no_spot(i: f64, n: usize, line: usize, what: &str) -> usize {
-    if i.fract() != 0.0 || i < 1.0 || i as usize > n {
+    if i.is_nan() || i.fract() != 0.0 || i < 0.0 || i >= n as f64 {
         if n == 0 {
             die(line, format!("This {} is empty, so there's no number {}.", what, numtxt(i)), "put something in it first.");
         }
-        if i == 0.0 {
-            die(line, format!("There's no number 0 in this {}: Lakerek counts from 1.", what), "the first one is number 1.");
+        if i == n as f64 {
+            die(line, format!("This {} has {} thing{}, and the first one is number 0, so there's no number {}.", what, n, if n == 1 { "" } else { "s" }, n), &format!("the last one is number {}.", n - 1));
+        }
+        if i == -1.0 {
+            die(line, format!("There's no number -1 in this {}. A place is -1 when something wasn't found.", what), "check it first, like: if place >= 0");
         }
         die(line, format!("This {} has {} thing{}, so there's no number {}.", what, n, if n == 1 { "" } else { "s" }, numtxt(i)),
-            &format!("use a whole number from 1 up to {}.", n));
+            &if n == 1 { "its only one is number 0.".to_string() } else { format!("use a whole number from 0 up to {}.", n - 1) });
     }
-    i as usize - 1
+    i as usize
 }
 #[inline(always)]
 fn lget<T: Clone>(l: &Lst<T>, i: f64, line: usize) -> T {
@@ -305,7 +308,7 @@ fn lget_into<T: Clone>(l: &Lst<T>, i: f64, line: usize, to: &mut T) {
 // the place is known to be a whole number
 #[inline(always)]
 fn spot_at(i: f64, n: usize, line: usize) -> usize {
-    if i >= 1.0 && i <= n as i64 as f64 { return unsafe { i.to_int_unchecked::<i64>() } as usize - 1; }
+    if i >= 0.0 && i < n as i64 as f64 { return unsafe { i.to_int_unchecked::<i64>() } as usize; }
     no_spot(i, n, line, "list")
 }
 #[inline(always)]
@@ -335,7 +338,7 @@ impl<T> Seen<T> for std::rc::Rc<RefCell<T>> {
 }
 fn lget_or<T: Clone>(l: &Lst<T>, i: f64, other: T) -> T {
     let v = l.seen();
-    if i >= 1.0 && i <= v.len() as f64 { v[i as usize - 1].clone() } else { other }
+    if i >= 0.0 && i < v.len() as f64 { v[i as usize].clone() } else { other }
 }
 fn treverse(t: &str) -> String { t.chars().rev().collect() }
 fn or_text(a: String, b: String) -> String { if a.trim().is_empty() { b } else { a } }
@@ -367,7 +370,7 @@ fn lpick<T: Clone>(l: &Lst<T>, line: usize) -> T {
     if n == 0 {
         die(line, "You can't pick from an empty list.".to_string(), "add something to it first, like: add \"Sam\" to names");
     }
-    lget(l, rnd(1.0, n as f64), line)
+    lget(l, rnd(0.0, n as f64 - 1.0), line)
 }
 fn tlen(s: &str) -> f64 { s.chars().count() as f64 }
 // where the letter with this place (counted from 0) starts, without looking at every letter one by one
@@ -389,8 +392,8 @@ fn letter_at(s: &str, k: usize) -> Option<usize> {
     if left == 0 { Some(b.len()) } else { None }
 }
 fn tget(s: &str, i: f64, line: usize) -> String {
-    if i >= 1.0 && i.fract() == 0.0 {
-        if let Some(c) = letter_at(s, i as usize - 1).and_then(|p| s[p..].chars().next()) {
+    if i >= 0.0 && i.fract() == 0.0 {
+        if let Some(c) = letter_at(s, i as usize).and_then(|p| s[p..].chars().next()) {
             return c.to_string();
         }
     }
@@ -884,11 +887,11 @@ fn lreverse<T>(l: &Lst<T>) {
 fn ljoin<T: Show>(l: &Lst<T>, sep: &str) -> String {
     l.borrow().iter().map(|x| x.show()).collect::<Vec<_>>().join(sep)
 }
-// from a to b (both counted from 1, both kept), cut down to what's really there
+// from a up to b, and b itself isn't in it (the first one is 0), cut down to what's really there
 fn crange(n: usize, a: f64, b: f64) -> (usize, usize) {
-    let a = if a.is_nan() { 1 } else { a.max(1.0).floor().min(n as f64 + 1.0) as usize };
+    let a = if a.is_nan() { 0 } else { a.max(0.0).floor().min(n as f64) as usize };
     let b = if b.is_nan() { n } else { b.min(n as f64).floor().max(0.0) as usize };
-    if a > b { (0, 0) } else { (a - 1, b) }
+    if a >= b { (0, 0) } else { (a, b) }
 }
 fn lpart<T: Clone>(l: &Lst<T>, a: f64, b: f64) -> Lst<T> {
     let v = l.borrow();
@@ -1209,10 +1212,10 @@ fn lshuffle<T>(l: &Lst<T>) {
     }
 }
 fn lfind<T: PartialEq>(l: &Lst<T>, x: &T) -> f64 {
-    l.borrow().iter().position(|y| y == x).map_or(0.0, |p| p as f64 + 1.0)
+    l.borrow().iter().position(|y| y == x).map_or(-1.0, |p| p as f64)
 }
 fn tfind(s: &str, x: &str) -> f64 {
-    s.find(x).map_or(0.0, |p| s[..p].chars().count() as f64 + 1.0)
+    s.find(x).map_or(-1.0, |p| s[..p].chars().count() as f64)
 }
 
 // ---- import "proof" ----
@@ -1661,7 +1664,7 @@ fn every_core<R: Send, F: Fn(i64, i64) -> R>(end: i64, part: &SendBox<&F>) -> Op
         r.ok()
     };
     let mut out: Vec<R> = Vec::new();
-    let mut at = 1;
+    let mut at = 0;
     let mut size = 1;
     let began = std::time::Instant::now();
     let mut fine = true;
@@ -1720,25 +1723,25 @@ fn lcat<T: Clone>(a: &Lst<T>, b: &Lst<T>) -> Lst<T> {
 // counting in steps: how many rounds, and the number in each one
 fn span(a: f64, z: f64, by: f64, down: bool, line: usize) -> i64 {
     if !(by > 0.0) {
-        die(line, format!("A loop can't go in steps of {}.", numtxt(by)), "use a number above 0. To count backwards, use  11 - count  in a  loop 10");
+        die(line, format!("A loop can't go in steps of {}.", numtxt(by)), "use a number above 0. To count backwards, use  10 - count  in a  loop 10");
     }
     // a tiny bit extra, because steps like 0.1 aren't exact
     let n = ((if down { a - z } else { z - a }) / by + 1e-9).floor() + 1.0;
     if n > 0.0 { n.min(9e18) as i64 } else { 0 }
 }
-// loop n: one past the last round
+// loop n: the rounds are 0 up to this
 #[inline(always)]
-fn upto(n: f64) -> i64 { (n.min(9e18) as i64).saturating_add(1) }
+fn upto(n: f64) -> i64 { n.min(9e18) as i64 }
 #[inline(always)]
 fn span_at(a: f64, round: f64, by: f64, down: bool) -> f64 {
     if by == 1.0 && a.abs() < 1e15 && unsafe { a.to_int_unchecked::<i64>() } as f64 == a {
-        return if down { a - (round - 1.0) } else { a + (round - 1.0) };
+        return if down { a - round } else { a + round };
     }
-    let v = if down { a - (round - 1.0) * by } else { a + (round - 1.0) * by };
+    let v = if down { a - round * by } else { a + round * by };
     if (a.fract() == 0.0 && by.fract() == 0.0) || v.abs() > 1e5 { v } else { (v * 1e10).round() / 1e10 }
 }
 fn times_text(t: &str, n: f64) -> String { t.repeat(n.clamp(0.0, 10_000_000.0) as usize) }
-fn lplaces<T>(l: &Lst<T>) -> Lst<f64> { newlst((1..=l.borrow().len()).map(|x| x as f64).collect()) }
+fn lplaces<T>(l: &Lst<T>) -> Lst<f64> { newlst((0..l.borrow().len()).map(|x| x as f64).collect()) }
 fn lw_pull<T>(l: &Lst<T>, i: f64, line: usize) -> T {
     let n = l.borrow().len();
     let at = spot(i, n, line, "list");
@@ -1746,7 +1749,7 @@ fn lw_pull<T>(l: &Lst<T>, i: f64, line: usize) -> T {
 }
 fn lw_put<T>(l: &Lst<T>, i: f64, x: T) {
     let n = l.borrow().len();
-    l.borrow_mut().insert((i.max(1.0) as usize - 1).min(n), x);
+    l.borrow_mut().insert((i.max(0.0) as usize).min(n), x);
 }
 fn seed(n: f64) {
     let mut z = (n.to_bits()).wrapping_add(0x9E37_79B9_7F4A_7C15);

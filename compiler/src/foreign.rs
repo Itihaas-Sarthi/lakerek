@@ -532,6 +532,12 @@ pub fn look(raw: &str, own: &dyn Fn(&str) -> bool, ends: Option<&str>) -> Option
             return said("To look for something in a list or in text, write `has`.", "like: if names has \"Sam\"", tail(format!("{}{} has {}{}", &t[..from], &t[from..p], &t[p + m.len()..z], &t[z + 1..])));
         }
     }
+    // range(5)     list(range(2, 6))     [n * 2 for n in range(5)]
+    if !own("range") && !["for ", "for(", "foreach", "loop "].iter().any(|w| t.starts_with(w)) {
+        if let Some(new) = ranges(t) {
+            return said("Lakerek makes a list of numbers with `each` and `count`.", "like: each(5, count)   for 0 to 4, or   numbers_between(2, 6)", tail(new));
+        }
+    }
     // sum(p.price for p in cart)     any(n > 3 for n in nums)     sorted(names, reverse=True)     max(people, key=lambda p: p.age)
     if let Some(l) = with_more(t) {
         return said(l.1, l.2, tail(l.0));
@@ -588,8 +594,39 @@ fn from_words(inside: &str) -> Option<(String, String)> {
     let list = only.map_or(list.to_string(), |c| format!("only({}, {})", list, turn(&check(&c))));
     Some((list, turn(&check(&e.replace(['\u{2}'], " in ").replace('\u{3}', " if ")))))
 }
+// range(5)  ->  each(5, count)        range(2, 6)  ->  numbers_between(2, 5)
+fn ranges(t: &str) -> Option<String> {
+    let p = t.match_indices("range(").map(|x| x.0).find(|p| !t[..*p].ends_with(|c: char| c.is_alphanumeric() || c == '_' || c == '.') && t[..*p].matches('"').count() % 2 == 0)?;
+    let mut d = 0;
+    let z = p + t[p..].char_indices().find(|(_, c)| { d += (*c == '(') as i32 - (*c == ')') as i32; *c == ')' && d == 0 })?.0;
+    let new = match parts(&t[p + 6..z]).as_slice() {
+        [n] => format!("each({}, count)", n),
+        [a, n] => format!("numbers_between({}, {})", a, one_less(n)),
+        [a, n, by] => {
+            let (a, n, by) = (a.parse::<i64>().ok()?, n.parse::<i64>().ok()?, by.parse::<i64>().ok().filter(|b| *b != 0)?);
+            let rounds = ((n - a) as f64 / by as f64).ceil().max(0.0);
+            format!("each({}, {} {} count * {})", rounds, a, if by < 0 { "-" } else { "+" }, by.abs())
+        }
+        _ => return None,
+    };
+    let (mut from, mut upto) = (&t[..p], &t[z + 1..]);
+    if let (Some(a), Some(b)) = (from.strip_suffix("list("), upto.strip_prefix(')')) {
+        (from, upto) = (a, b);
+    }
+    let now = format!("{}{}{}", from, new, upto);
+    if let (Some(a), Some(z)) = (now.find('['), now.rfind(']')) {
+        if let Some(new) = now.get(a + 1..z).and_then(made_from) {
+            return Some(format!("{}{}{}", &now[..a], new, &now[z + 1..]));
+        }
+    }
+    Some(now)
+}
 fn made_from(inside: &str) -> Option<String> {
     let (list, e) = from_words(inside)?;
+    // each(each(5, count), item * 2)  is  each(5, count * 2)
+    if let Some(n) = list.strip_prefix("each(").and_then(|l| l.strip_suffix(", count)")).filter(|_| e != "item") {
+        return Some(format!("each({}, {})", n, crate::fix::rename(&e, "item", "count")));
+    }
     Some(if e == "item" { list } else { format!("each({}, {})", list, e) })
 }
 // the new line, what's wrong and what to do
@@ -900,9 +937,9 @@ pub fn nearly(t: &str, own: &dyn Fn(&str) -> bool, msg: &str, hl: &str) -> Optio
             let Some((inner, rest)) = t[p + 1..].split_once(']') else { continue };
             let Some((a, z)) = inner.split_once(':').filter(|(a, z)| from < p && !inner.contains(['"', '[', '-']) && !z.contains(':') && !(a.is_empty() && z.is_empty())) else { continue };
             let list = &t[from..p];
-            let first = match a.trim() { "" => "1".to_string(), n => n.parse::<i64>().map_or(format!("{} + 1", n), |n| (n + 1).to_string()) };
+            let first = match a.trim() { "" => "0", n => n };
             let last = if z.trim().is_empty() { format!("length({})", list) } else { z.trim().to_string() };
-            return said("Lakerek takes some things out of a list with `part`.", "like: part(names, 2, 3)   for the 2nd and the 3rd", format!("{}part({}, {}, {}){}", &t[..from], list, first, last, rest));
+            return said("Lakerek takes some things out of a list with `part`.", "like: part(names, 1, 3)   for places 1 and 2", format!("{}part({}, {}, {}){}", &t[..from], list, first, last, rest));
         }
     }
     // loop i in range(5)

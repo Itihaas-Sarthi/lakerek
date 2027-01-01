@@ -1,6 +1,6 @@
 # Every easy word
 
-1,133 words that come with Lakerek, on top of the ones in [README.md](README.md). The part after `→` is what it gives back.
+1,134 words that come with Lakerek, on top of the ones in [README.md](README.md). The part after `→` is what it gives back.
 A name of your own always wins, and a program only carries the words it uses.
 
 Find one quickly: `lakerek words money`
@@ -161,18 +161,18 @@ Find one quickly: `lakerek words money`
 - `wrap_screen(810, 800)` → `10`
 - `is_off_screen(900, 5, 800, 600)` → `true`
 - `snap(47, 20)` → `40`
-- `cell_of(47, 20)` → `3`
-- `cell_middle(3, 20)` → `50`
-- `cell_number(3, 2, 10)` → `13`
-- `cell_across(13, 10)` → `3`
-- `cell_down(13, 10)` → `2`
+- `cell_of(47, 20)` → `2`
+- `cell_middle(2, 20)` → `50`
+- `cell_number(2, 1, 10)` → `12`
+- `cell_across(12, 10)` → `2`
+- `cell_down(12, 10)` → `1`
 - `is_dark_square(1, 1)` → `true`
 - `follow(0, 100, 0.1)` → `10`
 - `bounce_height(100, 0.5, 2)` → `25`
 - `jump_height(1, 10, 4)` → `8`
 - `wave(0.25, 0, 10)` → `10`
 - `blink(0.7, 0.5)` → `false`
-- `frame_of(1.5, 4, 4)` → `3`
+- `frame_of(1.5, 4, 4)` → `2`
 - `ease_in(0.5)` → `0.25`
 - `ease_out(0.5)` → `0.75`
 - `ease_both(0.75)` → `0.875`
@@ -257,9 +257,9 @@ Find one quickly: `lakerek words money`
 - `remove_end("photo.jpg", ".jpg")` → `"photo"`
 - `replace_first("a-b-c", "-", "+")` → `"a+b-c"`
 - `replace_last("a-b-c", "-", "+")` → `"a-b+c"`
-- `find_last("a-b-c", "-")` → `4`
-- `insert_text("helo", 3, "l")` → `"hello"`
-- `cut_text("hello", 2, 3)` → `"hlo"`
+- `find_last("a-b-c", "-")` → `3`
+- `insert_text("helo", 2, "l")` → `"hello"`
+- `cut_text("hello", 1, 3)` → `"hlo"`
 - `before_last("a/b/c", "/")` → `"a/b"`
 - `after_last("a/b/c", "/")` → `"c"`
 - `left_pad("7", 3, ".")` → `"..7"`
@@ -321,7 +321,7 @@ Find one quickly: `lakerek words money`
 - `url_decode("a%20b%26c")` → `"a b&c"`
 - `checksum("hello")` → `532`
 - `short_code("hello")` → `"2cf24dba"`
-- `letter_at("hello", 2)` → `"e"`
+- `letter_at("hello", 1)` → `"e"`
 
 ## Checks
 
@@ -364,21 +364,21 @@ Find one quickly: `lakerek words money`
 - `all_but_first([1, 2, 3])` → `[2, 3]`
 - `all_but_last([1, 2, 3])` → `[1, 2]`
 - `is_empty([1])` → `false`
-- `pick_from(["a", "b"], 2)` → `"b"`
+- `pick_from(["a", "b"], 1)` → `"b"`
 - `get_or([5, 6], 9, 0)` → `0`
-- `get_around(["a", "b", "c"], 4)` → `"a"`
+- `get_around(["a", "b", "c"], 3)` → `"a"`
 - `next_in(["a", "b", "c"], "c")` → `"a"`
 - `last_before(["a", "b", "c"], "a")` → `"c"`
 - `middle_one([1, 2, 3])` → `2`
 - `without([1, 2, 1], 1)` → `[2]`
-- `without_place(["a", "b", "c"], 2)` → `["a", "c"]`
-- `insert_at(["a", "c"], 2, "b")` → `["a", "b", "c"]`
+- `without_place(["a", "b", "c"], 1)` → `["a", "c"]`
+- `insert_at(["a", "c"], 1, "b")` → `["a", "b", "c"]`
 - `add_first(["b"], "a")` → `["a", "b"]`
-- `swap_places([1, 2, 3], 1, 3)` → `[3, 2, 1]`
-- `move_place(["a", "b", "c"], 1, 3)` → `["b", "c", "a"]`
+- `swap_places([1, 2, 3], 0, 2)` → `[3, 2, 1]`
+- `move_place(["a", "b", "c"], 0, 2)` → `["b", "c", "a"]`
 - `replace_in([1, 2, 1], 1, 9)` → `[9, 2, 9]`
 - `count_in([1, 2, 1], 1)` → `2`
-- `places_of(["a", "b", "a"], "a")` → `[1, 3]`
+- `places_of(["a", "b", "a"], "a")` → `[0, 2]`
 - `list_has_any([1, 2], [2, 9])` → `true`
 - `list_has_all([1, 2], [2, 9])` → `false`
 - `every_nth([1, 2, 3, 4], 2)` → `[2, 4]`
@@ -456,8 +456,8 @@ Find one quickly: `lakerek words money`
 - `odds_in([1, 2, 5])` → `[1, 5]`
 - `count_above([1, 5, 9], 4)` → `2`
 - `count_below([1, 5, 9], 4)` → `1`
-- `biggest_place([1, 9, 5])` → `2`
-- `smallest_place([4, 9, 1])` → `3`
+- `biggest_place([1, 9, 5])` → `1`
+- `smallest_place([4, 9, 1])` → `2`
 - `second_biggest([1, 9, 5, 9])` → `5`
 - `rank_in([50, 90, 70], 70)` → `2`
 - `shares_of([1, 3])` → `[25, 75]`
@@ -526,15 +526,15 @@ Find one quickly: `lakerek words money`
 - `add_months("2026-01-31", 1)` → `"2026-02-28"`
 - `add_years("2028-02-29", 1)` → `"2029-02-28"`
 - `next_weekday("2026-12-25", "Monday")` → `"2026-12-28"`
-- `days_until(add_days(today(), 9))` → `9`
-- `days_since(add_days(today(), -9))` → `9`
+- `days_until(add_days(today, 9))` → `9`
+- `days_since(add_days(today, -9))` → `9`
 - `is_past("2020-01-01")` → `true`
 - `is_future("2020-01-01")` → `false`
 - `is_today("2020-01-01")` → `false`
 - `is_same_month("2026-12-01", "2026-12-25")` → `true`
 - `age_on("2012-08-15", "2026-08-14")` → `13`
-- `age_now(today())` → `0`
-- `next_birthday(today())` → `today()`
+- `age_now(today)` → `0`
+- `next_birthday(today)` → `today`
 - `indian_date("2026-12-25")` → `"25/12/2026"`
 - `american_date("2026-12-25")` → `"12/25/2026"`
 - `from_indian_date("25/12/2026")` → `"2026-12-25"`
@@ -886,6 +886,7 @@ Find one quickly: `lakerek words money`
 - `ask_date("Which day? ")`
 - `ask_list("Names, with commas: ")`
 - `ask_word("Red or blue? ", ["red", "blue"])`
+- `ask_yes("Save it? ")`
 - `wait_for_enter`
 - `quiz("2 + 2? ", 4)`
 
@@ -917,18 +918,18 @@ Find one quickly: `lakerek words money`
 
 - `pop([4, 5, 6])` → `6`
 - `pop_first([4, 5, 6])` → `4`
-- `pop_at([4, 5, 6], 2)` → `5`
+- `pop_at([4, 5, 6], 1)` → `5`
 - `pop_biggest([4, 9, 6])` → `9`
 - `pop_smallest([4, 9, 6])` → `4`
 - `pop_random([4, 5, 6])`
 - `put_first([2, 3], 1)`
-- `put_at([1, 3], 2, 2)`
+- `put_at([1, 3], 1, 2)`
 - `put_sorted([1, 3], 2)`
 - `add_once(["a"], "a")`
 - `add_all([1], [2, 3])`
 - `empty_out([1, 2])`
-- `bisect([10, 20, 30], 25)` → `3`
-- `binary_find([10, 20, 30], 20)` → `2`
+- `bisect([10, 20, 30], 25)` → `2`
+- `binary_find([10, 20, 30], 20)` → `1`
 
 ## Patterns in text
 
@@ -1027,14 +1028,14 @@ Find one quickly: `lakerek words money`
 - `sign_in_with "https://login.example.com", "my-app"` people sign in there. Only tokens for this app count
 - `sign_in_key setting("SIGN_KEY")` the key for tokens of your own. 32 letters or more
 - `make_token("asha@example.com", "admin", 60)` a token that works for 60 minutes
-- `signed_in()` → who asks, or the visitor gets "Sign in first". `signed_in("name")` gives one thing about them
+- `signed_in` → who asks, or the visitor gets "Sign in first". `signed_in("name")` gives one thing about them
 - `must_be "admin, manager"` one of these is enough. Everyone else gets "not allowed"
 - `health_pages` makes `/health` and `/metrics`. `health_pages setting("METRICS_KEY")` puts a key on the numbers
 - `count_up "orders_paid"` counts something for `/metrics`. `count_up "money", 250` adds more than 1
 - `measure "waiting", 5` a number for `/metrics` that goes up and down
 - `log_visits` a line in the log for each visit
-- `request_id()` → the number of this visit. It's in the log and the answer too
-- `sent_text()` → everything the visitor sent, letter by letter
+- `request_id` → the number of this visit. It's in the log and the answer too
+- `sent_text` → everything the visitor sent, letter by letter
 
 
 ## Databases

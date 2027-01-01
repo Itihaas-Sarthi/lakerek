@@ -14,5 +14,5 @@ if score > number(best)
   sound(784, 0.3)
 else
   print(red("no high score this time"))
-  beep()
+  beep
 end if

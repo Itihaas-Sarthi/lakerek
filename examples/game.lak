@@ -18,7 +18,7 @@ loop
   if doty > 470
     if dotx > x - 40 and dotx < x + 40
       score = score + 1
-      beep()
+      beep
     end if
     doty = 0
     dotx = random(20, 380)

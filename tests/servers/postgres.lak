@@ -13,7 +13,7 @@ a.owes = 0.1 + 0.2
 db_change(a)
 all = db_read(customer, "where name = ?", "Asha")
 print length(all)
-print all[1].owes
+print all[0].owes
 
 try
   all or nothing

@@ -2,7 +2,7 @@
 // where its parts come from, and rules that don't let small slips through.
 //   strict rules                  every "worth a look" counts as a mistake, and functions say what they take and give
 //   allow internet, database      the only outside things this program and its packages can use   (allow nothing: none at all)
-//   needs lakerek 3               an older Lakerek says so, instead of a strange mistake
+//   needs lakerek 4               an older Lakerek says so, instead of a strange mistake
 use super::*;
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
@@ -13,12 +13,12 @@ thread_local! {
 }
 
 const CAN: &[(&str, &str, &[&str])] = &[
-    ("internet", "the internet", &["fetch", "send", "request", "send_email", "sign_in_with", "bedrock", "azure_ai"]),
+    ("internet", "the internet", &["fetch", "send", "request", "try_request", "send_email", "sign_in_with", "bedrock", "azure_ai"]),
     ("cloud", "cloud services", &["cloud_save", "cloud_load", "cloud_files", "cloud_delete", "cloud_put", "cloud_get", "cloud_secret", "queue_add", "queue_next", "queue_done"]),
     ("visitors", "visitors from other computers", &["serve", "listen"]),
-    ("files", "files on this computer", &["save", "load", "append", "readlines", "read_bytes", "save_bytes", "make_folder", "is_folder", "move_file", "delete_file", "file_age", "files", "exists", "share", "reply_file", "log_to", "read_csv", "log_as"]),
+    ("files", "files on this computer", &["save", "load", "append", "readlines", "read_bytes", "save_bytes", "make_folder", "is_folder", "move_file", "delete_file", "delete_folder", "file_age", "files", "exists", "share", "reply_file", "log_to", "read_csv", "log_as"]),
     ("database", "a database", &["open_database", "close_database", "db_add", "db_change", "db_remove", "db_read", "db_run", "db_number", "db_text", "db_begin", "db_step", "keep_history"]),
-    ("programs", "other programs on this computer", &["command", "call_library"]),
+    ("programs", "other programs on this computer", &["command", "try_command", "call_library"]),
     ("settings", "settings and passwords", &["env", "setting", "secret", "human"]),
     ("other languages", "code in other languages", &[]),
 ];
@@ -57,6 +57,9 @@ pub fn head(src: &str) -> R<(String, Head)> {
         }
         if let Some(v) = needs_line(&t) {
             let n = |v: &str| { let mut p = v.split('.').map(|x| x.trim().parse::<u32>().unwrap_or(0)); (p.next().unwrap_or(0), p.next().unwrap_or(0), p.next().unwrap_or(0)) };
+            if n(v) < n("4") {
+                return Err(dg(ln, format!("This program was written for Lakerek {}, where the first thing in a list was number 1. Lakerek 4 counts from 0.", v), "check every `count`, every place like names[1], and words like `part` and `find`. Then write:  needs lakerek 4"));
+            }
             if n(v) > n(env!("CARGO_PKG_VERSION")) {
                 return Err(dg(ln, format!("This program needs Lakerek {}, and this is Lakerek {}.", v, env!("CARGO_PKG_VERSION")), "get the newest Lakerek, or take this line out and see if it still works.").hl(v).stop());
             }
@@ -90,8 +93,17 @@ pub fn uses(lines: &[(usize, Vec<Tok>)]) -> Vec<(&'static str, String, usize)> {
         for (i, x) in t.iter().enumerate() {
             match x {
                 Tok::Tpl(s) => {
-                    for p in s.split('{').skip(1).filter_map(|p| p.split_once('}')).map(|p| p.0) {
-                        for w in p.split(|c: char| !c.is_alphanumeric() && c != '_') { if p.contains(&format!("{}(", w)) && !w.is_empty() { add(&mut out, w, *ln); } }
+                    // "{load("a.txt")}"   "{load {name}}"   "{load name}"   "{"x" of load name}"
+                    let mut at = 0;
+                    while let Some(h) = s[at..].find('{').map(|h| at + h) {
+                        let Some(len) = plain::hole(&s[h..]) else { break };
+                        if let Ok(t) = lex(&s[h + 1..h + len], *ln) {
+                            for (i, x) in t.iter().enumerate() {
+                                let given = match t.get(i + 1) { Some(Tok::Num(_) | Tok::Str(_) | Tok::Tpl(_)) => true, Some(Tok::Id(w)) => !KEYWORDS.contains(&w.as_str()) && w != "then", Some(x) => x.is("("), None => can_of(x.id().unwrap_or("")).is_some() && builtin(x.id().unwrap_or("")) == Some(0) };
+                                if let Some(w) = x.id().filter(|_| given && !(i > 0 && t[i - 1].is("."))) { add(&mut out, w, *ln); }
+                            }
+                        }
+                        at = h + 1;
                     }
                 }
                 Tok::Id(w) if !(i > 0 && t[i - 1].is(".")) && !t.get(i + 1).map_or(false, |x| x.is("=")) && !(i == 1 && t[0].id() == Some("function")) => {
@@ -394,7 +406,7 @@ pub fn audit(args: &[String]) -> Result<i32, String> {
         }
         let toks = lines.iter().find(|x| x.0 == ln).map(|x| x.1.as_slice()).unwrap_or(&[]);
         let has = |w: &str| toks.iter().any(|t| t.id() == Some(w)) && !own.contains(w);
-        if has("command") && toks.iter().any(|t| matches!(t, Tok::Tpl(s) if s.contains('{'))) {
+        if (has("command") || has("try_command")) && toks.iter().any(|t| matches!(t, Tok::Tpl(s) if s.contains('{'))) {
             bad.push((false, ln, "A value is put into a command for the computer. If it comes from a visitor, they could run anything.".into(), "only use values you made yourself, or check them first"));
         }
     }

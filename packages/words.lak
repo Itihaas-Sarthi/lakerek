@@ -4,16 +4,16 @@
 function count_words t = length(split(t, " "))
 
 # true if the text begins with beginning
-function starts_with t, beginning = part(t, 1, length(beginning)) = beginning
+function starts_with t, beginning = part(t, 0, length(beginning)) = beginning
 
 # true if the text finishes with ending
-function ends_with t, ending = part(t, length(t) - length(ending) + 1, length(t)) = ending
+function ends_with t, ending = part(t, length(t) - length(ending), length(t)) = ending
 
 # the text written back to front
 function backwards t =
   out = ""
   loop length(t)
-    out = part(t, count, count) + out
+    out = part(t, count, count + 1) + out
   end loop
   return out
 end function

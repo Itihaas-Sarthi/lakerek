@@ -670,21 +670,21 @@ impl Pv {
             }
             Lt::Lit(v, s) => {
                 if let Some(q) = i.constant() {
-                    if q.is_int() && q.n >= 1 && q.n <= v.len() as i128 {
-                        return v[q.n as usize - 1].clone();
+                    if q.is_int() && q.n >= 0 && q.n < v.len() as i128 {
+                        return v[q.n as usize].clone();
                     }
                 }
                 let a = self.atom("nothing", vec![Val::List(Rc::new(l.clone())), Val::Num(i.clone())], *s, false).0;
                 let mut out = self.wrap(a);
                 if v.len() <= 12 {
                     for (k, x) in v.iter().enumerate().rev() {
-                        out = self.ite(&F::eq(i, &Poly::n(k as i128 + 1)), x, &out);
+                        out = self.ite(&F::eq(i, &Poly::n(k as i128)), x, &out);
                     }
                 }
                 out
             }
             Lt::Push(r, x) => {
-                let n = self.len(r).plus(1);
+                let n = self.len(r);
                 match F::eq(i, &n) {
                     F::T => (**x).clone(),
                     F::Fa => self.get(r, i),
@@ -1006,7 +1006,7 @@ impl Pv {
             F::Q(q, all) => {
                 let small = st.norm(&q.hi).constant().map(|c| c.floor().n).filter(|n| *n <= 6);
                 if let Some(n) = small {
-                    let parts: Vec<F> = (1..=n).map(|i| self.qbody(q, &Poly::n(i))).collect();
+                    let parts: Vec<F> = (0..n).map(|i| self.qbody(q, &Poly::n(i))).collect();
                     return if *all { parts.iter().all(|x| self.assume(st, x)) } else { let f = F::or(parts); self.assume(st, &f) };
                 }
                 if *all {
@@ -1018,7 +1018,7 @@ impl Pv {
                 // "some": give the one that works a name
                 let k = Poly::atom(self.atom(&format!("some{}{}", q.id, q.neg), vec![], Sort::Num, true).0);
                 let b = self.qbody(q, &k);
-                self.assume(st, &F::ge(&k, &Poly::n(1))) && self.assume(st, &F::ge(&q.hi, &k)) && self.assume(st, &b)
+                self.assume(st, &F::ge(&k, &Poly::zero())) && self.assume(st, &F::ge(&q.hi, &k.plus(1))) && self.assume(st, &b)
             }
         }
     }
@@ -1489,10 +1489,10 @@ impl Pv {
                 }
             }
             at.extend(t.roots.iter().cloned());
-            at.push(q.hi.clone());
+            at.push(q.hi.plus(-1));
             if t.gets.is_empty() {
                 at.extend(somes.iter().cloned());
-                at.push(Poly::n(1));
+                at.push(Poly::zero());
                 at.extend(gets.iter().map(|g| g.2.clone()));
             }
             let mut n = 0;
@@ -1512,7 +1512,7 @@ impl Pv {
                 }
                 n += 1;
                 let b = self.qbody(&q, &i);
-                let f = F::or(vec![F::whole(i.clone()).not(), F::gt(&Poly::n(1), &i), F::gt(&i, &q.hi), b]);
+                let f = F::or(vec![F::whole(i.clone()).not(), F::gt(&Poly::zero(), &i), F::gt(&i.plus(1), &q.hi), b]);
                 news = true;
                 if !self.assume(st, &f) {
                     return None;

@@ -7,7 +7,7 @@ thing item_kind has name, uses
 function board_line b, y =
   row = ""
   loop length(b)
-    row = row + b[count][y]
+    row = row + b[count][y - 1]
   end loop
   return row
 end function
@@ -19,27 +19,27 @@ end function
 
 function evens n =
   if n < 2, return []
-  return only(each(n, count), item % 2 = 0)
+  return only(each(n, count + 1), item % 2 = 0)
 end function
 
 test "a grid"
   g = grid(3, 2, 0)
-  g[2][1] = 5
-  g 3 2 = 7
-  x = 1
-  y = 2
+  g[1][0] = 5
+  g 2 1 = 7
+  x = 0
+  y = 1
   g x y = 9
   g[x][y] += 1
   expect g = [[0, 10], [5, 0], [0, 7]]
-  expect g[2][1] = 5
+  expect g[1][0] = 5
   expect g x y = 10
-  expect g 3 2 = 7
+  expect g 2 1 = 7
   expect length(g) = 3
 end test
 
 test "text grid"
   b = grid(3, 3, ".")
-  b[2][2] = "x"
+  b[1][1] = "x"
   expect board_line(b, 2) = ".x."
   expect board_line(b, 1) = "..."
 end test
@@ -48,12 +48,12 @@ test "things hold lists"
   p = player("Sam", 3, [])
   add item_kind("sword", 5) to p.bag
   add item_kind("map", 1) to p.bag
-  p.bag[1].uses -= 2
-  p.bag[2].name = "old map"
-  expect p.bag[1].uses = 3
-  expect p.bag[2].name = "old map"
+  p.bag[0].uses -= 2
+  p.bag[1].name = "old map"
+  expect p.bag[0].uses = 3
+  expect p.bag[1].name = "old map"
   expect length(p.bag) = 2
-  remove p.bag[1] from p.bag
+  remove p.bag[0] from p.bag
   expect length(p.bag) = 1
 end test
 
@@ -63,7 +63,7 @@ test "a dictionary of lists"
   add "leek" to d["veg"]
   d["nuts"] = ["almond"]
   expect d["fruit"] = ["apple", "pear"]
-  expect d["veg"][1] = "leek"
+  expect d["veg"][0] = "leek"
   expect length(d) = 3
 end test
 
@@ -91,11 +91,11 @@ test "only and each"
   nums = [4, 9, 2, 7]
   expect only(nums, item > 3) = [4, 9, 7]
   expect each(nums, item * 2) = [8, 18, 4, 14]
-  expect each(4, count * count) = [1, 4, 9, 16]
+  expect each(4, (count + 1) * (count + 1)) = [1, 4, 9, 16]
   expect length(only(nums, item > 100)) = 0
   expect every(nums, item > 1)
   expect not some(nums, item = 5)
-  expect only(each(nums, item + count), item % 2 = 1) = [5, 11, 5, 11]
+  expect only(each(nums, item + count + 1), item % 2 = 1) = [5, 11, 5, 11]
 end test
 
 test "sort by"
@@ -111,16 +111,16 @@ end test
 
 test "take, insert and copy"
   l = ["a", "b", "c"]
-  expect take(l, 2) = "b"
-  insert(l, 1, "z")
+  expect take(l, 1) = "b"
+  insert(l, 0, "z")
   expect l = ["z", "a", "c"]
   m = copy(l)
   add "q" to m
   expect length(l) = 3
   g = grid(2, 2, 1)
   h = copy(g)
-  h[1][1] = 50
-  expect g[1][1] = 1
+  h[0][0] = 50
+  expect g[0][0] = 1
   p = friend("Sam", 1, ["x"])
   q = copy(p)
   q.name = "Jo"
@@ -141,7 +141,7 @@ test "lists compared and searched by what's inside"
   g = [[1, 2], [3, 4]]
   expect g has [3, 4]
   expect not (g has [4, 3])
-  expect find(g, [3, 4]) = 2
+  expect find(g, [3, 4]) = 1
   expect length(unique([[1], [1], [2]])) = 2
   remove [1, 2] from g
   expect g = [[3, 4]]
@@ -162,7 +162,7 @@ print("run me with  lakerek test")
 test "+= picks its place once"
   g = grid(3, 3, 0)
   loop 60
-    g[random(1, 3)][random(1, 3)] += 1
+    g[random(1, 3) - 1][random(1, 3) - 1] += 1
   end loop
   expect sum(each(g, sum(item))) = 60
   bags = dictionary("a", 0, "b", 0, "c", 0)

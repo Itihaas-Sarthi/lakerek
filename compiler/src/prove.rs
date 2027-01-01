@@ -204,7 +204,7 @@ fn callee(e: &Expr, funs: &HashMap<String, Rc<Fun>>) -> Option<Rc<Fun>> {
 }
 // words whose answer can be different every time
 const CHANGING: &[&str] = &[
-    "ask", "input", "int.input", "random", "pick", "shuffle", "load", "readlines", "now", "seconds", "key", "pressed", "mousex", "mousey", "click", "rightclick", "visitor", "method", "posted", "fetch", "request", "env", "files", "exists", "command", "args", "send", "dig", "dig_all", "json", "header", "visit", "html",
+    "ask", "input", "int.input", "random", "pick", "shuffle", "load", "readlines", "now", "seconds", "key", "pressed", "mousex", "mousey", "click", "rightclick", "visitor", "method", "posted", "fetch", "request", "env", "files", "exists", "command", "try_command", "command_worked", "command_mistake", "try_request", "answer_code", "answer_header", "args", "send", "dig", "dig_all", "json", "header", "visit", "html",
 ];
 // words that only do something, and don't change any value
 const DOING: &[&str] = &["print", "wait", "clear", "beep", "sound", "effect", "sparks", "triangle", "camera_follow", "camera_off", "save", "append", "show", "window", "color", "circle", "box", "line", "write", "camera", "cube", "ball", "block", "cone", "tube", "spin", "light", "fog"];
@@ -450,7 +450,7 @@ impl Pv {
                     _ => return self.hard("I can't follow dictionaries", "use a list instead."),
                 };
                 if code {
-                    let ok = F::and(vec![F::whole(i.clone()), F::ge(&i, &Poly::n(1)), F::ge(&n, &i)]);
+                    let ok = F::and(vec![F::whole(i.clone()), F::ge(&i, &Poly::zero()), F::ge(&n, &i.plus(1))]);
                     self.must(s, ok, |p| dg(line, format!("I can't prove this place is always inside the list or text: {}", p.src(line)), "check the place first, or add a  needs  line, like: needs length(nums) > 0"));
                 }
                 match o {
@@ -459,7 +459,7 @@ impl Pv {
                         let (a, new) = self.atom("letter", vec![Val::Text(t.clone()), Val::Num(i.clone())], Sort::Text, false);
                         if new {
                             let one = self.text_len(&vec![Tp::Atom(a)]);
-                            let bad = F::or(vec![F::gt(&Poly::n(1), &i), F::gt(&i, &n), F::whole(i.clone()).not(), F::eq(&one, &Poly::n(1))]);
+                            let bad = F::or(vec![F::gt(&Poly::zero(), &i), F::ge(&i, &n), F::whole(i.clone()).not(), F::eq(&one, &Poly::n(1))]);
                             self.atoms[a as usize].ax.push(bad);
                         }
                         self.wrap(a)
@@ -479,7 +479,7 @@ impl Pv {
                     // running the check itself has to be safe too
                     let k = Poly::atom(self.fresh_atom("count", Sort::Num, true));
                     let mut t = s.clone();
-                    t.hyps.extend([F::ge(&k, &Poly::n(1)), F::ge(&hi, &k)]);
+                    t.hyps.extend([F::ge(&k, &Poly::zero()), F::ge(&hi, &k.plus(1))]);
                     t.env.remove("count");
                     t.env.remove("item");
                     t.counts.push(k.clone());
@@ -755,15 +755,15 @@ impl Pv {
                 self.list_index.insert(key, b);
                 let new = Lt::Base(b);
                 let (n, m) = (self.len(&new), self.len(&l));
-                let fits = F::and(vec![F::whole(x.clone()), F::whole(y.clone()), F::ge(&x, &one), F::ge(&m, &y), F::ge(&y.plus(1), &x)]);
+                let fits = F::and(vec![F::whole(x.clone()), F::whole(y.clone()), F::ge(&x, &Poly::zero()), F::ge(&m, &y), F::ge(&y, &x)]);
                 let same = {
                     let (l, x, new) = (l.clone(), x.clone(), new.clone());
                     self.quant(n.clone(), true, Rc::new(move |p, i| {
-                        let (a, b) = (p.get(&new, i), p.get(&l, &i.add(&x).plus(-1)));
+                        let (a, b) = (p.get(&new, i), p.get(&l, &i.add(&x)));
                         p.val_eq(&a, &b)
                     }))
                 };
-                self.lists[b as usize].ax = vec![F::ge(&m, &n), F::or(vec![fits.not(), F::and(vec![F::eq(&n, &y.sub(&x).plus(1)), same])])];
+                self.lists[b as usize].ax = vec![F::ge(&m, &n), F::or(vec![fits.not(), F::and(vec![F::eq(&n, &y.sub(&x)), same])])];
                 Val::List(Rc::new(new))
             }
             "sort" | "reverse" => {
@@ -777,7 +777,7 @@ impl Pv {
                 if n == "reverse" {
                     let m2 = m.clone();
                     let q = self.quant(m, true, Rc::new(move |p, i| {
-                        let (a, b) = (p.get(&r, i), p.get(&l, &m2.sub(i).plus(1)));
+                        let (a, b) = (p.get(&r, i), p.get(&l, &m2.sub(i).plus(-1)));
                         p.val_eq(&a, &b)
                     }));
                     s.hyps.push(q);
@@ -804,7 +804,7 @@ impl Pv {
                 let m = self.len(&l);
                 self.must(s, F::ge(&m, &one), |_| dg(line, "I can't prove this list always has something in it to pick.", "add a  needs  line, like: needs length(names) > 0"));
                 let k = Poly::atom(self.fresh_atom("pick", Sort::Num, true));
-                s.hyps.extend([F::ge(&k, &one), F::ge(&m, &k)]);
+                s.hyps.extend([F::ge(&k, &Poly::zero()), F::ge(&m, &k.plus(1))]);
                 self.get(&l, &k)
             }
             "int.input" if code => Val::Num(Poly::atom(self.fresh_atom("typed", Sort::Num, true))),
@@ -840,11 +840,11 @@ impl Pv {
                     let (r, new) = self.atom("find", vec![Val::Text(t), Val::Text(y)], Sort::Num, true);
                     let p = Poly::atom(r);
                     if new {
-                        self.atoms[r as usize].ax = vec![F::cmp(p.clone(), Rel::Ge), F::ge(&m.plus(1), &p)];
+                        self.atoms[r as usize].ax = vec![F::ge(&p, &Poly::n(-1)), F::ge(&m, &p)];
                     }
                     return Ok(Val::Num(p));
                 };
-                // 0 when it isn't there, otherwise the first place it is
+                // -1 when it isn't there, otherwise the first place it is
                 let m = self.len(&l);
                 let (r, new) = self.atom("find", vec![Val::List(l.clone()), x.clone()], Sort::Num, true);
                 let p = Poly::atom(r);
@@ -859,8 +859,8 @@ impl Pv {
                         }))
                     };
                     let none = mk(self, m.clone());
-                    let earlier = mk(self, p.plus(-1));
-                    self.atoms[r as usize].ax = vec![F::or(vec![F::and(vec![F::cmp(p.clone(), Rel::Eq), none]), F::and(vec![F::ge(&p, &one), F::ge(&m, &p), hit, earlier])])];
+                    let earlier = mk(self, p.clone());
+                    self.atoms[r as usize].ax = vec![F::or(vec![F::and(vec![F::eq(&p, &Poly::n(-1)), none]), F::and(vec![F::ge(&p, &Poly::zero()), F::ge(&m, &p.plus(1)), hit, earlier])])];
                 }
                 Val::Num(p)
             }
@@ -1217,7 +1217,7 @@ impl Pv {
                 let Some(Val::List(l)) = s.env.get(n).cloned() else { return self.hard(format!("I can't follow `{}` here", n), "use a list that's an input, or one made in this function.") };
                 let i = self.as_num(i)?;
                 let m = self.len(&l);
-                let ok = F::and(vec![F::whole(i.clone()), F::ge(&i, &Poly::n(1)), F::ge(&m, &i)]);
+                let ok = F::and(vec![F::whole(i.clone()), F::ge(&i, &Poly::zero()), F::ge(&m, &i.plus(1))]);
                 self.must(&mut s, ok, |p| dg(line, format!("I can't prove this place is always inside the list: {}", p.src(line)), "check the place first, or add a  needs  line."));
                 s.env.insert(n.clone(), Val::List(Rc::new(Lt::Set(l, i, Box::new(v)))));
             }
@@ -1317,7 +1317,7 @@ impl Pv {
         let anything = self.touched(body, &s, &mut vars, &mut parts);
         if let (Some(Expr::Var(l)), Some(_)) = (cnt, &list) {
             if vars.contains(l) || anything {
-                return self.hard(format!("the loop changes `{}` while going through it", l), "go through a copy:  loop part(nums, 1, length(nums))");
+                return self.hard(format!("the loop changes `{}` while going through it", l), "go through a copy:  loop part(nums, 0, length(nums))");
             }
         }
         let zero_or_more = hi.as_ref().map_or(false, |h| self.prove(&s.hyps, &F::and(vec![F::whole(h.clone()), F::cmp(h.clone(), Rel::Ge)]), 400));
@@ -1340,7 +1340,7 @@ impl Pv {
             }
             let c = hi.as_ref().map(|_| {
                 let c = Poly::atom(p.fresh_atom("count", Sort::Num, true));
-                h.hyps.push(F::ge(&c, &Poly::n(1)));
+                h.hyps.push(F::ge(&c, &Poly::zero()));
                 c
             });
             (h, c)
@@ -1348,7 +1348,7 @@ impl Pv {
         let enter = |p: &mut Pv, h: &Sx, c: &Option<Poly>| -> Sx {
             let mut h = h.clone();
             if let (Some(c), Some(hi)) = (c, &hi) {
-                h.hyps.push(F::ge(hi, c));
+                h.hyps.push(F::ge(hi, &c.plus(1)));
                 h.counts.push(c.clone());
                 if let Some(l) = &list {
                     let it = p.get(l, c);
@@ -1374,7 +1374,7 @@ impl Pv {
                     let old = self.w.entry.clone();
                     self.w.at = st.line;
                     // make sure I understand it before relying on it
-                    let mut t = at_count(&s, hi.as_ref().map(|_| Poly::n(1)));
+                    let mut t = at_count(&s, hi.as_ref().map(|_| Poly::zero()));
                     t.old = old.clone();
                     self.ev(&e, &mut t, false, false)?;
                     user.push(Cand { f: Rc::new(move |p, s| { let mut s = s.clone(); if s.old.is_none() { s.old = old.clone(); } p.spec(&e, &s) }), line: Some(st.line), desc: String::new() });
@@ -1384,7 +1384,7 @@ impl Pv {
             }
         }
         self.w.at = line;
-        let start = at_count(&s, hi.as_ref().map(|_| Poly::n(1)));
+        let start = at_count(&s, hi.as_ref().map(|_| Poly::zero()));
         if !self.w.quiet {
             for c in &user {
                 let f = (c.f)(self, &start);
@@ -1485,9 +1485,9 @@ impl Pv {
         }
         if let (Some(hi), Some(_)) = (&hi, &c) {
             if zero_or_more {
-                // it ran exactly `hi` times, so count would be hi + 1
+                // it ran exactly `hi` times, so count would be hi
                 let (mut x, _) = head(self, &s);
-                let done = Poly::add(hi, &Poly::n(1));
+                let done = hi.clone();
                 x.hyps.pop();
                 let t = at_count(&x, Some(done));
                 for g in user.iter().chain(&guesses) {
@@ -1498,8 +1498,8 @@ impl Pv {
             } else {
                 let mut x = h;
                 let c = c.unwrap();
-                x.hyps.push(F::gt(&c, hi));
-                x.hyps.push(F::or(vec![F::eq(&c, &Poly::n(1)), F::ge(hi, &c.plus(-1))]));
+                x.hyps.push(F::gt(&c.plus(1), hi));
+                x.hyps.push(F::or(vec![F::eq(&c, &Poly::zero()), F::ge(hi, &c)]));
                 out.push((x, Flow::Next));
             }
         }
@@ -1588,7 +1588,7 @@ impl Pv {
                             let m = p.len(l);
                             match k {
                                 0 => F::eq(&m, &n0),
-                                1 => F::eq(&m, &n0.add(s.counts.last().unwrap()).plus(-1)),
+                                1 => F::eq(&m, &n0.add(s.counts.last().unwrap())),
                                 _ => F::ge(&m, &n0),
                             }
                         }),
@@ -1597,7 +1597,7 @@ impl Pv {
                     });
                     if has_count && k == 1 {
                         let (n, n0) = (v.clone(), self.len(l0));
-                        out.push(Cand { f: Rc::new(move |p, s| { let Some(Val::List(l)) = s.env.get(&n) else { return F::Fa }; let m = p.len(l); F::ge(&n0.add(s.counts.last().unwrap()).plus(-1), &m) }), line: None, desc: String::new() });
+                        out.push(Cand { f: Rc::new(move |p, s| { let Some(Val::List(l)) = s.env.get(&n) else { return F::Fa }; let m = p.len(l); F::ge(&n0.add(s.counts.last().unwrap()), &m) }), line: None, desc: String::new() });
                     }
                 }
             }
@@ -1649,10 +1649,10 @@ impl Pv {
                 for (_, pr) in &f.promises {
                     let p = sub(pr, &|e| matches!(e, Expr::Var(n) if n == "result").then(|| r.clone()));
                     push(p.clone(), false, &mut es);
-                    // "so far" for a counting loop is count - 1; for your own counter i it's i - 1 or i
+                    // "so far" for a counting loop is count; for your own counter i it's i - 1 or i
                     let mut done: Vec<Expr> = Vec::new();
                     if cnt.is_some() {
-                        done.push(bin("-", var("count"), num(1.0)));
+                        done.push(var("count"));
                     }
                     for (v, _) in &nums {
                         done.push(bin("-", var(v), num(1.0)));
@@ -1713,7 +1713,7 @@ impl Pv {
                 }
             }
             if cnt.is_some() {
-                push(bin("<=", var(v), bin("-", var("count"), num(1.0))), false, &mut es);
+                push(bin("<=", var(v), var("count")), false, &mut es);
             }
         }
         for (t, p) in parts {
@@ -1727,7 +1727,7 @@ impl Pv {
             // skip guesses I can't make sense of
             let mut t = s.clone();
             if cnt.is_some() {
-                t.counts.push(Poly::n(1));
+                t.counts.push(Poly::zero());
             }
             t.old = t.old.or(self.w.entry.clone());
             match self.ev(&e, &mut t, false, false) {
@@ -1933,6 +1933,7 @@ fn conditions(b: &[St]) -> Vec<Expr> {
 // d is what gets added in round `c`. Gives the total after c - 1 rounds, using the school formulas
 // for 1 + 2 + ... + m,  1 + 4 + ... + m*m  and so on.
 fn add_up(d: &Poly, c: u32) -> Option<Poly> {
+    // rounds 0 up to c - 1
     let m = Poly::atom(c).plus(-1);
     let m1 = Poly::atom(c);
     let mut out = Poly::zero();
@@ -1940,7 +1941,7 @@ fn add_up(d: &Poly, c: u32) -> Option<Poly> {
         let k = mono.iter().filter(|a| **a == c).count();
         let rest: Mono = mono.iter().copied().filter(|a| *a != c).collect();
         let s = match k {
-            0 => m.clone(),
+            0 => m1.clone(),
             1 => m.mul(&m1).scale(Q::new(1, 2)),
             2 => m.mul(&m1).mul(&m.scale(Q::int(2)).plus(1)).scale(Q::new(1, 6)),
             3 => { let t = m.mul(&m1).scale(Q::new(1, 2)); t.mul(&t) }
@@ -2044,7 +2045,7 @@ fn one_name_each(f: &Fun, funs: &HashMap<String, Rc<Fun>>, main: bool) -> R<()> 
                 e => callee(e, funs).map_or(false, |g| g.fresh),
             };
             if !fresh {
-                return Err(too_hard(*l, format!("`{}` may become a second name for a list that changes", n), "make a copy instead, like:  copy = part(nums, 1, length(nums))"));
+                return Err(too_hard(*l, format!("`{}` may become a second name for a list that changes", n), "make a copy instead, like:  copy = part(nums, 0, length(nums))"));
             }
         }
         let mine: Vec<&String> = f.params.iter().filter(|p| is_list(p)).collect();

@@ -60,7 +60,7 @@ pub fn join(lines: &mut [(usize, Vec<Tok>)]) {
     }
 }
 // where the value that starts at `from` ends:  prices   s.marks   grid[2]   split(line, ",")   (a + b)
-fn value_end(t: &[Tok], from: usize) -> Option<usize> {
+pub fn value_end(t: &[Tok], from: usize) -> Option<usize> {
     let shut = |k: usize| {
         let mut d = 0;
         (k..t.len()).find(|i| {
@@ -230,6 +230,19 @@ fn said_of(t: &mut Vec<Tok>) {
         t.splice(i - 1..z, new);
     }
 }
+// an `item` that isn't inside an  only(...)  or  each(...)  of its own
+fn loose_item(t: &[Tok]) -> bool {
+    let mut i = 0;
+    while i < t.len() {
+        if matches!(t[i].id(), Some("only" | "each" | "any" | "all")) && t.get(i + 1).map_or(false, |x| x.is("(")) {
+            i = (i + 1..t.len()).find(|k| step(&t[i + 1..*k + 1]) == 0).unwrap_or(t.len());
+        } else if t[i].id() == Some("item") {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
 // sum(orders, item.price)      biggest(students, item.mark)  is the student with the best mark
 fn by_part(t: &mut Vec<Tok>) {
     let mut i = 0;
@@ -239,7 +252,7 @@ fn by_part(t: &mut Vec<Tok>) {
             let z = (i + 1..t.len()).find(|k| step(&t[i + 1..*k + 1]) == 0);
             let c = z.and_then(|z| (i + 2..z).find(|k| t[*k].is(",") && step(&t[i + 2..*k]) == 0));
             if let (Some(z), Some(c)) = (z, c) {
-                if t[c + 1..z].iter().any(|x| x.id() == Some("item")) && !t[i + 2..c].iter().any(|x| x.id() == Some("item")) {
+                if t[c + 1..z].iter().any(|x| x.id() == Some("item")) && !loose_item(&t[i + 2..c]) {
                     let word = |s: &str| Tok::Id(s.to_string());
                     let all = t[i + 2..c].to_vec();
                     let made = [&[word("each"), Tok::Sym("(")][..], &t[i + 2..z], &[Tok::Sym(")")]].concat();
@@ -257,12 +270,12 @@ fn by_part(t: &mut Vec<Tok>) {
 }
 // "the best is {biggest(people, item.age).name}":  the same short ways inside { }, when they turn into another easy word
 pub fn in_text(s: &mut String, ln: usize) {
-    if ![" of ", "item", " joined with ", " split by ", "sort "].iter().any(|w| s.contains(w)) {
+    if ![" of ", "item", " joined with ", " split by ", "sort ", " replaced by ", " rounded to ", "empty ", "random number"].iter().any(|w| s.contains(w)) {
         return;
     }
     let mut out = String::new();
     let mut rest = s.as_str();
-    while let Some((a, len)) = rest.find('{').and_then(|a| rest[a..].find('}').map(|z| (a, z))) {
+    while let Some((a, len)) = rest.find('{').and_then(|a| plain::hole(&rest[a..]).map(|z| (a, z))) {
         out.push_str(&rest[..=a]);
         let inner = &rest[a + 1..a + len];
         out.push_str(&told(inner, ln).unwrap_or_else(|| inner.to_string()));
@@ -275,6 +288,9 @@ pub fn in_text(s: &mut String, ln: usize) {
 fn told(inner: &str, ln: usize) -> Option<String> {
     let (value, look) = match inner.rsplit_once(':') { Some((v, f)) if text_look(f) => (v, &inner[v.len()..]), _ => (inner, "") };
     let raw = lex_raw(value, ln).ok()?;
+    let was = raw.clone();
+    let mut raw = raw;
+    plain::said(&mut raw);
     // it's a value here, never a line of its own:  {sort prices by value}
     let mut t = [&[Tok::Sym("(")][..], &raw, &[Tok::Sym(")")]].concat();
     phrases_of(&mut t);
@@ -282,7 +298,7 @@ fn told(inner: &str, ln: usize) -> Option<String> {
     t.pop();
     said_of(&mut t);
     by_part(&mut t);
-    if t == raw {
+    if t == was {
         return None;
     }
     let mut out = String::new();

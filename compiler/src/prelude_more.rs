@@ -20,6 +20,14 @@ fn is_folder(p: &str) -> bool { std::path::Path::new(p).is_dir() }
 fn make_folder(p: &str, line: usize) {
     if std::fs::create_dir_all(p).is_err() { die(line, format!("I can't make the folder \"{}\".", p), "check the name, and that you're allowed to write there."); }
 }
+// only an empty one, so a wrong name can't take everything in it along
+fn delete_folder(p: &str, line: usize) {
+    let at = std::path::Path::new(p);
+    if !at.exists() { die(line, format!("There's no folder called \"{}\" to delete.", p), "check the name, or ask first with  is_folder(...)."); }
+    if !at.is_dir() { die(line, format!("\"{}\" is a file. `delete_folder` only deletes folders.", p), "for a file, use  delete_file(...)."); }
+    if std::fs::read_dir(at).map_or(false, |mut d| d.next().is_some()) { die(line, format!("The folder \"{}\" isn't empty, so I left it alone.", p), "delete the files in it first, one by one, with  delete_file(...)."); }
+    if std::fs::remove_dir(at).is_err() { die(line, format!("I can't delete the folder \"{}\".", p), "check it isn't open in another program."); }
+}
 fn move_file(a: &str, b: &str, line: usize) {
     if !std::path::Path::new(a).exists() { die(line, format!("There's no file called \"{}\" to move.", a), "check the name and the folder."); }
     if std::path::Path::new(b).exists() { die(line, format!("\"{}\" is already there.", b), "pick another name, or delete that one first."); }

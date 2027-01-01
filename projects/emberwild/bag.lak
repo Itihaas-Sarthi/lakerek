@@ -59,7 +59,7 @@ function bag_take want n =
   ids = bag.ids
   ns = bag.ns
   loop 36
-    i = 37 - count
+    i = 35 - count
     if n > 0 and ids[i] > 0
       if fits(ids[i], want)
         k = min(n, ns[i])
@@ -72,28 +72,28 @@ function bag_take want n =
 end function
 function held_id =
   ids = bag.ids
-  return ids[slot_now]
+  return ids[slot_now - 1]
 end function
 function use_held =
   ids = bag.ids
   ns = bag.ns
-  ns[slot_now] = ns[slot_now] - 1
-  if ns[slot_now] <= 0
-    ns[slot_now] = 0
-    ids[slot_now] = 0
+  ns[slot_now - 1] = ns[slot_now - 1] - 1
+  if ns[slot_now - 1] <= 0
+    ns[slot_now - 1] = 0
+    ids[slot_now - 1] = 0
   end if
 end function
 # tools wear out. Gives back yes when it breaks
 function wear_held n =
   ids = bag.ids
   wears = bag.wears
-  id = ids[slot_now]
+  id = ids[slot_now - 1]
   k = thing_kind(id)
   if k = 0 or k = 5, return no
-  wears[slot_now] = wears[slot_now] + n
-  if wears[slot_now] >= tool_lasts(id)
+  wears[slot_now - 1] = wears[slot_now - 1] + n
+  if wears[slot_now - 1] >= tool_lasts(id)
     use_held()
-    wears[slot_now] = 0
+    wears[slot_now - 1] = 0
     return yes
   end if
   return no
@@ -138,10 +138,10 @@ function make_recipes =
   recipe(31, 1, no, "108:4")
   stuff = [1001, 4, 105, 106, 107]
   loop 5
-    recipe(120 + count, 1, yes, stuff[count] + ":3 101:2")
-    recipe(130 + count, 1, yes, stuff[count] + ":3 101:2")
-    recipe(140 + count, 1, yes, stuff[count] + ":1 101:2")
-    recipe(150 + count, 1, yes, stuff[count] + ":2 101:1")
+    recipe(120 + (count + 1), 1, yes, stuff[count] + ":3 101:2")
+    recipe(130 + (count + 1), 1, yes, stuff[count] + ":3 101:2")
+    recipe(140 + (count + 1), 1, yes, stuff[count] + ":1 101:2")
+    recipe(150 + (count + 1), 1, yes, stuff[count] + ":2 101:1")
   end loop
   recipe(25, 1, yes, "4:8")
   recipe(26, 1, yes, "1001:8")
@@ -153,17 +153,17 @@ function make_recipes =
   recipe(18, 4, yes, "116:1 101:2")
 end function
 function can_make r bench =
-  if rc_bench[r] and not bench, return no
-  loop split(rc_need[r], " ")
+  if rc_bench[r - 1] and not bench, return no
+  loop split(rc_need[r - 1], " ")
     two = split(item, ":")
-    if bag_count(number(two[1])) < number(two[2]), return no
+    if bag_count(number(two[0])) < number(two[1]), return no
   end loop
   return yes
 end function
 function make_recipe r =
-  loop split(rc_need[r], " ")
+  loop split(rc_need[r - 1], " ")
     two = split(item, ":")
-    bag_take(number(two[1]), number(two[2]))
+    bag_take(number(two[0]), number(two[1]))
   end loop
 end function
 function kiln_makes id =
@@ -191,26 +191,26 @@ function kilns_step dt =
       ids = s.ids
       ns = s.ns
       out = 0
-      if ids[1] > 0, out = kiln_makes(ids[1])
-      room = out > 0 and (ids[3] = 0 or (ids[3] = out and ns[3] < 64))
+      if ids[0] > 0, out = kiln_makes(ids[0])
+      room = out > 0 and (ids[2] = 0 or (ids[2] = out and ns[2] < 64))
       if s.heat > 0, s.heat = s.heat - dt
-      if room and s.heat <= 0 and ids[2] > 0
-        burn = burns_for(ids[2])
+      if room and s.heat <= 0 and ids[1] > 0
+        burn = burns_for(ids[1])
         if burn > 0
           s.heat = burn
           s.heat_full = burn
-          ns[2] = ns[2] - 1
-          if ns[2] = 0, ids[2] = 0
+          ns[1] = ns[1] - 1
+          if ns[1] = 0, ids[1] = 0
         end if
       end if
       if room and s.heat > 0
         s.cook = s.cook + dt
         if s.cook >= 6
           s.cook = 0
-          ns[1] = ns[1] - 1
-          if ns[1] = 0, ids[1] = 0
-          ids[3] = out
-          ns[3] = ns[3] + 1
+          ns[0] = ns[0] - 1
+          if ns[0] = 0, ids[0] = 0
+          ids[2] = out
+          ns[2] = ns[2] + 1
         end if
       else
         s.cook = max(0, s.cook - dt * 2)
@@ -223,9 +223,9 @@ function fill_old_trunk s =
   finds = [102, 105, 101, 115, 18, 113, 38, 39, 40, 106, 108, 112, 122, 153, 107]
   most = [8, 4, 9, 4, 6, 8, 2, 2, 2, 2, 5, 7, 1, 1, 1]
   loop 5 + random(0, 3)
-    i = random(1, 15)
-    if i = 15 and random(1, 3) > 1, i = 1
-    k = random(1, 27)
+    i = random(1, 15) - 1
+    if i = 14 and random(1, 3) > 1, i = 0
+    k = random(1, 27) - 1
     ids = s.ids
     ns = s.ns
     ids[k] = finds[i]

@@ -11,7 +11,7 @@ beast_h = [1.05, 1.5, 0.4, 0.7, 2.1]
 beast_hp = [9, 9, 3, 12, 20]
 function new_beast kind x y z =
   way = random(0, 359)
-  add beast(kind, x, y, z, 0, 0, 0, way, way, 0, beast_hp[kind], random(1, 5), 0, 0, 0, no, no) to beasts
+  add beast(kind, x, y, z, 0, 0, 0, way, way, 0, beast_hp[kind - 1], random(1, 5), 0, 0, 0, no, no) to beasts
 end function
 function count_beasts foes =
   n = 0
@@ -30,8 +30,8 @@ end function
 function beast_in x y z =
   loop beasts
     b = item
-    w = beast_w[b.kind]
-    if x + 1 > b.x - w and x < b.x + w and z + 1 > b.z - w and z < b.z + w and y + 1 > b.y and y < b.y + beast_h[b.kind], return yes
+    w = beast_w[b.kind - 1]
+    if x + 1 > b.x - w and x < b.x + w and z + 1 > b.z - w and z < b.z + w and y + 1 > b.y and y < b.y + beast_h[b.kind - 1], return yes
   end loop
   return no
 end function
@@ -78,9 +78,9 @@ function spawn_step dt =
     if y < 2, return
     if sun_at(x, y, z) > 4, return
   end if
-  if not is_solid(x, y - 1, z) or b_shape[block_at(x, y - 1, z) + 1] = 4, return
+  if not is_solid(x, y - 1, z) or b_shape[block_at(x, y - 1, z)] = 4, return
   if lamp_at(x, y, z) > 5 or is_water(block_at(x, y, z)), return
-  if bumps(x + 0.5, y, z + 0.5, 0.45, beast_h[kind]), return
+  if bumps(x + 0.5, y, z + 0.5, 0.45, beast_h[kind - 1]), return
   new_beast(kind, x + 0.5, y, z + 0.5)
 end function
 
@@ -119,7 +119,7 @@ function hit_beast b n from_x from_z =
 end function
 
 function beast_step b dt =
-  k = b.kind
+  k = b.kind - 1
   w = beast_w[k]
   h = beast_h[k]
   b.age = b.age + dt
@@ -134,23 +134,23 @@ function beast_step b dt =
   by = floor(b.y + 0.3)
   bz = floor(b.z)
   speed = 0
-  if k < 3
+  if k < 2
     # wander, stop, eat, look round
     if b.timer < 0
       b.timer = random(2, 7)
       b.angry = no
       b.want = random(0, 359)
       b.walk = random(0, 1)
-      if random(1, 7) = 1, sound_at(pick([snd_moo, snd_chirp]), b.x, b.y, b.z, 0.5, 0.8 + k * 0.25)
+      if random(1, 7) = 1, sound_at(pick([snd_moo, snd_chirp]), b.x, b.y, b.z, 0.5, 1.05 + k * 0.25)
     end if
     if b.walk = 1, speed = 1.3
     if b.angry, speed = 5.2
-    if k = 2 and far < 5 and not b.angry and not pressed("shift")
+    if k = 1 and far < 5 and not b.angry and not pressed("shift")
       b.angry = yes
       b.timer = 3
       b.want = angle(0 - dz, 0 - dx)
     end if
-  else if k = 3
+  else if k = 2
     if b.timer < 0
       b.timer = random(1, 3)
       b.want = random(0, 359)
@@ -164,8 +164,8 @@ function beast_step b dt =
     if see
       b.want = angle(dz, dx)
       speed = 3.1
-      if k = 4, speed = 3.9
-      if k = 4 and far < 4 and b.ground and b.rest <= 0 and far > 1.4
+      if k = 3, speed = 3.9
+      if k = 3 and far < 4 and b.ground and b.rest <= 0 and far > 1.4
         # a skitter leaps
         b.vy = 6
         b.vx = dx / far * 7.5
@@ -175,7 +175,7 @@ function beast_step b dt =
       end if
       if far < 1.5 and abs(dy) < 1.8 and b.rest <= 0.6
         if me_hurt <= 0
-          hurt_me(2 + k - 3, ["A skitter got you", "A hollow got you"][k - 3])
+          hurt_me(k, ["A skitter got you", "A hollow got you"][k - 3])
           me_vx += dx / max(far, 0.2) * 7
           me_vz += dz / max(far, 0.2) * 7
           me_vy += 3.4
@@ -189,7 +189,7 @@ function beast_step b dt =
       b.walk = random(0, 1)
     end if
     if not see and b.walk = 1, speed = 1.1
-    if k = 5
+    if k = 4
       # warm light stops a hollow; it backs away from lanterns
       ahead_x = floor(b.x + sin(b.want) * 0.9)
       ahead_z = floor(b.z + cos(b.want) * 0.9)
@@ -213,11 +213,11 @@ function beast_step b dt =
   wz = cos(b.turn) * speed
   grip = 9
   if not b.ground, grip = 1.6
-  if k = 3, grip = 3
+  if k = 2, grip = 3
   b.vx = b.vx + (wx - b.vx) * min(1, grip * dt)
   b.vz = b.vz + (wz - b.vz) * min(1, grip * dt)
   wet = is_water(block_at(bx, by, bz))
-  if k != 3
+  if k != 2
     b.vy = max(-40, b.vy - 25 * dt)
     if wet, b.vy = b.vy + (1.8 - b.vy) * min(1, 6 * dt)
   end if
@@ -237,7 +237,7 @@ function beast_step b dt =
   if stuck and (b.ground or wet) and speed > 0
     if not bumps(b.x + sin(b.turn) * 0.5, b.y + 1.05, b.z + cos(b.turn) * 0.5, w, h)
       b.vy = 7.6
-    else if k < 4 or random(1, 40) = 1
+    else if k < 3 or random(1, 40) = 1
       b.want = b.want + random(90, 200)
     end if
   end if
@@ -280,16 +280,16 @@ function beast_ahead reach =
   ez = me_z
   loop beasts
     b = item
-    k = b.kind
+    k = b.kind - 1
     # closest point of the line to the middle of the beast
     mx = b.x - ex
     my = b.y + beast_h[k] / 2 - ey
     mz = b.z - ez
-    t = mx * eng_ahead[1] + my * eng_ahead[2] + mz * eng_ahead[3]
+    t = mx * eng_ahead[0] + my * eng_ahead[1] + mz * eng_ahead[2]
     if t > 0 and t < near + 0.4
-      hx = abs(mx - eng_ahead[1] * t)
-      hy = abs(my - eng_ahead[2] * t)
-      hz = abs(mz - eng_ahead[3] * t)
+      hx = abs(mx - eng_ahead[0] * t)
+      hy = abs(my - eng_ahead[1] * t)
+      hz = abs(mz - eng_ahead[2] * t)
       if hx < beast_w[k] + 0.18 and hz < beast_w[k] + 0.18 and hy < beast_h[k] / 2 + 0.15
         near = t
         best = b
@@ -337,18 +337,18 @@ function shots_step dt =
     done = s.life <= 0
     loop beasts
       b = item
-      w = beast_w[b.kind] + 0.2
-      if not done and abs(s.x - b.x) < w and abs(s.z - b.z) < w and s.y > b.y - 0.1 and s.y < b.y + beast_h[b.kind] + 0.2
+      w = beast_w[b.kind - 1] + 0.2
+      if not done and abs(s.x - b.x) < w and abs(s.z - b.z) < w and s.y > b.y - 0.1 and s.y < b.y + beast_h[b.kind - 1] + 0.2
         hit_beast(b, 6, s.x - s.vx, s.z - s.vz)
         done = yes
       end if
     end loop
-    if b_solid[block_at(floor(s.x), floor(s.y), floor(s.z)) + 1] = 1
+    if b_solid[block_at(floor(s.x), floor(s.y), floor(s.z))] = 1
       done = yes
       sound_at(snd_clack, s.x, s.y, s.z, 1, 0.8)
     end if
     if done
-      burst(s.x, s.y, s.z, b_side[5], 5, 1.5)
+      burst(s.x, s.y, s.z, b_side[4], 5, 1.5)
     else
       add s to keep
     end if
@@ -437,7 +437,7 @@ function draw_beast b =
   else if k = 4
     # skitter
     loop 3
-      z = count * 0.28 - 0.56
+      z = count * 0.28 - 0.28
       a = s * [1, -1, 1][count]
       p = part_keep()
       part_joint(-0.26, 0.32, z, a, -48)
@@ -490,24 +490,24 @@ function draw_beast b =
 end function
 # a small block or a thick little picture
 function draw_thing id size =
-  if id < 100 and b_shape[id + 1] != 2
+  if id < 100 and b_shape[id] != 2
     s = size / 2
     h = size
-    if b_shape[id + 1] = 7, h = size * 0.5
-    part_box(0 - s, 0 - s, 0 - s, size, h, size, 1, 1, 1, 0, b_top[id + 1], b_side[id + 1], b_under[id + 1])
+    if b_shape[id] = 7, h = size * 0.5
+    part_box(0 - s, 0 - s, 0 - s, size, h, size, 1, 1, 1, 0, b_top[id], b_side[id], b_under[id])
   else
     layer = thing_art(id)
     loop 7
       p = part_keep()
-      part_joint(0, 0, (count - 4) * size * 0.013, 0, 0)
+      part_joint(0, 0, (count - 3) * size * 0.013, 0, 0)
       part_card(size * 1.35, layer, 0)
       part_back(p)
     end loop
   end if
 end function
 function thing_art id =
-  if id >= 100, return i_art[id - 99]
-  return b_side[id + 1]
+  if id >= 100, return i_art[id - 100]
+  return b_side[id]
 end function
 function draw_things =
   loop beasts

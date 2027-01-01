@@ -1523,15 +1523,6 @@ fn show_way(t: &Try) -> String {
     }).collect::<Vec<_>>().join(", ")
 }
 
-// does a program from another language count from 0?   names[0]   range(5)   names[len(names) - 1]
-pub fn from_zero(src: &str) -> bool {
-    src.lines().any(|l| {
-        let code = split_comment(l).0;
-        let l: String = bits(code).iter().filter(|x| x.k != K::Text).map(|x| code[x.s..x.e].to_lowercase()).collect();
-        let one = l.split("range(").skip(1).any(|r| { let mut d = 0; !r.chars().take_while(|c| { d += (*c == '(') as i32 - (*c == ')') as i32; d >= 0 }).any(|c| c == ',') || r.starts_with("0,") || r.starts_with("1,len") && !r.contains("+1)") });
-        one || l.contains("[0]") || l.contains("-1]") || l.contains("[:") || l.contains("[0:") || l.contains("+1]") || l.contains("=0;") || l.contains("enumerate(") || l.contains(".substring(") || l.contains(".slice(") || l.contains(".charat(")
-    })
-}
 // not a mistake, but hardly meant:  odne = done + 1   makes a name that nothing uses, next to one that's nearly the same
 pub fn worth_a_look(src: &str) -> Vec<(usize, String, String)> {
     let rows: Vec<Row> = src.lines().enumerate().map(|(i, l)| Row::new(Some(i), l.to_string())).collect();

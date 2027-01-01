@@ -26,7 +26,7 @@ function shown o =
 end function
 
 function add_order =
-  add order(trim(name), trim(what), material, number(price_text), 1, no, today()) to orders
+  add order(trim(name), trim(what), material, number(price_text), 1, no, today) to orders
   name = ""
   what = ""
   price_text = ""
@@ -35,17 +35,17 @@ end function
 
 function next_step o =
   o.step += 1
-  if o.step = length(steps), confetti()
+  if o.step = length(steps), confetti
 end function
 
 # what came in, for each month there's an order in
 function by_month =
-  sums = dictionary()
-  loop o in orders, sums[part(o.day, 1, 7)] = (sums[part(o.day, 1, 7)] or 0) + o.price
+  sums = dictionary
+  loop o in orders, sums[part(o.day, 0, 7)] = (sums[part(o.day, 0, 7)] or 0) + o.price
   return sums
 end function
 function by_material =
-  sums = dictionary()
+  sums = dictionary
   loop o in orders, sums[o.material] = (sums[o.material] or 0) + o.price
   return sums
 end function
@@ -77,7 +77,7 @@ page shop_name
     if trim(name) = "" or trim(what) = "" or not is_number(price_text)
       text "Fill in who, what and the price." small
     else
-      button "Add it", add_order()
+      button "Add it", add_order
     end if
   end fold
 
@@ -93,7 +93,7 @@ page shop_name
       end row
       tracker steps o.step
       row
-        if o.step < length(steps), button "Move to {steps[o.step + 1]}", next_step(o)
+        if o.step < length(steps), button "Move to {steps[o.step]}", next_step(o)
         checkbox o.paid "Paid"
         if not o.paid
           button "Show a code to pay"
@@ -115,8 +115,8 @@ page shop_name
   end popup
 
   if length(orders) > 0
-    line_chart by_month() "What came in each month"
-    pie_chart by_material() "Where it came from"
+    line_chart by_month "What came in each month"
+    pie_chart by_material "Where it came from"
     button "Save as a spreadsheet", save_file("orders.csv", csv(orders))
   end if
 end page

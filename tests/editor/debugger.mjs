@@ -15,7 +15,7 @@ function double n =
   return answer
 end function
 loop 6
-  score = score + count
+  score = score + count + 1
 end loop
 loop name in names
   print("hey {name}")
@@ -100,7 +100,7 @@ async function session(file, { breaks = {}, filters = ['problems'], terminal = f
 async function whole() {
   const inFunction = line(game, 'answer = n');
   const d = await session('game.lak', { breaks: {
-    'game.lak': [2, inFunction, { line: line(game, 'score = score'), condition: 'count = 4 and hero.name = "Sam"' }, { line: line(game, 'hey'), logMessage: 'now {name}' }, line(game, 'end function')],
+    'game.lak': [2, inFunction, { line: line(game, 'score = score'), condition: 'count = 3 and hero.name = "Sam"' }, { line: line(game, 'hey'), logMessage: 'now {name}' }, line(game, 'end function')],
     'helper.lak': [2],
   } });
   check('breakpoints: a line with a note moves to the next line that runs', d.breaks['game.lak'][0].verified && d.breaks['game.lak'][0].line === 4, d.breaks);
@@ -117,15 +117,15 @@ async function whole() {
   await d.ask('continue', { threadId: 1 });
   p = await d.stopped();
   let v = await d.vars();
-  check('stops only when the condition is true', p.line === line(game, 'score = score') && v['In this loop'].count.value === '4' && v.Shared.score.value === '6', v);
+  check('stops only when the condition is true', p.line === line(game, 'score = score') && v['In this loop'].count.value === '3' && v.Shared.score.value === '6', v);
   check('shows shared variables', v.Shared.hero.value === 'player(name: "Sam", health: 10)' && v.Shared.hero.type === 'a player', v.Shared);
   let o = await d.open(v.Shared.names.variablesReference);
-  check('opens a list', o['[1]'] === '"Bo"' && o['[2]'] === '"Al, the "great""' && o['[3]'] === '"Cy"', o);
+  check('opens a list', o['[0]'] === '"Bo"' && o['[1]'] === '"Al, the "great""' && o['[2]'] === '"Cy"', o);
   o = await d.open(v.Shared.hero.variablesReference);
   check('opens a thing', o.name === '"Sam"' && o.health === '10', o);
   o = await d.open(v.Shared.ages.variablesReference);
   check('opens a dictionary', o.Sam === '5', o);
-  check('works out sums', (await d.sum('hero.health * 2 + 1')) === '21' && (await d.sum('names[1] = "Bo" and not score > 100')) === 'true' && (await d.sum('length(names)')) === '3' && (await d.sum('hero.name', 'hover')) === '"Sam"' && (await d.sum('nobody')).includes("There's no `nobody` here"), await d.sum('hero.health * 2 + 1'));
+  check('works out sums', (await d.sum('hero.health * 2 + 1')) === '21' && (await d.sum('names[0] = "Bo" and not score > 100')) === 'true' && (await d.sum('length(names)')) === '3' && (await d.sum('hero.name', 'hover')) === '"Sam"' && (await d.sum('nobody')).includes("There's no `nobody` here"), await d.sum('hero.health * 2 + 1'));
   await d.ask('continue', { threadId: 1 });
   p = await d.stopped();
   v = await d.vars();

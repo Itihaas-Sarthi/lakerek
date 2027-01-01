@@ -63,7 +63,7 @@ function controls dt =
   if wheel() > 0, slot_now = slot_now % 9 + 1
   if wheel() < 0, slot_now = (slot_now + 7) % 9 + 1
   loop 9
-    if tapped(text(count)), slot_now = count
+    if tapped(text(count + 1)), slot_now = count + 1
   end loop
   if slot_now != before
     name_time = 2
@@ -88,7 +88,7 @@ function controls dt =
   end if
   if tapped("q") and held_id() > 0
     wears = bag.wears
-    throw_thing(held_id(), 1, wears[slot_now])
+    throw_thing(held_id(), 1, wears[slot_now - 1])
     use_held()
     swing = 1
   end if
@@ -183,7 +183,7 @@ function draw_hand =
     part_block(0, -0.16, 0, 0.13, 0.46, 0.13, 0.36, 0.24, 0.44, 0)
     part_block(0, 0.05, 0, 0.145, 0.05, 0.145, 0.96, 0.62, 0.28, 0)
     part_block(0, 0.14, 0, 0.12, 0.14, 0.12, 0.86, 0.62, 0.46, 0)
-  else if id < 100 and b_shape[id + 1] != 2
+  else if id < 100 and b_shape[id] != 2
     part_turn(-38)
     part_joint(0, 0, 0, 0 - k * 50, 0)
     draw_thing(id, 0.30)
@@ -199,7 +199,7 @@ function draw_aim =
   part_at(aim_x, aim_y, aim_z, 0)
   h = 1
   b = block_at(aim_x, aim_y, aim_z)
-  if b_shape[b + 1] = 7, h = low_top(b)
+  if b_shape[b] = 7, h = low_top(b)
   loop 4
     a = [0, 1, 0, 1][count]
     c = [0, 0, 1, 1][count]
@@ -308,7 +308,7 @@ function frame =
     if frames % 20 = 0 and land_made(me_x, me_z)
       c = chunk_at(floor(me_x / 16), floor(me_z / 16))
       zones = c.zones
-      zone_here = zones[(floor(me_z) - c.cz * 16) * 16 + floor(me_x) - c.cx * 16 + 1]
+      zone_here = zones[(floor(me_z) - c.cz * 16) * 16 + floor(me_x) - c.cx * 16]
     end if
   else
     # the title screen flies slowly over a world of its own

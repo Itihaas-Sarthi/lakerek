@@ -38,19 +38,19 @@ end function
 # finds a number in a sorted list by halving it, or gives 0
 function where_is nums, x =
   needs sorted(nums)
-  promise result = 0 or nums[result] = x
+  promise result = 0 or nums[result - 1] = x
   low = 1
   high = length(nums)
   loop
     always low >= 1 and high <= length(nums) and whole(low) and whole(high)
     shrinks high - low + 1
     if low > high, loopend
-    mid = floor((low + high) / 2)
-    if nums[mid] = x, return mid
+    mid = floor((low + high) / 2) - 1
+    if nums[mid] = x, return mid + 1
     if nums[mid] < x
-      low = mid + 1
+      low = mid + 2
     else
-      high = mid - 1
+      high = mid
     end if
   end loop
   return 0

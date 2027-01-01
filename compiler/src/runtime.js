@@ -165,7 +165,7 @@ const lw_code = t => t ? t.codePointAt(0) : 0, lw_char = n => n >= 1 && n <= 0x1
 const lw_bytes = t => [...new TextEncoder().encode(t)], lw_unbytes = l => new TextDecoder("utf-8", { ignoreBOM: true }).decode(Uint8Array.from(l, x => x & 255));
 const ceiling = a => Math.ceil(a) + 0, seconds = () => (performance.timeOrigin + performance.now()) / 1000;
 const tupper = s => s.toUpperCase(), tlower = s => s.toLowerCase(), ttrim = s => s.trim();
-const lfind = (l, x) => $where(l, x) + 1;
+const lfind = (l, x) => $where(l, x);
 function no_numbers(what, line) { die(line, "There's nothing in this list, so it has no " + what + " number.", "check it isn't empty first, like: if length(scores) > 0"); }
 function lsum(l) { let t = 0; for (const x of l) t += x; return t; }
 function laverage(l, line) { return l.length ? lsum(l) / l.length : no_numbers("average", line); }
@@ -173,7 +173,7 @@ function lbiggest(l, line) { return l.length ? l.reduce(max2) : no_numbers("bigg
 function lsmallest(l, line) { return l.length ? l.reduce(min2) : no_numbers("smallest", line); }
 function lunique(l) { const out = []; for (const x of l) if ($where(out, x) < 0) out.push(x); return out; }
 function lshuffle(l) { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } }
-function tfind(s, x) { const p = s.indexOf(x); return p < 0 ? 0 : [...s.slice(0, p)].length + 1; }
+function tfind(s, x) { const p = s.indexOf(x); return p < 0 ? -1 : [...s.slice(0, p)].length; }
 // import "proof": whole numbers below 2^53 are exact, so stop before that instead of giving a wrong answer
 const BIG = 9007199254740992;
 const is_whole = x => Number.isInteger(x) && Math.abs(x) < BIG;
@@ -206,7 +206,7 @@ function jsonOf(s, line) {
 }
 const jpath = p => p.split(".").map(x => x.trim()).filter(x => x);
 function jstep(j, p) {
-  if (Array.isArray(j)) return /^\d+$/.test(p) ? j[parseInt(p) - 1] : undefined;
+  if (Array.isArray(j)) return /^\d+$/.test(p) ? j[parseInt(p)] : undefined;
   if (j === null || typeof j !== "object") return undefined;
   if (Object.hasOwn(j, p)) return j[p];
   const k = Object.keys(j).find(k => k.toLowerCase() === p.toLowerCase());
@@ -371,9 +371,9 @@ function lsort(l) { l.sort((a, b) => a < b ? -1 : a > b ? 1 : 0); }
 function lreverse(l) { l.reverse(); }
 function ljoin(l, sep) { return l.map(show1).join(sep); }
 function crange(n, a, b) {
-  a = isNaN(a) ? 1 : Math.min(n + 1, Math.floor(Math.max(1, a)));
+  a = isNaN(a) ? 0 : Math.min(n, Math.floor(Math.max(0, a)));
   b = isNaN(b) ? n : Math.max(0, Math.floor(Math.min(n, b)));
-  return a > b ? [0, 0] : [a - 1, b];
+  return a >= b ? [0, 0] : [a, b];
 }
 // ---- small helpers for the shorter ways to write things ----
 const rem_snap = (a, b, line) => { const q = snap(div(a, b, line)); return q === Math.trunc(q) ? 0 : snap(rem(a, b, line)); };
@@ -408,9 +408,9 @@ function span_at(a, round, by, down) {
   return Number.isInteger(a) && Number.isInteger(by) || Math.abs(v) > 1e5 ? v : rround(v * 1e10) / 1e10;
 }
 function times_text(t, n) { return t.repeat(Math.max(0, Math.min(1e7, Math.floor(n)))); }
-function lplaces(l) { return l.map((_, i) => i + 1); }
-function lw_pull(l, i, line) { lget(l, i, line); return l.splice(i - 1, 1)[0]; }
-function lw_put(l, i, x) { l.splice(Math.min(Math.max(i, 1) - 1, l.length), 0, x); }
+function lplaces(l) { return l.map((_, i) => i); }
+function lw_pull(l, i, line) { lget(l, i, line); return l.splice(i, 1)[0]; }
+function lw_put(l, i, x) { l.splice(Math.min(Math.max(Math.trunc(i), 0), l.length), 0, x); }
 function seed(n) {
   let s = Math.floor(n * 2654435761) >>> 0;
   Math.random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -446,7 +446,7 @@ function dget(d, k, line) {
   return d.get(k);
 }
 function dget_or(d, k, other) { return d.has(k) ? d.get(k) : other; }
-function lget_or(l, i, other) { return i >= 1 && i <= l.length ? l[Math.floor(i) - 1] : other; }
+function lget_or(l, i, other) { return i >= 0 && i < l.length ? l[Math.floor(i)] : other; }
 function treverse(t) { return [...t].reverse().join(""); }
 function or_text(a, b) { return a.trim() ? a : b; }
 function dset(d, k, v) { d.set(k, v); }
@@ -467,12 +467,13 @@ const $deep = e => e instanceof RangeError && /call stack|recursion/i.test(e.mes
 function problemText(e) { return $deep(e) ? "Your functions called each other too many times without finishing, so I stopped." : e instanceof LakErr ? e.message : String(e && e.message || e || "something went wrong"); }
 function ltxt(l) { return "[" + l.map(show1).join(", ") + "]"; }
 function spot(i, n, line, what) {
-  if (!Number.isInteger(i) || i < 1 || i > n) {
+  if (!Number.isInteger(i) || i < 0 || i >= n) {
     if (n === 0) die(line, "This " + what + " is empty, so there's no number " + numtxt(i) + ".", "put something in it first.");
-    if (i === 0) die(line, "There's no number 0 in this " + what + ": Lakerek counts from 1.", "the first one is number 1.");
-    die(line, "This " + what + " has " + n + " thing" + (n === 1 ? "" : "s") + ", so there's no number " + numtxt(i) + ".", "use a whole number from 1 up to " + n + ".");
+    if (i === n) die(line, "This " + what + " has " + n + " thing" + (n === 1 ? "" : "s") + ", and the first one is number 0, so there's no number " + n + ".", "the last one is number " + (n - 1) + ".");
+    if (i === -1) die(line, "There's no number -1 in this " + what + ". A place is -1 when something wasn't found.", "check it first, like: if place >= 0");
+    die(line, "This " + what + " has " + n + " thing" + (n === 1 ? "" : "s") + ", so there's no number " + numtxt(i) + ".", n === 1 ? "its only one is number 0." : "use a whole number from 0 up to " + (n - 1) + ".");
   }
-  return i - 1;
+  return i;
 }
 function lget(l, i, line) { return l[spot(i, l.length, line, "list")]; }
 function lset(l, i, x, line) { l[spot(i, l.length, line, "list")] = x; }
@@ -532,7 +533,7 @@ function $fit(k, j) {
   if (t === "s") return typeof j === "object" ? no("needs to be text") : typeof j === "number" ? numtxt(j) : String(j);
   if (t === "b") return typeof j === "boolean" ? j : !isText ? no("needs to be true or false") : /^(true|yes|on|1)$/.test(low) ? true : /^(false|no|off|0|)$/.test(low) ? false : no("needs to be true or false");
   if (isText && (t === "l" && /^\s*\[/.test(j) || t === "d" && /^\s*\{/.test(j))) { let x; try { x = JSON.parse(j); } catch (e) { } if (x) return $fit(k, x); }
-  if (t === "l") return Array.isArray(j) ? j.map((x, i) => inside("number " + (i + 1), () => $fit(k[1], x))) : no("needs to be a list");
+  if (t === "l") return Array.isArray(j) ? j.map((x, i) => inside("number " + i, () => $fit(k[1], x))) : no("needs to be a list");
   if (Array.isArray(j) && t === "t" && $THINGS[k[1]][0].startsWith("row__")) j = { ...[null, ...j] };
   const obj = j !== null && typeof j === "object" && !Array.isArray(j);
   if (t === "d") return obj ? new Map(Object.entries(j).map(([n, x]) => [n, inside(JSON.stringify(n), () => $fit(k[1], x))])) : no("needs to be a dictionary");

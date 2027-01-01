@@ -23,7 +23,7 @@ fn stays() {
     assert!(run(&d, &format!("{}print(pets[99].name)\n", src)).starts_with("10 Zoë \"Z\" 2 4"));
     assert_eq!(run(&d, src), "15 Zoë \"Z\" 3 5");
     // a new part, and a value that turned into something else
-    let new = "thing pet has name, age, fur\nsaved best = \"none\"\nsaved pets = [pet(\"\", 0, \"\")]\nsaved who = 7\nprint(\"{best} {pets[1].name} [{pets[1].fur}] {who}\")\n";
+    let new = "thing pet has name, age, fur\nsaved best = \"none\"\nsaved pets = [pet(\"\", 0, \"\")]\nsaved who = 7\nprint(\"{best} {pets[0].name} [{pets[0].fur}] {who}\")\n";
     assert_eq!(run(&d, new), "20 Rex [] 7");
     // what didn't fit is left alone until the program changes it
     assert_eq!(run(&d, "saved pets = 5\nprint(pets)\n"), "5");

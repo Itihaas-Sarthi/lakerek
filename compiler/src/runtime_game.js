@@ -101,12 +101,12 @@ function x_image_turned(line, name, x, y, w, h, turn) {
   if (!p) return;
   $ctx.save(); $ctx.translate(x + w / 2, y + h / 2); $ctx.rotate(turn * Math.PI / 180); $ctx.drawImage(p, -w / 2, -h / 2, w, h); $ctx.restore();
 }
-// image_frame "walk.png" 3 8 x y 64 64: the 3rd of 8 pictures that stand side by side in one file
+// image_frame "walk.png" 3 8 x y 64 64: picture 3 of 8 (the first is 0) that stand side by side in one file
 function x_image_frame(line, name, which, many, x, y, w, h) {
   needWin(line); flush3d();
   many = Math.round(many);
   if (!(many >= 1)) die(line, "A picture can't have " + numtxt(many) + " parts.", "say how many small pictures stand side by side in the file, like 8.");
-  const p = $pic(line, name), wide = p ? p.naturalWidth / many : 0, k = ((Math.floor(which) - 1) % many + many) % many;
+  const p = $pic(line, name), wide = p ? p.naturalWidth / many : 0, k = (Math.floor(which) % many + many) % many;
   if (p) $ctx.drawImage(p, k * wide, 0, wide, p.naturalHeight, x, y, w, h);
 }
 // game_button(220, 200, 200, 50, "Play"): draws a button, and says yes the moment it's clicked

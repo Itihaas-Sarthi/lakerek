@@ -15,7 +15,7 @@ else
 end if
 
 loop 3
-  print("hi number", count)
+  print("hi number", count + 1)
 end loop
 
 function greet person = print("hey " + person)

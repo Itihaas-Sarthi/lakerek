@@ -17,7 +17,7 @@ end function
 function find_invoice id as number gives invoice =
   found = db_read(invoice, "where id = ?", id)
   if length(found) = 0, fail("no invoice {id}", "missing")
-  return found[1]
+  return found[0]
 end function
 
 # Every invoice, newest first

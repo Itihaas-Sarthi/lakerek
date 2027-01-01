@@ -7,6 +7,7 @@ struct Page {
     name: String,
     js: String,
     styles: Vec<String>,
+    looks: String, // look ".card" in the page itself, as CSS
 }
 // the program without its comments and spaces at the start of lines, so there's less to download
 fn small(js: &str) -> String {
@@ -72,7 +73,7 @@ fn one(path: &Path) -> Result<Option<Page>, ()> {
         let svg = match svg.find("<svg") { Some(k) => svg[k..].trim().to_string(), None => svg };
         art.push_str(&format!("{}: {}, ", json_str(&f), json_str(&svg)));
     }
-    Ok(Some(Page { name, js: format!("globalThis.$ART = {{ {}}};\n{}", art, js), styles: STYLES.with(|s| s.borrow().clone()) }))
+    Ok(Some(Page { name, js: format!("globalThis.$ART = {{ {}}};\n{}", art, js), styles: STYLES.with(|s| s.borrow().clone()), looks: OWN_LOOKS.with(|l| std::mem::take(&mut *l.borrow_mut())) }))
 }
 // files that never belong on a website: the program itself, its passwords and what it saved
 pub fn private(name: &str) -> bool {
@@ -186,7 +187,7 @@ fn make(dir: &Path, ready: &Path) -> Result<bool, String> {
     copy(dir, ready, true).map_err(bad)?;
     // a website with a manifest.json can be put on a phone like an app, and opens without internet
     let app = dir.join("manifest.json").is_file();
-    let run = format!("globalThis.$SITE = {};\nglobalThis.$SERVER = \"\";\n{}", if app { 2 } else { 1 }, small(runtime_for(&pages.iter().map(|p| p.js.as_str()).collect::<Vec<_>>())));
+    let run = format!("globalThis.$SITE = {};\nglobalThis.$SERVER = \"\";\n{}", if app { 2 } else { 1 }, small(&runtime_for(&pages.iter().map(|p| p.js.as_str()).collect::<Vec<_>>())));
     let mark = |t: &str| format!("{:08x}", hash(t) as u32);
     std::fs::write(ready.join("lak/lakerek.js"), &run).map_err(bad)?;
     for p in &pages {
@@ -194,9 +195,24 @@ fn make(dir: &Path, ready: &Path) -> Result<bool, String> {
         std::fs::write(ready.join("lak").join(format!("{}.js", p.name)), &js).map_err(bad)?;
         let mut css = String::new();
         for f in &p.styles {
+            // a look in Lakerek:  css/card.lak  becomes  css/card.css
+            let made = f.strip_suffix(".lak").map(|x| format!("/{}.css", x.trim_start_matches('/')));
+            if let Some(m) = &made {
+                let to = ready.join(m.trim_start_matches('/'));
+                if !to.exists() {
+                    let css = crate::looks::read(&dir.join(f.trim_start_matches('/')))?;
+                    std::fs::create_dir_all(to.parent().unwrap()).map_err(bad)?;
+                    std::fs::write(&to, css).map_err(bad)?;
+                }
+            }
+            let f = made.as_ref().unwrap_or(f);
             // the ending changes when the file does, so nobody keeps an old one
             let v = std::fs::read_to_string(ready.join(f.split('?').next().unwrap().trim_start_matches('/'))).map(|t| format!("?v={}", mark(&t))).unwrap_or_default();
             css.push_str(&format!("<link rel=\"stylesheet\" href=\"{}{}\">\n", f, if f.contains('?') { "" } else { &v }));
+        }
+        if !p.looks.is_empty() {
+            std::fs::write(ready.join("lak").join(format!("{}.css", p.name)), &p.looks).map_err(bad)?;
+            css.push_str(&format!("<link rel=\"stylesheet\" href=\"/lak/{}.css?v={}\">\n", p.name, mark(&p.looks)));
         }
         // a page of easy blocks with no style of its own gets Lakerek's
         let easy = p.styles.is_empty() && p.js.contains("$ui(\"") | p.js.contains("$open(\"") && ["title", "text", "row", "column", "card", "grid", "button", "input", "table", "chart", "tabs", "picture", "link", "popup", "textbox", "date", "photo", "stars", "rate", "slides", "countdown", "video", "fold", "pie_chart", "line_chart", "tracker", "before_after", "qr_code"].iter().any(|k| p.js.contains(&format!("$ui(\"{}\"", k)) || p.js.contains(&format!("$open(\"{}\"", k)));

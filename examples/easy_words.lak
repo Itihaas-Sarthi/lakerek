@@ -8,14 +8,14 @@ pocket = dictionary("Snacks", 120, "Games", 340, "Books", 90)
 
 page "My little shop"
   title "My little shop"
-  text "{nicedate(today())}, a {weekday(today())}" small
+  text "{nicedate(today)}, a {weekday(today)}" small
   card
     chart sales months "Sales this year"
     text "{rupees(sum(sales))} so far, best month {rupees(biggest(sales))}"
     progress sum(sales) goal "{round(percent(sum(sales), goal))}% of the way to {rupees(goal)}"
   end card
   row
-    button "Sell one more", sales[5] += 1500
+    button "Sell one more", sales[4] += 1500
     button "Mix them up", shuffle(sales)
   end row
   card

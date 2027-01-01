@@ -18,13 +18,13 @@ fixed made_up = """day,item,customer,price,paid
 """
 
 function report_of sales as list of sale gives text =
-  by_item = dictionary()
+  by_item = dictionary
   loop s in sales
     by_item[s.item] = (by_item[s.item] or 0) + s.price
   end loop
   owed = only(sales, not item.paid)
 
-  out = ["# Sales up to {today()}", ""]
+  out = ["# Sales up to {today}", ""]
   add "{length(sales)} sales, {sum of price in sales:,.2f} in all" to out
   add "" to out
   loop name, money in sort by_item by value down
@@ -41,7 +41,7 @@ end function
 
 # a folder on this computer, or a cloud
 function keep_report place as text, words as text gives text =
-  name = "{place}/sales-{today()}.md"
+  name = "{place}/sales-{today}.md"
   if place starts with "s3://" or place starts with "azure://"
     cloud_save name, words
   else
@@ -51,7 +51,7 @@ function keep_report place as text, words as text gives text =
 end function
 
 words_in = made_up
-if length(args()) > 0, words_in = load(args()[1])
+if length(args) > 0, words_in = load(args[0])
 report = report_of(read_csv(sale, words_in))
 print(report)
 print("")

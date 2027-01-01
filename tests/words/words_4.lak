@@ -10,16 +10,16 @@ test "these give back a new list and leave yours alone"
   a = sorted_down(n)
   a = flipped(n)
   a = mixed_up(n)
-  a = swap_places(n, 1, 3)
+  a = swap_places(n, 0, 2)
   a = fill_up(n, 9, 0)
   a = joined(n, [7])
   a = joined([7], n)
-  a = insert_at(n, 1, 5)
+  a = insert_at(n, 0, 5)
   a = add_first(n, 5)
   a = without(n, 1)
-  a = without_place(n, 1)
+  a = without_place(n, 0)
   a = replace_in(n, 1, 9)
-  a = move_place(n, 1, 3)
+  a = move_place(n, 0, 2)
   a = add_to_all(n, 1)
   a = running_totals(n)
   a = only_in_first(n, [1])
@@ -46,7 +46,7 @@ test "stacks and queues"
   expect pop_first(n) = 5
   expect n = [9, 1]
   put_first n, 4
-  put_at n, 2, 6
+  put_at n, 1, 6
   expect n = [4, 6, 9, 1]
   expect pop_biggest(n) = 9
   expect pop_smallest(n) = 1
@@ -60,7 +60,7 @@ test "stacks and queues"
   expect n = [0, 4, 5, 6, 100, 8]
   add_all n, [1, 2]
   expect length(n) = 8
-  expect pop_at(n, 5) = 100
+  expect pop_at(n, 4) = 100
   empty_out n
   expect n = []
   names = ["Jo", "Al"]
@@ -105,8 +105,8 @@ end test
 
 test "pipes"
   start maker 3
+  expect pipe_take("jobs") = "job 0"
   expect pipe_take("jobs") = "job 1"
   expect pipe_take("jobs") = "job 2"
-  expect pipe_take("jobs") = "job 3"
   expect pipe_size("jobs") = 0
 end test

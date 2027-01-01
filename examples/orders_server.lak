@@ -3,7 +3,7 @@
 #   lakerek test examples/orders_server.lak --cover
 # On your own computer the orders go in a file (SQLite). For PostgreSQL, put this in settings.txt beside the program:
 #   DATABASE = postgres://sam:secret@db.example.com/shop
-needs lakerek 3
+needs lakerek 4
 strict rules
 allow internet, visitors, database, settings
 exact decimals
@@ -15,7 +15,7 @@ thing shop_order has id as number or 0, customer as text, item as text, total as
 open_database setting("DATABASE", "shop_orders.db")
 print(length(db_read(shop_order, "where state = ?", "new")), "orders are waiting")
 db_step "1 find by customer", "create index if not exists by_customer on shop_order (customer)"
-keep_history()
+keep_history
 
 # the company's own sign-in service, and the name this program has there
 sign_in_with setting("SIGN_IN", "https://login.example.com"), setting("APP_ID", "shop-orders")
@@ -26,7 +26,7 @@ fixed rate_page = "https://rates.example.com/usd"
 function find_order id as number gives shop_order =
   found = db_read(shop_order, "where id = ?", id)
   if length(found) = 0, fail("no order {id}", "missing")
-  return found[1]
+  return found[0]
 end function
 
 # what a price is in dollars today
@@ -38,19 +38,19 @@ end function
 
 # The orders of one customer, newest first
 when get "/orders" text customer
-  who = signed_in()
+  who = signed_in
   return db_read(shop_order, "where customer = ? order by id desc", customer)
 end when
 
 # One order
 when get "/orders/:id" id as number
-  who = signed_in()
+  who = signed_in
   return find_order(id)
 end when
 
 # What it costs in dollars
 when get "/orders/:id/dollars" id as number
-  who = signed_in()
+  who = signed_in
   return in_dollars(find_order(id).total)
 end when
 
@@ -60,7 +60,7 @@ when post "/orders" new as shop_order
   if trim(new.customer) = "", fail("who is it for?", "bad customer")
   if new.total <= 0, fail("the total must be more than 0", "bad total")
   new.state = "new"
-  new.taken_by = signed_in()
+  new.taken_by = signed_in
   new.id = db_add(new)
   count_up "orders_taken"
   log "order {new.id} for {new.customer}"
@@ -88,7 +88,7 @@ test "somebody who sells takes an order"
 end test
 
 test "the stock room sends it, once"
-  keep_history()
+  keep_history
   pretend_sign_in "jo@example.com", "sales, stock"
   visit("/orders", {customer: "Ravi", item: "blue mug", total: 350})
   expect dig(visit("PUT /orders/1/sent"), "state") = "sent"

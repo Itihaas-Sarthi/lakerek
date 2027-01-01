@@ -437,7 +437,7 @@ fn w_queue_next(line: usize, q: &str) -> String {
         return String::new();
     }
     let j = aws_say("sqs", &queue_region(q, line), "AmazonSQS.ReceiveMessage", "1.0", &format!("{{\"QueueUrl\":{},\"MaxNumberOfMessages\":1,\"WaitTimeSeconds\":10,\"VisibilityTimeout\":300}}", jquote(q.trim())), "Amazon's queue", line);
-    let g = |n: &str| jdig(&j, &format!("Messages.1.{}", n)).map_or(String::new(), |x| x.plain());
+    let g = |n: &str| jdig(&j, &format!("Messages.0.{}", n)).map_or(String::new(), |x| x.plain());
     JOB.with(|k| *k.borrow_mut() = (q.to_string(), String::new(), g("ReceiptHandle")));
     g("Body")
 }
@@ -487,7 +487,7 @@ fn w_azure_ai(line: usize, model: &str, ask: &str, how: &str) -> String {
     let body = format!("{{\"messages\":[{}{{\"role\":\"user\",\"content\":{}}}]}}", first, jquote(ask));
     let s = cloud_ask("POST", &format!("{}/openai/deployments/{}/chat/completions?api-version=2024-10-21", base.trim().trim_end_matches('/'), cloud_code(model.trim(), false)), &[("Content-Type".into(), "application/json".into()), who], &Load::Text(&body), None, 300, line).unwrap_or_else(|e| die(line, format!("I couldn't reach Azure ({}).", e), "check AZURE_OPENAI_ENDPOINT."));
     if s.code != 200 { cloud_no("Azure's model", &s, line) }
-    let t = jparse(&s.body).and_then(|j| jdig(&j, "choices.1.message.content").map(|x| x.plain())).unwrap_or_default();
+    let t = jparse(&s.body).and_then(|j| jdig(&j, "choices.0.message.content").map(|x| x.plain())).unwrap_or_default();
     if t.is_empty() { die(line, "The model gave no answer.".into(), "ask it another way.") }
     t
 }

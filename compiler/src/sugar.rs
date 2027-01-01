@@ -375,6 +375,17 @@ fn short_lines(lines: Vec<Line>, raw: &[String], own: &HashSet<String>) -> R<Vec
     let mut sorted = Vec::with_capacity(lines.len());
     for (ln, mut t) in lines {
         let mut k = 0;
+        // function cheapest list = return sorted(list, item.price)   needs a line before the one that gives it back
+        if let Some(e) = top(&t, 1, |k| t[k].is("=")).filter(|e| w(&t, 0) == Some("function") && *e > 1 && *e + 1 < t.len() && !matches!(w(&t, *e + 1), Some("print" | "say" | "show" | "add" | "remove" | "if" | "loop"))) {
+            let body = if w(&t, e + 1) == Some("return") { t[e + 1..].to_vec() } else { cat(&[&[Tok::Id("return".into())], &t[e + 1..]]) };
+            if let Some((more, now)) = sorted_first(&body, ln, 0, own)? {
+                sorted.push((ln, t[..=e].to_vec()));
+                sorted.extend(more.into_iter().map(|l| (ln, l)));
+                sorted.push((ln, now));
+                sorted.push((ln, vec![Tok::Id("end".into()), Tok::Id("function".into())]));
+                continue;
+            }
+        }
         while let Some((more, now)) = sorted_first(&t, ln, k, own)? {
             sorted.extend(more.into_iter().map(|l| (ln, l)));
             t = now;
@@ -429,7 +440,7 @@ fn short_lines(lines: Vec<Line>, raw: &[String], own: &HashSet<String>) -> R<Vec
                     let times = out.iter().rev().find(|(l, x)| *l == from && w(x, 0) == Some("loop")).map(|(_, x)| x[1..].to_vec()).unwrap_or_default();
                     out.push((ln, t));
                     out.push((ln, lex(&format!("try_ok_{} = no", from), ln)?));
-                    out.push((ln, cat(&[&lex("if count =", ln)?, &times])));
+                    out.push((ln, cat(&[&lex("if count + 1 =", ln)?, &times])));
                     continue;
                 }
             }
@@ -556,7 +567,7 @@ fn expand(t: Vec<Tok>, ln: usize, raw: &[String], own: &HashSet<String>) -> R<Ve
         let row = Tok::Id(format!("row_{}", ln));
         let mut out = vec![cat(&[&[t[0].clone(), row.clone()], &t[p..c.unwrap_or(n)]])];
         for (i, name) in t[1..p].iter().step_by(2).enumerate() {
-            out.push(vec![name.clone(), Tok::Sym("="), row.clone(), Tok::Sym("[i"), Tok::Num(i as f64 + 1.0), Tok::Sym("]")]);
+            out.push(vec![name.clone(), Tok::Sym("="), row.clone(), Tok::Sym("[i"), Tok::Num(i as f64), Tok::Sym("]")]);
         }
         if let Some(c) = c {
             out.extend(expand(t[c + 1..].to_vec(), ln, raw, own)?);
@@ -652,7 +663,7 @@ fn expand(t: Vec<Tok>, ln: usize, raw: &[String], own: &HashSet<String>) -> R<Ve
                 let all = format!("apart_{}", ln);
                 out.push(put(&lex(&all, ln)?, vals.into_iter().next().unwrap()));
                 for (i, p) in names.iter().enumerate() {
-                    out.push(put(p, lex(&format!("{}[{}]", all, i + 1), ln)?));
+                    out.push(put(p, lex(&format!("{}[{}]", all, i), ln)?));
                 }
             } else {
                 return Err(dg(ln, format!("There are {} names but {} values.", names.len(), vals.len()), "write one value for each name, like: a, b = 1, 2").hl("="));

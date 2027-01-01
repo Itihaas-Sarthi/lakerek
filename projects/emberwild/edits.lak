@@ -7,7 +7,7 @@ function tidy_edits t =
   loop split(t, ";")
     if length(item) > 0
       two = split(item, ":")
-      last[two[1]] = two[2]
+      last[two[0]] = two[1]
     end if
   end loop
   out = [""]
@@ -16,5 +16,5 @@ function tidy_edits t =
   end loop
   add "" to out
   t = join(out, ";")
-  return part(t, 2, length(t))
+  return part(t, 1, length(t))
 end function

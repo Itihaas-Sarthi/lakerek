@@ -27,7 +27,7 @@ function $sel(s) {
   $sels.set(s, o);
   return o;
 }
-const $plain = t => String(t).replace(/[\\*[\]`]/g, "\\$&");
+const $plain = t => String(t).replace(/[\\*[\]\x60]/g, "\\$&");
 const $esc = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const $okUrl = u => /^(https?:|mailto:|tel:|upi:|blob:|data:image\/)/i.test(u) || !/^[\s\u0000-\u001f]*[a-z][a-z0-9+.\-\s]*:/i.test(u);
 const $away = u => /^https?:/i.test(u);
@@ -105,14 +105,16 @@ function $siteMake(v) {
   return $SVG.has(o.tag) ? document.createElementNS("http://www.w3.org/2000/svg", o.tag) : document.createElement(o.tag);
 }
 const $seen = globalThis.IntersectionObserver ? new IntersectionObserver(list => {
-  for (const e of list) if (e.isIntersecting || e.boundingClientRect.top < 0) { $seen.unobserve(e.target); $gain(e.target, e.target.$seenAs, true); $gain(e.target, "waiting", false); }
+  const came = [];
+  for (const e of list) if (e.isIntersecting || e.boundingClientRect.top < 0) { $seen.unobserve(e.target); $gain(e.target, e.target.$seenAs, true); $gain(e.target, "waiting", false); came.push(e.target); }
+  $arrive(came);
 }, { rootMargin: "0px 0px -8% 0px" }) : null;
 // something further down the page waits (class "waiting") until you get to it. What's on the screen already has been seen
 const $fresh = [];
 function $below(el) {
   if (!$fresh.length) requestAnimationFrame(() => {
     const list = $fresh.splice(0), far = list.map(e => e.isConnected && e.getBoundingClientRect().top > innerHeight);
-    list.forEach((e, i) => { if (far[i]) { if (e.$letters) $spell(e); $gain(e, "waiting", true); $seen.observe(e); } else $gain(e, e.$seenAs, true); });
+    list.forEach((e, i) => { if (far[i]) { if (e.$letters) $spell(e); $gain(e, "waiting", true); $pickWay(e); $seen.observe(e); } else $gain(e, e.$seenAs, true); });
   });
   $fresh.push(el);
 }
@@ -180,6 +182,7 @@ function $listen(el, what) {
     };
     return setTimeout(() => document.addEventListener(what === "outside" ? "click" : "keydown", f), 0);
   }
+  if (what.startsWith("saved_elsewhere")) return $elsewhere(el, what);
   const name = what === "enter" ? "keydown" : what === "seen" ? "lak-seen" : what;
   el.addEventListener(name, async e => {
     const run = el.$on && el.$on[what];

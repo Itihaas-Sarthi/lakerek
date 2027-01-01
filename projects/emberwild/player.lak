@@ -43,7 +43,7 @@ end function
 
 function low_top b =
   if b = 46, return 0.44
-  if b_shape[b + 1] = 7, return 0.94
+  if b_shape[b] = 7, return 0.94
   return 1
 end function
 # does a body with its feet here bump into anything? w = half its width
@@ -52,12 +52,12 @@ function bumps x y z w h =
   z1 = floor(z - w)
   y1 = floor(y)
   loop floor(y + h) - y1 + 1
-    by = y1 + count - 1
+    by = y1 + count
     loop floor(z + w) - z1 + 1
-      bz = z1 + count - 1
+      bz = z1 + count
       loop floor(x + w) - x1 + 1
-        b = block_at(x1 + count - 1, by, bz)
-        if b_solid[b + 1] = 1
+        b = block_at(x1 + count, by, bz)
+        if b_solid[b] = 1
           if y < by + low_top(b), return yes
         end if
       end loop
@@ -69,7 +69,7 @@ function open_ground x z =
   y = world_top - 2
   loop
     loopend if y < 2
-    if is_solid(x, y - 1, z) and b_shape[block_at(x, y - 1, z) + 1] != 4, return y
+    if is_solid(x, y - 1, z) and b_shape[block_at(x, y - 1, z)] != 4, return y
     if is_water(block_at(x, y - 1, z)), return y
     y -= 1
   end loop
@@ -336,7 +336,7 @@ function look_for x y z dx dy dz reach wet =
   t = 0
   loop 200
     b = block_at(bx, by, bz)
-    if b > 0 and (b_shape[b + 1] != 3 or (wet and b = 6))
+    if b > 0 and (b_shape[b] != 3 or (wet and b = 6))
       if by < world_top and by >= 0
         aim_on = yes
         aim_x = bx
@@ -369,7 +369,7 @@ function look_for x y z dx dy dz reach wet =
   end loop
   return no
 end function
-function aim_ahead reach wet = look_for(me_x, eye_at(), me_z, eng_ahead[1], eng_ahead[2], eng_ahead[3], reach, wet)
+function aim_ahead reach wet = look_for(me_x, eye_at(), me_z, eng_ahead[0], eng_ahead[1], eng_ahead[2], reach, wet)
 function eye_high =
   if pressed("shift") and not me_fly and screen = "", return 1.42
   return 1.6
@@ -442,12 +442,12 @@ function picture_colours =
     g = 0
     b = 0
     loop 256
-      i = (k - 1) * 4096 + (count - 1) * 16
-      if art_all[i + 4] > 100
+      i = k * 4096 + count * 16
+      if art_all[i + 3] > 100
         n += 1
-        r += art_all[i + 1]
-        g += art_all[i + 2]
-        b += art_all[i + 3]
+        r += art_all[i]
+        g += art_all[i + 1]
+        b += art_all[i + 2]
       end if
     end loop
     n = max(n, 1) * 255
@@ -460,7 +460,7 @@ function burst x y z layer many speed =
   loop many
     if length(sparks) < 260
       k = 0.75 + random(0, 45) / 100
-      add spark(x + random(-40, 40) / 100, y + random(-40, 40) / 100, z + random(-40, 40) / 100, random(-100, 100) / 100 * speed, random(0, 160) / 100 * speed, random(-100, 100) / 100 * speed, 0.4 + random(0, 50) / 100, pic_r[layer + 1] * k, pic_g[layer + 1] * k, pic_b[layer + 1] * k, 0.05 + random(0, 6) / 100, 14) to sparks
+      add spark(x + random(-40, 40) / 100, y + random(-40, 40) / 100, z + random(-40, 40) / 100, random(-100, 100) / 100 * speed, random(0, 160) / 100 * speed, random(-100, 100) / 100 * speed, 0.4 + random(0, 50) / 100, pic_r[layer] * k, pic_g[layer] * k, pic_b[layer] * k, 0.05 + random(0, 6) / 100, 14) to sparks
     end if
   end loop
 end function
@@ -480,7 +480,7 @@ function sparks_step dt =
       nx = p.x + p.vx * dt
       ny = p.y + p.vy * dt
       nz = p.z + p.vz * dt
-      if b_solid[block_at(floor(nx), floor(ny), floor(nz)) + 1] = 1
+      if b_solid[block_at(floor(nx), floor(ny), floor(nz))] = 1
         p.vx = p.vx * 0.4
         p.vz = p.vz * 0.4
         p.vy = 0
@@ -502,25 +502,25 @@ dig_z = 0
 dig_done = 0
 dig_tick = 0
 function dig_secs b =
-  hard = b_hard[b + 1]
+  hard = b_hard[b]
   id = held_id()
   k = thing_kind(id)
   p = thing_power(id)
-  need = b_tier[b + 1]
-  want = b_tool[b + 1]
+  need = b_tier[b]
+  want = b_tool[b]
   if want > 0 and k = want
     fast = [2.3, 4.2, 6, 8.5, 12]
     if p < need, return hard * 2.6
-    return hard / fast[p] * 1.5
+    return hard / fast[p - 1] * 1.5
   end if
   if need > 0, return hard * 3.4
   return hard * 0.9
 end function
 function can_take b =
-  need = b_tier[b + 1]
+  need = b_tier[b]
   if need = 0, return yes
   id = held_id()
-  return thing_kind(id) = b_tool[b + 1] and thing_power(id) >= need
+  return thing_kind(id) = b_tool[b] and thing_power(id) >= need
 end function
 decay_x = [0]
 decay_x = []
@@ -531,12 +531,12 @@ decay_z = []
 function break_block x y z by_hand =
   b = block_at(x, y, z)
   if b = 0 or b = 7, return
-  layer = b_side[b + 1]
+  layer = b_side[b]
   set_block(x, y, z, 0)
   burst(x + 0.5, y + 0.5, z + 0.5, layer, 14, 2.2)
   sound_at(snd_break, x + 0.5, y + 0.5, z + 0.5, 0.8, 0.85 + random(0, 30) / 100)
   if by_hand and not builder and can_take(b)
-    d = b_drop[b + 1]
+    d = b_drop[b]
     n = 1
     if b = 19 and random(1, 3) = 1, n = 2
     if b = 45
@@ -546,7 +546,7 @@ function break_block x y z by_hand =
     if b = 37, drop_thing(x + 0.5, y + 0.4, z + 0.5, 112, random(1, 3), 0)
     drop_thing(x + 0.5, y + 0.4, z + 0.5, d, n, 0)
     if (b = 33 or b = 52) and random(1, 7) = 1, drop_thing(x + 0.5, y + 0.4, z + 0.5, 113, 1, 0)
-    if b_shape[b + 1] = 4, leaf_drops(x, y, z, b)
+    if b_shape[b] = 4, leaf_drops(x, y, z, b)
   end if
   if b = 26 or b = 25 or b = 47
     place = x + "," + y + "," + z
@@ -570,10 +570,10 @@ function break_block x y z by_hand =
   # leaves with no log near them fall apart
   if b = 8 or b = 11 or b = 14
     loop 343
-      dx = (count - 1) % 7 - 3
-      dy = floor((count - 1) / 7) % 7 - 3
-      dz = floor((count - 1) / 49) - 3
-      if b_shape[block_at(x + dx, y + dy, z + dz) + 1] = 4 and length(decay_x) < 900
+      dx = count % 7 - 3
+      dy = floor(count / 7) % 7 - 3
+      dz = floor(count / 49) - 3
+      if b_shape[block_at(x + dx, y + dy, z + dz)] = 4 and length(decay_x) < 900
         add x + dx to decay_x
         add y + dy to decay_y
         add z + dz to decay_z
@@ -592,25 +592,25 @@ end function
 function decay_step =
   many = min(3, length(decay_x))
   loop many
-    i = random(1, length(decay_x))
+    i = random(1, length(decay_x)) - 1
     x = decay_x[i]
     y = decay_y[i]
     z = decay_z[i]
-    last = length(decay_x)
+    last = length(decay_x) - 1
     decay_x[i] = decay_x[last]
     decay_y[i] = decay_y[last]
     decay_z[i] = decay_z[last]
-    decay_x = part(decay_x, 1, last - 1)
-    decay_y = part(decay_y, 1, last - 1)
-    decay_z = part(decay_z, 1, last - 1)
+    decay_x = part(decay_x, 0, last)
+    decay_y = part(decay_y, 0, last)
+    decay_z = part(decay_z, 0, last)
     b = block_at(x, y, z)
-    if b_shape[b + 1] = 4 and not log_near(x, y, z)
+    if b_shape[b] = 4 and not log_near(x, y, z)
       set_block(x, y, z, 0)
-      burst(x + 0.5, y + 0.5, z + 0.5, b_side[b + 1], 3, 1)
+      burst(x + 0.5, y + 0.5, z + 0.5, b_side[b], 3, 1)
       if not builder, leaf_drops(x, y, z, b)
       # its neighbours may have been held up by the same log
       loop 6
-        if b_shape[block_at(x + side_x[count], y + side_y[count], z + side_z[count]) + 1] = 4 and length(decay_x) < 900
+        if b_shape[block_at(x + side_x[count], y + side_y[count], z + side_z[count])] = 4 and length(decay_x) < 900
           add x + side_x[count] to decay_x
           add y + side_y[count] to decay_y
           add z + side_z[count] to decay_z
@@ -621,11 +621,11 @@ function decay_step =
 end function
 function log_near x y z =
   loop 7
-    dy = count - 4
+    dy = count - 3
     loop 7
-      dx = count - 4
+      dx = count - 3
       loop 7
-        b = block_at(x + dx, y + dy, z + count - 4)
+        b = block_at(x + dx, y + dy, z + count - 3)
         if b = 8 or b = 11 or b = 14, return yes
       end loop
     end loop
@@ -635,8 +635,8 @@ end function
 # plants need ground, sand falls, water flows in
 function settle_around x y z =
   up = block_at(x, y + 1, z)
-  if b_shape[up + 1] = 2 or up = 18
-    if b_solid[block_at(x, y, z) + 1] = 0, break_block(x, y + 1, z, yes)
+  if b_shape[up] = 2 or up = 18
+    if b_solid[block_at(x, y, z)] = 0, break_block(x, y + 1, z, yes)
   end if
   if up = 5 and water_can_enter(block_at(x, y, z))
     low = y
@@ -647,7 +647,7 @@ function settle_around x y z =
     end loop
     set_block(x, y + 1, z, 0)
     set_block(x, low, z, 5)
-    burst(x + 0.5, y + 0.5, z + 0.5, b_side[6], 6, 1)
+    burst(x + 0.5, y + 0.5, z + 0.5, b_side[5], 6, 1)
     settle_around(x, y + 1, z)
   end if
   flow_around(x, y, z)
@@ -678,10 +678,10 @@ function dig_step dt =
   if dig_tick <= 0
     dig_tick = 0.22
     sound_at(snd_dig, aim_x + 0.5, aim_y + 0.5, aim_z + 0.5, 0.55, 0.8 + random(0, 30) / 100)
-    burst(aim_x + 0.5 + aim_nx * 0.52, aim_y + 0.5 + aim_ny * 0.52, aim_z + 0.5 + aim_nz * 0.52, b_side[b + 1], 2, 1.2)
+    burst(aim_x + 0.5 + aim_nx * 0.52, aim_y + 0.5 + aim_ny * 0.52, aim_z + 0.5 + aim_nz * 0.52, b_side[b], 2, 1.2)
   end if
   if dig_done >= 1
-    hard = b_hard[b + 1]
+    hard = b_hard[b]
     break_block(aim_x, aim_y, aim_z, yes)
     if hard > 0.1 and wear_held(1), tell("Your tool broke")
     me_tired += 0.012
@@ -726,7 +726,7 @@ function use_step dt =
     if floor(eating * 5) != floor((eating - dt) * 5), sound_me(snd_eat, 0.5, 0.9 + random(0, 30) / 100)
     if eating > 1.3
       eating = 0
-      me_food = min(20, me_food + i_food[id - 99])
+      me_food = min(20, me_food + i_food[id - 100])
       use_held()
       sound_me(snd_pop, 0.4, 0.6)
     end if
@@ -737,7 +737,7 @@ function use_step dt =
     place_wait = 0.45
     if builder or bag_count(4) > 0
       if not builder, bag_take(4, 1)
-      shoot(me_x, me_y + 1.5, me_z, eng_ahead[1] * 27, eng_ahead[2] * 27 + 1.5, eng_ahead[3] * 27, yes)
+      shoot(me_x, me_y + 1.5, me_z, eng_ahead[0] * 27, eng_ahead[1] * 27 + 1.5, eng_ahead[2] * 27, yes)
       sound_me(snd_whoosh, 0.9, 1)
       swing = 1
       if wear_held(1), tell("Your sling broke")
@@ -826,14 +826,14 @@ function use_step dt =
   px2 = aim_x + aim_nx
   py2 = aim_y + aim_ny
   pz2 = aim_z + aim_nz
-  if b_shape[b + 1] = 2 and b != 36
+  if b_shape[b] = 2 and b != 36
     px2 = aim_x
     py2 = aim_y
     pz2 = aim_z
   end if
   if py2 < 1 or py2 >= world_top - 1, return
   there = block_at(px2, py2, pz2)
-  if not (there = 0 or b_shape[there + 1] = 2 or b_shape[there + 1] = 3), return
+  if not (there = 0 or b_shape[there] = 2 or b_shape[there] = 3), return
   if id = 173
     set_block(px2, py2, pz2, 6)
     flow_around(px2, py2, pz2)
@@ -843,15 +843,15 @@ function use_step dt =
     return
   end if
   if id = 0 or id >= 100, return
-  if b_shape[id + 1] = 2 or id = 18
+  if b_shape[id] = 2 or id = 18
     ground = block_at(px2, py2 - 1, pz2)
-    if b_solid[ground + 1] = 0, return
+    if b_solid[ground] = 0, return
     if id >= 36 and id <= 40 and not (ground = 1 or ground = 2 or ground = 51 or ground = 27)
       tell("That needs turf or loam to grow in")
       return
     end if
   end if
-  if b_solid[id + 1] = 1
+  if b_solid[id] = 1
     # not where somebody stands
     if px2 + 1 > me_x - 0.3 and px2 < me_x + 0.3 and pz2 + 1 > me_z - 0.3 and pz2 < me_z + 0.3 and py2 + 1 > me_y and py2 < me_y + 1.75, return
     if beast_in(px2, py2, pz2), return
@@ -867,7 +867,7 @@ function use_step dt =
 end function
 function swap_held id =
   ids = bag.ids
-  if not builder, ids[slot_now] = id
+  if not builder, ids[slot_now - 1] = id
 end function
 
 # every few seconds, saplings, bushes and grain get their chance
@@ -910,33 +910,33 @@ function grow_step dt =
       add z to keep_z
     end if
   end loop
-  grow_x = part(keep_x, 2, length(keep_x))
-  grow_y = part(keep_y, 2, length(keep_y))
-  grow_z = part(keep_z, 2, length(keep_z))
+  grow_x = part(keep_x, 1, length(keep_x))
+  grow_y = part(keep_y, 1, length(keep_y))
+  grow_z = part(keep_z, 1, length(keep_z))
 end function
 function plant_leaf x y z b =
-  if block_at(x, y, z) = 0 or b_shape[block_at(x, y, z) + 1] = 2, set_block(x, y, z, b)
+  if block_at(x, y, z) = 0 or b_shape[block_at(x, y, z)] = 2, set_block(x, y, z, b)
 end function
 function plant_tree x y z kind =
   h = 5 + random(0, 2)
   if kind = 3, h = 8 + random(0, 3)
   leaf = 6 + kind * 3
   loop h
-    up = h - count + 1
+    up = h - count
     wide = 0
     if kind = 3 and up > 2, wide = (h - up) * 0.36 + 0.6
     if kind != 3 and up > h - 3, wide = 2.4
     s = ceiling(wide)
     loop s * 2 + 1
-      dx = count - 1 - s
+      dx = count - s
       loop s * 2 + 1
-        dz = count - 1 - s
+        dz = count - s
         if wide > 0 and dx * dx + dz * dz <= wide * wide + 0.4, plant_leaf(x + dx, y + up, z + dz, leaf)
       end loop
     end loop
   end loop
   loop h
-    set_block(x, y + count - 1, z, 5 + kind * 3)
+    set_block(x, y + count, z, 5 + kind * 3)
   end loop
   plant_leaf(x, y + h, z, leaf)
 end function

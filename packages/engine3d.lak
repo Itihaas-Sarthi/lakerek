@@ -267,7 +267,7 @@ function engine_camera x y z turn look wide far =
   r = eng_right
   u = eng_up
   a = eng_ahead
-  eng_view = [r[1] * fx, u[1] * fy, a[1] * k, a[1], r[2] * fx, u[2] * fy, a[2] * k, a[2], r[3] * fx, u[3] * fy, a[3] * k, a[3], 0, 0, 0 - 2 * far * near / (far - near), 0]
+  eng_view = [r[0] * fx, u[0] * fy, a[0] * k, a[0], r[1] * fx, u[1] * fy, a[1] * k, a[1], r[2] * fx, u[2] * fy, a[2] * k, a[2], 0, 0, 0 - 2 * far * near / (far - near), 0]
 end function
 
 # can the camera see a ball of this size here?
@@ -275,16 +275,16 @@ function engine_sees x y z size =
   dx = x - eng_px
   dy = y - eng_py
   dz = z - eng_pz
-  d = dx * eng_ahead[1] + dy * eng_ahead[2] + dz * eng_ahead[3]
+  d = dx * eng_ahead[0] + dy * eng_ahead[1] + dz * eng_ahead[2]
   if d < 0 - size, return no
-  s = abs(dx * eng_right[1] + dy * eng_right[2] + dz * eng_right[3])
+  s = abs(dx * eng_right[0] + dy * eng_right[1] + dz * eng_right[2])
   if s > d * eng_lensx + size * sqrt(1 + eng_lensx * eng_lensx), return no
-  s = abs(dx * eng_up[1] + dy * eng_up[2] + dz * eng_up[3])
+  s = abs(dx * eng_up[0] + dy * eng_up[1] + dz * eng_up[2])
   if s > d * eng_lensy + size * sqrt(1 + eng_lensy * eng_lensy), return no
   return yes
 end function
 
-function blend3 a b t = [mix(a[1], b[1], t), mix(a[2], b[2], t), mix(a[3], b[3], t)]
+function blend3 a b t = [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)]
 
 # the time of day from 0 to 1: 0 sunrise, 0.25 midday, 0.5 sunset, 0.75 midnight
 function engine_day time =
@@ -295,8 +295,8 @@ function engine_day time =
   long = sqrt(sx * sx + sy * sy + sz * sz)
   eng_sun = [sx / long, sy / long, sz / long]
   eng_moon = [0 - sx * 0.80, clamp(0.45 - sy * 0.55, 0.12, 0.98), 0.52]
-  ml = sqrt(eng_moon[1] * eng_moon[1] + eng_moon[2] * eng_moon[2] + eng_moon[3] * eng_moon[3])
-  eng_moon = [eng_moon[1] / ml, eng_moon[2] / ml, eng_moon[3] / ml]
+  ml = sqrt(eng_moon[0] * eng_moon[0] + eng_moon[1] * eng_moon[1] + eng_moon[2] * eng_moon[2])
+  eng_moon = [eng_moon[0] / ml, eng_moon[1] / ml, eng_moon[2] / ml]
   h = sy
   light = clamp((h + 0.12) / 0.42, 0, 1)
   eng_night = clamp((0.06 - h) / 0.26, 0, 1)
@@ -319,13 +319,13 @@ end function
 # the sun's own camera, for shadows. It moves in whole dots so shadows don't shimmer.
 function engine_shadow_camera wide =
   s = eng_sun
-  l = sqrt(s[1] * s[1] + s[3] * s[3])
+  l = sqrt(s[0] * s[0] + s[2] * s[2])
   if l < 0.01, l = 0.01
-  rx = s[3] / l
-  rz = 0 - s[1] / l
-  ux = s[2] * rz
-  uy = s[3] * rx - s[1] * rz
-  uz = 0 - s[2] * rx
+  rx = s[2] / l
+  rz = 0 - s[0] / l
+  ux = s[1] * rz
+  uy = s[2] * rx - s[0] * rz
+  uz = 0 - s[1] * rx
   dots = 2048 / (wide * 2)
   a = eng_px * rx + eng_pz * rz
   b = eng_px * ux + eng_py * uy + eng_pz * uz
@@ -333,7 +333,7 @@ function engine_shadow_camera wide =
   b = (b * dots - floor(b * dots)) / dots
   k = 1 / wide
   z = 0 - 1 / 150
-  eng_shade = [rx * k, ux * k, s[1] * z, 0, 0, uy * k, s[2] * z, 0, rz * k, uz * k, s[3] * z, 0, a * k, b * k, 0, 1]
+  eng_shade = [rx * k, ux * k, s[0] * z, 0, 0, uy * k, s[1] * z, 0, rz * k, uz * k, s[2] * z, 0, a * k, b * k, 0, 1]
 end function
 
 function engine_lights shader =
@@ -341,15 +341,15 @@ function engine_lights shader =
   gpu_matrix("view", eng_view)
   gpu_matrix("shade", eng_shade)
   s = eng_sun
-  gpu_give("sunDir", s[1], s[2], s[3])
+  gpu_give("sunDir", s[0], s[1], s[2])
   s = eng_horizon
-  gpu_give("horizon", s[1], s[2], s[3])
+  gpu_give("horizon", s[0], s[1], s[2])
   s = eng_zenith
-  gpu_give("zenith", s[1], s[2], s[3])
+  gpu_give("zenith", s[0], s[1], s[2])
   s = eng_tint
-  gpu_give("sunTint", s[1], s[2], s[3])
+  gpu_give("sunTint", s[0], s[1], s[2])
   s = eng_skylight
-  gpu_give("skyLight", s[1], s[2], s[3])
+  gpu_give("skyLight", s[0], s[1], s[2])
   gpu_give("sunPower", eng_power)
   gpu_give("fog", eng_fog1, eng_fog2)
   gpu_give("wet", eng_wet)
@@ -365,23 +365,23 @@ function engine_sky =
   gpu_use(eng_sky_s)
   gpu_mode("flat")
   s = eng_sun
-  gpu_give("sunDir", s[1], s[2], s[3])
+  gpu_give("sunDir", s[0], s[1], s[2])
   s = eng_moon
-  gpu_give("moonDir", s[1], s[2], s[3])
+  gpu_give("moonDir", s[0], s[1], s[2])
   s = eng_horizon
-  gpu_give("horizon", s[1], s[2], s[3])
+  gpu_give("horizon", s[0], s[1], s[2])
   s = eng_zenith
-  gpu_give("zenith", s[1], s[2], s[3])
+  gpu_give("zenith", s[0], s[1], s[2])
   s = eng_tint
-  gpu_give("sunTint", s[1], s[2], s[3])
+  gpu_give("sunTint", s[0], s[1], s[2])
   s = eng_skylight
-  gpu_give("skyLight", s[1], s[2], s[3])
+  gpu_give("skyLight", s[0], s[1], s[2])
   s = eng_right
-  gpu_give("right", s[1], s[2], s[3])
+  gpu_give("right", s[0], s[1], s[2])
   s = eng_up
-  gpu_give("up", s[1], s[2], s[3])
+  gpu_give("up", s[0], s[1], s[2])
   s = eng_ahead
-  gpu_give("ahead", s[1], s[2], s[3])
+  gpu_give("ahead", s[0], s[1], s[2])
   gpu_give("lens", eng_lensx, eng_lensy)
   gpu_give("night", eng_night)
   gpu_give("time", eng_time)
@@ -414,21 +414,21 @@ function part_joint x y z swing lean =
   a = eng_ax
   b = eng_ay
   d = eng_az
-  eng_ox = eng_ox + a[1] * x + b[1] * y + d[1] * z
-  eng_oy = eng_oy + a[2] * x + b[2] * y + d[2] * z
-  eng_oz = eng_oz + a[3] * x + b[3] * y + d[3] * z
+  eng_ox = eng_ox + a[0] * x + b[0] * y + d[0] * z
+  eng_oy = eng_oy + a[1] * x + b[1] * y + d[1] * z
+  eng_oz = eng_oz + a[2] * x + b[2] * y + d[2] * z
   if swing != 0
     c = cos(swing)
     s = sin(swing)
-    eng_ay = [b[1] * c + d[1] * s, b[2] * c + d[2] * s, b[3] * c + d[3] * s]
-    eng_az = [d[1] * c - b[1] * s, d[2] * c - b[2] * s, d[3] * c - b[3] * s]
+    eng_ay = [b[0] * c + d[0] * s, b[1] * c + d[1] * s, b[2] * c + d[2] * s]
+    eng_az = [d[0] * c - b[0] * s, d[1] * c - b[1] * s, d[2] * c - b[2] * s]
     b = eng_ay
   end if
   if lean != 0
     c = cos(lean)
     s = sin(lean)
-    eng_ax = [a[1] * c + b[1] * s, a[2] * c + b[2] * s, a[3] * c + b[3] * s]
-    eng_ay = [b[1] * c - a[1] * s, b[2] * c - a[2] * s, b[3] * c - a[3] * s]
+    eng_ax = [a[0] * c + b[0] * s, a[1] * c + b[1] * s, a[2] * c + b[2] * s]
+    eng_ay = [b[0] * c - a[0] * s, b[1] * c - a[1] * s, b[2] * c - a[2] * s]
   end if
 end function
 function part_turn turn =
@@ -436,8 +436,8 @@ function part_turn turn =
   d = eng_az
   c = cos(turn)
   s = sin(turn)
-  eng_ax = [a[1] * c - d[1] * s, a[2] * c - d[2] * s, a[3] * c - d[3] * s]
-  eng_az = [d[1] * c + a[1] * s, d[2] * c + a[2] * s, d[3] * c + a[3] * s]
+  eng_ax = [a[0] * c - d[0] * s, a[1] * c - d[1] * s, a[2] * c - d[2] * s]
+  eng_az = [d[0] * c + a[0] * s, d[1] * c + a[1] * s, d[2] * c + a[2] * s]
 end function
 # remember this place, and come back to it
 thing eng_spot has x, y, z, ax, ay, az
@@ -456,12 +456,12 @@ function eng_point x y z n r g b glow u v layer =
   c = eng_ay
   d = eng_az
   o = eng_boxes
-  add eng_ox + a[1] * x + c[1] * y + d[1] * z to o
-  add eng_oy + a[2] * x + c[2] * y + d[2] * z to o
-  add eng_oz + a[3] * x + c[3] * y + d[3] * z to o
+  add eng_ox + a[0] * x + c[0] * y + d[0] * z to o
+  add eng_oy + a[1] * x + c[1] * y + d[1] * z to o
+  add eng_oz + a[2] * x + c[2] * y + d[2] * z to o
+  add n[0] to o
   add n[1] to o
   add n[2] to o
-  add n[3] to o
   add r to o
   add g to o
   add b to o
@@ -483,7 +483,7 @@ function part_box x y z w h d r g b glow t1 t2 t3 =
   eng_point(x2, y, z2, a, r, g, b, glow, 1, 1, t2)
   eng_point(x2, y2, z2, a, r, g, b, glow, 1, 0, t2)
   eng_point(x2, y2, z, a, r, g, b, glow, 0, 0, t2)
-  a = [0 - a[1], 0 - a[2], 0 - a[3]]
+  a = [0 - a[0], 0 - a[1], 0 - a[2]]
   eng_point(x, y, z2, a, r, g, b, glow, 0, 1, t2)
   eng_point(x, y, z, a, r, g, b, glow, 1, 1, t2)
   eng_point(x, y2, z, a, r, g, b, glow, 1, 0, t2)
@@ -493,7 +493,7 @@ function part_box x y z w h d r g b glow t1 t2 t3 =
   eng_point(x2, y2, z, a, r, g, b, glow, 1, 1, t1)
   eng_point(x2, y2, z2, a, r, g, b, glow, 1, 0, t1)
   eng_point(x, y2, z2, a, r, g, b, glow, 0, 0, t1)
-  a = [0 - a[1], 0 - a[2], 0 - a[3]]
+  a = [0 - a[0], 0 - a[1], 0 - a[2]]
   eng_point(x, y, z2, a, r, g, b, glow, 0, 1, t3)
   eng_point(x2, y, z2, a, r, g, b, glow, 1, 1, t3)
   eng_point(x2, y, z, a, r, g, b, glow, 1, 0, t3)
@@ -503,7 +503,7 @@ function part_box x y z w h d r g b glow t1 t2 t3 =
   eng_point(x, y, z2, a, r, g, b, glow, 1, 1, t2)
   eng_point(x, y2, z2, a, r, g, b, glow, 1, 0, t2)
   eng_point(x2, y2, z2, a, r, g, b, glow, 0, 0, t2)
-  a = [0 - a[1], 0 - a[2], 0 - a[3]]
+  a = [0 - a[0], 0 - a[1], 0 - a[2]]
   eng_point(x, y, z, a, r, g, b, glow, 0, 1, t2)
   eng_point(x2, y, z, a, r, g, b, glow, 1, 1, t2)
   eng_point(x2, y2, z, a, r, g, b, glow, 1, 0, t2)
@@ -543,17 +543,17 @@ function noise_seed n =
   end loop
   p = fill(256, 0)
   loop 256
-    p[count] = count - 1
+    p[count] = count
   end loop
   loop 255
-    i = 257 - count
-    j = floor(next_random() * i) + 1
+    i = 255 - count
+    j = floor(next_random() * (i + 1))
     t = p[i]
     p[i] = p[j]
     p[j] = t
   end loop
   loop 1026
-    eng_perm[count] = p[(count - 1) % 256 + 1]
+    eng_perm[count] = p[count % 256]
   end loop
 end function
 function eng_slope2 h x y =
@@ -579,12 +579,12 @@ function noise2 x y =
   if yi < 0, yi += 256
   u = xf * xf * xf * (xf * (xf * 6 - 15) + 10)
   v = yf * yf * yf * (yf * (yf * 6 - 15) + 10)
-  a = eng_perm[xi + 1] + yi
-  b = eng_perm[xi + 2] + yi
-  n1 = eng_slope2(eng_perm[a + 1], xf, yf)
-  n2 = eng_slope2(eng_perm[b + 1], xf - 1, yf)
-  n3 = eng_slope2(eng_perm[a + 2], xf, yf - 1)
-  n4 = eng_slope2(eng_perm[b + 2], xf - 1, yf - 1)
+  a = eng_perm[xi] + yi
+  b = eng_perm[xi + 1] + yi
+  n1 = eng_slope2(eng_perm[a], xf, yf)
+  n2 = eng_slope2(eng_perm[b], xf - 1, yf)
+  n3 = eng_slope2(eng_perm[a + 1], xf, yf - 1)
+  n4 = eng_slope2(eng_perm[b + 1], xf - 1, yf - 1)
   m = n1 + (n2 - n1) * u
   return m + (n3 + (n4 - n3) * u - m) * v
 end function
@@ -619,20 +619,20 @@ function noise3 x y z =
   u = xf * xf * (3 - 2 * xf)
   v = yf * yf * (3 - 2 * yf)
   w = zf * zf * (3 - 2 * zf)
-  a = eng_perm[xi + 1] + yi
-  b = eng_perm[xi + 2] + yi
-  aa = eng_perm[a + 1] + zi
-  ab = eng_perm[a + 2] + zi
-  ba = eng_perm[b + 1] + zi
-  bb = eng_perm[b + 2] + zi
-  n1 = eng_slope3(eng_perm[aa + 1], xf, yf, zf)
-  n1 = n1 + (eng_slope3(eng_perm[ba + 1], xf - 1, yf, zf) - n1) * u
-  n2 = eng_slope3(eng_perm[ab + 1], xf, yf - 1, zf)
-  n2 = n2 + (eng_slope3(eng_perm[bb + 1], xf - 1, yf - 1, zf) - n2) * u
-  n3 = eng_slope3(eng_perm[aa + 2], xf, yf, zf - 1)
-  n3 = n3 + (eng_slope3(eng_perm[ba + 2], xf - 1, yf, zf - 1) - n3) * u
-  n4 = eng_slope3(eng_perm[ab + 2], xf, yf - 1, zf - 1)
-  n4 = n4 + (eng_slope3(eng_perm[bb + 2], xf - 1, yf - 1, zf - 1) - n4) * u
+  a = eng_perm[xi] + yi
+  b = eng_perm[xi + 1] + yi
+  aa = eng_perm[a] + zi
+  ab = eng_perm[a + 1] + zi
+  ba = eng_perm[b] + zi
+  bb = eng_perm[b + 1] + zi
+  n1 = eng_slope3(eng_perm[aa], xf, yf, zf)
+  n1 = n1 + (eng_slope3(eng_perm[ba], xf - 1, yf, zf) - n1) * u
+  n2 = eng_slope3(eng_perm[ab], xf, yf - 1, zf)
+  n2 = n2 + (eng_slope3(eng_perm[bb], xf - 1, yf - 1, zf) - n2) * u
+  n3 = eng_slope3(eng_perm[aa + 1], xf, yf, zf - 1)
+  n3 = n3 + (eng_slope3(eng_perm[ba + 1], xf - 1, yf, zf - 1) - n3) * u
+  n4 = eng_slope3(eng_perm[ab + 1], xf, yf - 1, zf - 1)
+  n4 = n4 + (eng_slope3(eng_perm[bb + 1], xf - 1, yf - 1, zf - 1) - n4) * u
   n1 = n1 + (n2 - n1) * v
   n3 = n3 + (n4 - n3) * v
   return n1 + (n3 - n1) * w
@@ -643,7 +643,7 @@ function place_random x z salt =
   if a < 0, a += 256
   b = z % 256
   if b < 0, b += 256
-  h = eng_perm[(eng_perm[(eng_perm[a + 1] + b) % 256 + 1] + salt) % 256 + 1]
-  k = eng_perm[(h + floor(abs(x) / 256) + floor(abs(z) / 256) * 7 + a) % 256 + 1]
+  h = eng_perm[(eng_perm[(eng_perm[a] + b) % 256] + salt) % 256]
+  k = eng_perm[(h + floor(abs(x) / 256) + floor(abs(z) / 256) * 7 + a) % 256]
   return (h * 256 + k) / 65536
 end function

@@ -23,6 +23,10 @@ pub fn outside(t: &str, what: &str) -> Option<usize> {
     }
     None
 }
+// what  count  has to become when the loop starts at a
+fn from(a: i64) -> String {
+    match a { 0 => "count".to_string(), a if a < 0 => format!("count - {}", -a), a => format!("count + {}", a) }
+}
 fn head(l: &str) -> Option<Head> {
     let (code, note) = split_comment(l);
     let gap = code[..code.len() - code.trim_start().len()].to_string();
@@ -40,23 +44,20 @@ fn head(l: &str) -> Option<Head> {
         (Some(a), Some(z), by) => {
             let n = (if down { a - z } else { z - a }).div_euclid(by) + 1;
             let value = match (down, by) {
-                (false, 1) if a == 1 => "count".to_string(),
-                (false, 1) if a < 1 => format!("count - {}", 1 - a),
-                (false, 1) => format!("count + {}", a - 1),
-                (false, _) if a == by => format!("count * {}", by),
-                (false, _) if a == 0 => format!("(count - 1) * {}", by),
-                (false, _) => format!("{} + (count - 1) * {}", a, by),
-                (true, 1) => format!("{} - count", a + 1),
-                (true, _) => format!("{} - (count - 1) * {}", a, by),
+                (false, 1) => from(a),
+                (false, _) if a == 0 => format!("count * {}", by),
+                (false, _) => format!("{} + count * {}", a, by),
+                (true, 1) => format!("{} - count", a),
+                (true, _) => format!("{} - count * {}", a, by),
             };
             (n.max(0).to_string(), value)
         }
-        (Some(1), None, 1) if !down => (z.to_string(), "count".to_string()),
-        (Some(0), None, 1) if !down => (z.strip_suffix(" - 1").filter(|x| simple(x) || outside(x, " ").is_none()).map_or(format!("{} + 1", z), String::from), "count - 1".to_string()),
-        (Some(a), None, 1) if !down => (if a < 0 { format!("{} + {}", z, 1 - a) } else { format!("{} - {}", z, a - 1) }, if a < 1 { format!("count - {}", 1 - a) } else { format!("count + {}", a - 1) }),
-        (Some(a), None, by) if !down && outside(z, " ").is_none() => (format!("floor(({} - {}) / {}) + 1", z, a, by), format!("{} + (count - 1) * {}", a, by)),
+        (Some(1), None, 1) if !down => (z.to_string(), from(1)),
+        (Some(0), None, 1) if !down => (z.strip_suffix(" - 1").filter(|x| simple(x) || outside(x, " ").is_none()).map_or(format!("{} + 1", z), String::from), from(0)),
+        (Some(a), None, 1) if !down => (if a < 0 { format!("{} + {}", z, 1 - a) } else { format!("{} - {}", z, a - 1) }, from(a)),
+        (Some(a), None, by) if !down && outside(z, " ").is_none() => (format!("floor(({} - {}) / {}) + 1", z, a, by), if a == 0 { format!("count * {}", by) } else { format!("{} + count * {}", a, by) }),
         // from the end back to the start. The end is only safe to ask again when it's a plain name
-        (None, Some(z), 1) if down && a.chars().all(|c| c.is_alphanumeric() || c == '_') => (if z == 1 { a.to_string() } else if z < 1 { format!("{} + {}", a, 1 - z) } else { format!("{} - {}", a, z - 1) }, format!("{} - count + 1", a)),
+        (None, Some(z), 1) if down && a.chars().all(|c| c.is_alphanumeric() || c == '_') => (if z == 1 { a.to_string() } else if z < 1 { format!("{} + {}", a, 1 - z) } else { format!("{} - {}", a, z - 1) }, format!("{} - count", a)),
         _ => return None,
     };
     let times = less(&times);
@@ -93,7 +94,11 @@ fn can_rename(body: &[String], h: &Head) -> bool {
 fn put(l: &str, h: &Head) -> String {
     let v = wrap(&h.value);
     let new = fix::rename(l, &h.name, &v);
-    if v.starts_with('(') { new.replace(&format!("({})", v), &v) } else { new }
+    if !v.starts_with('(') { return new; }
+    // names[(count + 1) - 1]  is  names[count] , and  f((count + 1))  is  f(count + 1)
+    let mut new = new.replace(&format!("({})", v), &v).replace(&format!("[{}]", v), &format!("[{}]", h.value));
+    if let Some(k) = h.value.strip_prefix("count + ") { new = new.replace(&format!("[{} - {}]", v, k), "[count]"); }
+    new
 }
 
 // every counting loop that `want` picks. Each line says which one it was before

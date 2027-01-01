@@ -7,7 +7,7 @@ here = pathlib.Path(__file__).resolve().parent.parent
 good = [pathlib.Path(f).read_text(encoding="utf-8") for f in sorted(glob.glob(f"{here}/examples/*.lak") + glob.glob(f"{here}/tests/*.lak") + glob.glob(f"{here}/tests/servers/*.lak"))]
 bits = ["function", "end", "loop", "if", "(", ")", "[", "]", "{", "}", '"', "'", ",", "=", "==", "item", "count", "as number", "gives", "own", "shared", "allow internet",
         "strict rules", "remember", 'test "x"', 'when get "/a"', "-", ".", "..", "%", "1e999", "\u00e9", "\U0001f600", "\u01c0", "try", "check", "is", "saved", "live", "thing",
-        'import "x"', "page", 'window(3,3,"a")', "before each test", "needs lakerek 3", "0", "as anything", "as function", "job(", "item * 2"]
+        'import "x"', "page", 'window(3,3,"a")', "before each test", "needs lakerek 4", "0", "as anything", "as function", "job(", "item * 2"]
 for k in range(many):
     lines = random.choice(good).split("\n")
     if random.random() < .6:

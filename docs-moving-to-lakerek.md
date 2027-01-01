@@ -96,7 +96,7 @@ These become a TODO:
 | `eval`, decorators, middleware | write it out |
 | `&` and `<<` on numbers, `flat`, `splice`, lists made with two loops on one line | write a loop |
 
-Web pages (HTML, CSS, and JavaScript that changes a page) aren't turned either.
+Web pages (HTML, and JavaScript that changes a page) aren't turned either. A `.css` file is: `lakerek convert style.css` makes looks of it.
 
 ## Small differences
 

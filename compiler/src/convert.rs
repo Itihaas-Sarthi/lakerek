@@ -338,13 +338,25 @@ fn lines_said(v: &[(usize, usize)]) -> String {
 pub fn run(file: &str, to: Option<&str>) -> Result<i32, String> {
     let path = PathBuf::from(file);
     let end = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    if end == "css" {
+        let src = std::fs::read_to_string(&path).map_err(|_| format!("I can't read the file `{}`.", file))?;
+        let made = crate::looks::from_css(&src).map_err(|why| format!("I can't turn this file into Lakerek: {}.", why))?;
+        let out = to.map_or_else(|| new_name(&path), PathBuf::from);
+        if out.exists() {
+            return Err(format!("`{}` is there already, and I never write over a file.\nWhat to do: use another name.", out.display()));
+        }
+        std::fs::write(&out, &made).map_err(|e| format!("Couldn't write {}: {}", out.display(), e))?;
+        println!("Made {}", out.display());
+        println!("  {} lines of CSS are {} lines of Lakerek now. To use it, write this in a page:  style \"{}\"", src.lines().count(), made.lines().count(), out.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default());
+        return Ok(0);
+    }
     let js = match end.as_str() {
         "py" | "pyw" => false,
         "js" | "mjs" | "cjs" | "ts" | "mts" | "cts" => true,
         "cs" | "rs" | "c" | "cpp" | "h" | "java" | "go" => {
             return Err(format!("I can turn Python, JavaScript and TypeScript into Lakerek, but not .{} files yet.\nWhat to do: keep that code and use it from Lakerek{}", end, if matches!(end.as_str(), "rs" | "c" | "cpp") { format!(", like:  import \"{}\"", path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()) } else { ". See docs-moving-to-lakerek.md".into() }));
         }
-        _ => return Err(format!("I can turn Python (.py), JavaScript (.js) and TypeScript (.ts) files into Lakerek, but `{}` isn't one of those.", file)),
+        _ => return Err(format!("I can turn Python (.py), JavaScript (.js), TypeScript (.ts) and CSS (.css) files into Lakerek, but `{}` isn't one of those.", file)),
     };
     let src = std::fs::read_to_string(&path).map_err(|_| format!("I can't read the file `{}`.", file))?;
     let src = src.trim_start_matches('\u{feff}').replace("\r\n", "\n");

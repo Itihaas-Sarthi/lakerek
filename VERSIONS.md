@@ -2,17 +2,18 @@
 
 ## The promise
 
-A program that works in 3.0 keeps working in every 3.x, and does the same. You can always take the newest 3.x without changing your program.
+A program that works in 4.0 keeps working in every 4.x, and does the same. You can always take the newest 4.x without changing your program.
 
-A version has three numbers, like 3.1.2:
+A version has three numbers, like 4.1.2:
 
 - the last one goes up for repairs
 - the middle one goes up for new words and features. Old programs don't notice
-- the first one goes up when old programs may have to change. That's Lakerek 4, and [what changed](CHANGELOG.md) will say what to do
+- the first one goes up when old programs may have to change. That happened from 3 to 4, when counting moved from 1
+  to 0. The next one would be Lakerek 5, and [what changed](CHANGELOG.md) will say what to do
 
 ## What counts as breaking it
 
-These won't happen in 3.x:
+These won't happen in 4.x:
 
 - a program without mistakes gets one, or does something else than before
 - a word goes away, or takes or gives something else
@@ -36,11 +37,11 @@ A new word is never a problem: a name of your own always wins over a word of Lak
 ## Say what you need
 
 ```lakerek
-needs lakerek 3
-print("this program is for Lakerek 3")
+needs lakerek 4
+print("this program is for Lakerek 4")
 ```
 
-With `needs lakerek 3` at the top, someone with an older Lakerek reads what's wrong. `needs lakerek 3.1` works too. Lakerek 2.2 and older don't know this line
+With `needs lakerek 4` at the top, someone with an older Lakerek reads what's wrong. `needs lakerek 4.1` works too. Lakerek 2.2 and older don't know this line
 yet, so there it's an ordinary mistake.
 
 For a build that has to be the same next year, keep the Lakerek you used next to your program, and [lock your packages](docs-tests-and-safety.md#packages-stay-the-same).

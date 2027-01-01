@@ -20,13 +20,13 @@ function blockat x y z =
   if x < 1 or x > wide or z < 1 or z > deep or y < 1, return 7
   if y > tall, return 0
   bspot = ((y - 1) * deep + z - 1) * wide + x
-  return world bspot
+  return world[bspot - 1]
 end function
 
 function setblock x y z b =
   if x >= 1 and x <= wide and z >= 1 and z <= deep and y >= 1 and y <= tall
     sspot = ((y - 1) * deep + z - 1) * wide + x
-    world sspot = b
+    world[sspot - 1] = b
   end if
 end function
 
@@ -38,8 +38,8 @@ end function
 function free x y z =
   loop 3
     hy = y
-    if count = 2, hy = y + 0.9
-    if count = 3, hy = y + 1.75
+    if count = 1, hy = y + 0.9
+    if count = 2, hy = y + 1.75
     if solid(x - 0.3, hy, z - 0.3) or solid(x + 0.3, hy, z - 0.3), return no
     if solid(x - 0.3, hy, z + 0.3) or solid(x + 0.3, hy, z + 0.3), return no
   end loop
@@ -87,7 +87,7 @@ if not world has 7
       # sometimes a tree
       if top = 1 and gx > 3 and gx < wide - 3 and gz > 3 and gz < deep - 3 and random(1, 45) = 1
         loop 4
-          setblock(gx, h + count, gz, 4)
+          setblock(gx, h + count + 1, gz, 4)
         end loop
         ly = h + 4
         loop 2
@@ -219,8 +219,8 @@ loop
       loop 20
         b = blockat(bx, by, bz)
         if b > 0 and b < 7 or b = 8
-          c = colours b
-          if found and bx = hx and by = hy and bz = hz, c = bright b
+          c = colours[b - 1]
+          if found and bx = hx and by = hy and bz = hz, c = bright[b - 1]
           cube(bx, by, bz, c)
         else if b = 7 and by = 1 and bx >= 1 and bx <= wide and bz >= 1 and bz <= deep
           cube(bx, by, bz, "#3a3a40")
@@ -240,14 +240,14 @@ loop
       setblock(hx, hy, hz, 0)
       got = target
       if got = 1, got = 2
-      have got = have got + 1
+      have[got - 1] = have[got - 1] + 1
       cooldown = 10
     else if rightclick()
-      kind = slots chosen
+      kind = slots[chosen - 1]
       inside = lastx + 1 > px - 0.3 and lastx < px + 0.3 and lastz + 1 > pz - 0.3 and lastz < pz + 0.3 and lasty + 1 > py and lasty < py + 1.8
-      if have kind > 0 and not inside and blockat(lastx, lasty, lastz) = 0
+      if have[kind - 1] > 0 and not inside and blockat(lastx, lasty, lastz) = 0
         setblock(lastx, lasty, lastz, kind)
-        have kind = have kind - 1
+        have[kind - 1] = have[kind - 1] - 1
         cooldown = 10
       end if
     end if
@@ -275,13 +275,13 @@ loop
 
   # the bar at the bottom
   loop 6
-    slotx = 256 + (count - 1) * 48
-    if count = chosen, box slotx - 3 419 50 50 yellow
+    slotx = 256 + count * 48
+    if count + 1 = chosen, box slotx - 3 419 50 50 yellow
     box slotx 422 44 44 "#202024"
     kind = slots count
-    c = colours kind
+    c = colours[kind - 1]
     box(slotx + 12, 428, 20, 20, c)
-    amount = have kind
+    amount = have[kind - 1]
     write slotx + 4 444 text(amount) white
   end loop
 end loop

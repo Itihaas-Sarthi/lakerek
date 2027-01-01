@@ -18,7 +18,7 @@ end function
 
 page "Chat"
   title "Chat"
-  text "People here now: {people()}" gray
+  text "People here now: {people}" gray
   loop chat
     text "{item.who}: {item.words}"
   end loop
@@ -27,7 +27,7 @@ page "Chat"
     input name "Your name"
     input words "Message"
     row
-      button "Send", send_it()
+      button "Send", send_it
       button "Clear the chat" gray, chat = []
     end row
   end card

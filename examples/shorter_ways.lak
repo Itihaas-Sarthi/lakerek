@@ -8,7 +8,7 @@ thing dog is a pet has tricks or 0
 function pet.play = me.energy -= 3
 function dog.learn =
   me.tricks++
-  me.play()
+  me.play
 end function
 function dog.text = return "{me.name} knows {me.tricks} tricks"
 
@@ -39,7 +39,7 @@ print("odd numbers:", odd_ones([4, 7, 10, 13]))
 print("ways to climb 60 stairs: {ways(60):,}")
 
 rex = dog("Rex")
-loop 2, rex.learn()
+loop 2, rex.learn
 print(rex)
 
 prices = dictionary("tea", 1.5, "cake", 3)
@@ -47,10 +47,10 @@ loop food, cost in prices
   print("{food:<8}{cost:>8}")
 end loop
 
-loop 3 down, print(count)
+loop 3 down, print(count + 1)
 names = ["Zed", "Amy", "Kim"]
 print("first in the alphabet:", names.sorted().first())
-print("the last two:", names[2 to end])
+print("the last two:", names[1 to end])
 print("a good number plate:", fits("MH12AB1234", "@@##@@####"))
 age = number("not a number") or else 0
 print("age:", age)

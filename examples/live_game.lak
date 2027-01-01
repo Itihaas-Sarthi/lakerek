@@ -48,7 +48,7 @@ loop
     write p.x - 28 p.y - 34 p.name white
   end loop
   sort players by item.score down
-  best = players[1]
+  best = players[0]
   write 14 10 "Your score: {me.score}    In front: {best.name} with {best.score}" white
   show
 end loop

@@ -84,7 +84,7 @@ test "Lakerek's words as variables"
   expect "{start} {end} {red}" = "1 4 7"
   all = 0
   loop end - start + 1
-    n = start + count - 1
+    n = start + count
     all = all + n + red
   end loop
   expect all = 38

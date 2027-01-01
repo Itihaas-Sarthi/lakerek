@@ -9,7 +9,7 @@ end function
 
 function bag_of n =
   loop n
-    give friend("f" + count, count * 10, [])
+    give friend("f" + (count + 1), count * 10 + 10, [])
   end loop
 end function
 
@@ -19,22 +19,22 @@ end function
 
 test "unless, ++ and must with nested lists"
   board = grid(3, 3, 0)
-  board[2][2]++
-  board[2][2]++
-  board[1][3] += 5
-  must board[2][2] = 2, "wrong"
-  unless board[2][2] = 3, board[2][2] = 7
-  expect board[2][2] = 7
-  expect board[1][3] = 5
+  board[1][1]++
+  board[1][1]++
+  board[0][2] += 5
+  must board[1][1] = 2, "wrong"
+  unless board[1][1] = 3, board[1][1] = 7
+  expect board[1][1] = 7
+  expect board[0][2] = 5
 end test
 
 test "swapping things inside lists"
   board = [[1, 2], [3, 4]]
-  board[1][1], board[2][2] = board[2][2], board[1][1]
-  expect board[1][1] = 4
-  expect board[2][2] = 1
-  board[1], board[2] = board[2], board[1]
-  expect board[1][1] = 3
+  board[0][0], board[1][1] = board[1][1], board[0][0]
+  expect board[0][0] = 4
+  expect board[1][1] = 1
+  board[0], board[1] = board[1], board[0]
+  expect board[0][0] = 3
 end test
 
 test "choices in a list of things"
@@ -45,7 +45,7 @@ end test
 
 test "a thing built on another, with a bag"
   b = boss("Grr", 5, ["club"], 9)
-  b.bag[1] = "axe"
+  b.bag[0] = "axe"
   add "rope" to b.bag
   b.rage++
   expect b.bag = ["axe", "rope"]
@@ -54,10 +54,10 @@ end test
 
 test "give collects things, sort x by puts them in order"
   all = bag_of(3)
-  add "map" to all[2].bag
+  add "map" to all[1].bag
   sort all by 0 - item.score
   expect each(all, item.name) = ["f3", "f2", "f1"]
-  expect all[2].bag = ["map"]
+  expect all[1].bag = ["map"]
   low, high = ends(each(all, item.score))
   expect low = 30
   expect high = 10
@@ -73,26 +73,26 @@ test "loops over a list of lists"
   rows = [[1, 2], [3, 4]]
   got = ""
   loop place, row in rows
-    got += place + "-" + row[2] + " "
+    got += (place + 1) + "-" + row[1] + " "
   end loop
   expect got = "1-2 2-4 "
   loop row in rows
-    row[1]++
-    row[1] = row[1] * 2
+    row[0]++
+    row[0] = row[0] * 2
   end loop
   expect rows = [[4, 2], [8, 4]]
 end test
 
 test "or else into a place in a list"
   ages = [7, 3]
-  ages[2] = number("x") or else 1
+  ages[1] = number("x") or else 1
   expect ages = [7, 1]
 end test
 
 test "ready-made list words on nested lists"
   rows = [[3, 1], [2, 9], [5, 5]]
-  expect rows[1].sorted() = [1, 3]
+  expect rows[0].sorted() = [1, 3]
   expect each(rows, biggest(item)) = [3, 9, 5]
-  expect some(rows, item[1] = item[2])
+  expect some(rows, item[0] = item[1])
   expect every(rows, length(item) = 2)
 end test

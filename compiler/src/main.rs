@@ -20,6 +20,8 @@ mod fix;
 mod mend;
 mod foreign;
 mod look;
+mod looks;
+mod plain;
 mod folder;
 mod pynames;
 mod site;
@@ -55,7 +57,7 @@ fn keep_file() -> String {
     let n = PROGRAM.lock().unwrap_or_else(|e| e.into_inner()).clone();
     format!("{}_saved.json", if n.is_empty() { "program" } else { &n })
 }
-const VERSION: &str = "3.0.0";
+const VERSION: &str = "4.0.0";
 // `lakerek debug`: stop before every line
 // the playground's Watch button: note every line that runs, with what every variable holds
 static WATCH_MODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -66,11 +68,57 @@ static TEST_MODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool:
 static CLOUD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 fn cloud_on() -> bool { CLOUD.load(std::sync::atomic::Ordering::Relaxed) }
 // the browser code a page needs: the part about sharing only comes along when something is shared
-fn runtime_for(js: &[&str]) -> &'static str {
+fn runtime_for(js: &[&str]) -> String {
     let shares = js.iter().any(|j| !j.starts_with("const LIVE = [];") || j.contains("$people()"));
-    if shares { RUNTIME_JS } else { RUNTIME_JS.split("\n// ---- live: ").next().unwrap() }
+    used_only(if shares { RUNTIME_JS } else { RUNTIME_JS.split("\n// ---- live: ").next().unwrap() }, js)
 }
-const RUNTIME_JS: &str = concat!(include_str!("runtime.js"), "\n", include_str!("runtime_gl.js"), "\n", include_str!("runtime_page.js"), "\n", include_str!("runtime_site.js"), "\n", include_str!("runtime_model.js"), "\n", include_str!("runtime_game.js"), "\n", include_str!("runtime_live.js"));
+// Leaves out what these pages never use, so they open faster. A function, or a name for a plain value, stays when its name is
+// written anywhere in the pages, or in something else that stays. Lines that do something always stay
+fn used_only(run: &str, pages: &[&str]) -> String {
+    let words = |t: &str| -> HashSet<String> { t.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '$')).filter(|w| !w.is_empty()).map(String::from).collect() };
+    // (the names it makes, its code)
+    let mut parts: Vec<(Vec<String>, String)> = Vec::new();
+    let mut ticks = false;
+    for l in run.lines() {
+        let note = !ticks && l.trim_start().starts_with("//");
+        let starts = !ticks && !l.is_empty() && !l.starts_with([' ', '}', ')', ']', '.', '?', ':', '+', '|', '&', '`']);
+        if note {
+            continue;
+        }
+        if starts || parts.is_empty() {
+            let f = l.trim_start_matches("async ").strip_prefix("function ").map(|r| r.trim_start_matches(['*', ' ']));
+            let name = |t: &str| t.chars().take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '$')).collect::<String>();
+            let names = match (f, l.strip_prefix("const ").and_then(|r| r.split_once(" = "))) {
+                (Some(f), _) => vec![name(f)],
+                // a name for a plain value or a small function. Anything that calls something stays
+                (_, Some((n, v))) if name(n) == n && (v.starts_with(['"', '[', '{', '\'', '/']) || v.starts_with(|c: char| c.is_ascii_digit()) || v.starts_with("new Map()") || v.starts_with("new Set(") || v.starts_with("new WeakMap()") || v.starts_with("(") && v.split_once(')').map_or(false, |x| x.1.trim_start().starts_with("=>")) || v.split_once(" => ").map_or(false, |x| name(x.0.trim_start_matches("async ")) == x.0.trim_start_matches("async "))) => vec![n.to_string()],
+                _ => Vec::new(),
+            };
+            // two on one line:  const a = 1; const b = 2;   or something done after it
+            let more = !names.is_empty() && f.is_none() && l.trim_end_matches(';').contains("; ") && !l.contains("=>");
+            parts.push((if more { Vec::new() } else { names }, String::new()));
+        }
+        let part = &mut parts.last_mut().unwrap().1;
+        part.push_str(l);
+        part.push('\n');
+        if l.matches('`').count() % 2 == 1 {
+            ticks = !ticks;
+        }
+    }
+    let at: HashMap<&str, usize> = parts.iter().enumerate().flat_map(|(i, p)| p.0.iter().map(move |n| (n.as_str(), i))).collect();
+    let mut keep: Vec<bool> = parts.iter().map(|p| p.0.is_empty()).collect();
+    let mut todo: Vec<HashSet<String>> = pages.iter().map(|p| words(p)).chain(parts.iter().filter(|p| p.0.is_empty()).map(|p| words(&p.1))).collect();
+    while let Some(w) = todo.pop() {
+        for i in w.iter().filter_map(|w| at.get(w.as_str()).copied()) {
+            if !keep[i] {
+                keep[i] = true;
+                todo.push(words(&parts[i].1));
+            }
+        }
+    }
+    parts.iter().zip(&keep).filter(|p| *p.1).map(|p| p.0 .1.as_str()).collect()
+}
+const RUNTIME_JS: &str = concat!(include_str!("runtime.js"), "\n", include_str!("runtime_gl.js"), "\n", include_str!("runtime_page.js"), "\n", include_str!("runtime_site.js"), "\n", include_str!("runtime_move.js"), "\n", include_str!("runtime_model.js"), "\n", include_str!("runtime_game.js"), "\n", include_str!("runtime_live.js"));
 // keeps a browser page awake during long loops
 const SKIP: &str = "\u{8}"; // before a `skip`: the main loop of a window program shows its picture here
 const JS_TICK: &str = "\u{5}"; // settled by settle_js, once it's known which functions have to wait for something
@@ -127,7 +175,7 @@ fn twice_ok(c: &str) -> bool {
         && !b.windows(2).any(|w| w[1] == b'(' && (w[0].is_ascii_alphanumeric() || w[0] == b'_' || w[0] == b'$'))
 }
 fn js_get(l: &str, i: &str, ln: usize) -> String {
-    if twice_ok(l) && twice_ok(i) { format!("({l}[{i} - 1] ?? lget({l}, {i}, {ln}))") } else { format!("lget({l}, {i}, {ln})") }
+    if twice_ok(l) && twice_ok(i) { format!("({l}[{i}] ?? lget({l}, {i}, {ln}))") } else { format!("lget({l}, {i}, {ln})") }
 }
 const PRELUDE: &str = include_str!("prelude.rs");
 const PRELUDE_PY: &str = include_str!("prelude_py.rs");
@@ -146,14 +194,14 @@ const PRELUDE_WEB: &str = include_str!("prelude_web.rs");
 const PRELUDE_NET: &str = include_str!("prelude_net.rs");
 const PRELUDE_API: &str = include_str!("prelude_api.rs");
 const API_DOCS: &str = include_str!("api_docs.html");
-const NET_WORDS: &[&str] = &["json", "dig", "dig_all", "read_thing", "read_things", "read_csv", "csv", "fetch", "send", "request", "env", "setting", "write_log", "log_to", "args", "files", "exists", "command", "human", "send_email", "open_database", "close_database", "db_add", "db_change", "db_remove", "db_read", "db_run", "db_number", "db_text", "db_begin"];
+const NET_WORDS: &[&str] = &["json", "dig", "dig_all", "read_thing", "read_things", "read_csv", "csv", "fetch", "send", "request", "env", "setting", "write_log", "log_to", "args", "files", "exists", "command", "try_command", "command_worked", "command_mistake", "try_request", "answer_code", "answer_header", "human", "send_email", "open_database", "close_database", "db_add", "db_change", "db_remove", "db_read", "db_run", "db_number", "db_text", "db_begin"];
 // a database, in prelude_db.rs
 const DB_WORDS: &[&str] = &["open_database", "close_database", "db_add", "db_change", "db_remove", "db_read", "db_run", "db_number", "db_text", "db_begin"];
 const API_WORDS: &[&str] = &["serve", "share", "refuse", "header", "html", "as_picture", "is_picture", "visit", "cookie", "give_cookie", "limit"];
 // words about files, programs and servers, which a browser page isn't allowed to touch
-const EXE_WORDS: &[&str] = &["env", "setting", "log_to", "args", "files", "command", "lock", "unlocks", "human", "send_email", "read_bytes", "save_bytes", "make_folder", "is_folder", "move_file", "delete_file", "file_age", "computer", "call_library", "open_database", "close_database", "db_add", "db_change", "db_remove", "db_read", "db_run", "db_number", "db_text", "db_begin"];
+const EXE_WORDS: &[&str] = &["env", "setting", "log_to", "args", "files", "command", "try_command", "command_worked", "command_mistake", "try_request", "answer_code", "answer_header", "lock", "unlocks", "human", "send_email", "read_bytes", "save_bytes", "make_folder", "is_folder", "move_file", "delete_file", "delete_folder", "file_age", "computer", "call_library", "open_database", "close_database", "db_add", "db_change", "db_remove", "db_read", "db_run", "db_number", "db_text", "db_begin"];
 // words that need prelude_more.rs
-const MORE_WORDS: &[&str] = &["read_bytes", "save_bytes", "make_folder", "is_folder", "move_file", "delete_file", "file_age", "computer", "call_library", "lw_pipe_put", "lw_pipe_next", "lw_pipe_size"];
+const MORE_WORDS: &[&str] = &["read_bytes", "save_bytes", "make_folder", "is_folder", "move_file", "delete_file", "delete_folder", "file_age", "computer", "call_library", "lw_pipe_put", "lw_pipe_next", "lw_pipe_size"];
 const WEB_WORDS: &[&str] = &["listen", "visitor", "method", "posted", "reply", "reply_file", "notfound"];
 const WIN_WORDS: &[&str] = &["window", "color", "circle", "box", "line", "write", "show", "key", "pressed", "mousex", "mousey", "click", "rightclick", "camera", "cube"];
 // 3D shapes and light. A program can use these as its own names instead.
@@ -164,11 +212,11 @@ const EFFECTS: &[&str] = &["boom", "click", "coin", "hit", "jump", "laser", "los
 // what comes out (n number, t text, y yes/no, - nothing), how to write it
 const GAME: &[(&str, &str, char, &str)] = &[
     ("bigscreen", "t", '-', "bigscreen \"My game\""),
-    ("screenwide", "", 'n', "screenwide()"),
-    ("screentall", "", 'n', "screentall()"),
-    ("frametime", "", 'n', "frametime()"),
+    ("screenwide", "", 'n', "screenwide"),
+    ("screentall", "", 'n', "screentall"),
+    ("frametime", "", 'n', "frametime"),
     ("sharpness", "n", '-', "sharpness 1"),
-    ("wipe", "", '-', "wipe()"),
+    ("wipe", "", '-', "wipe"),
     ("see_through", "n", '-', "see_through 0.5"),
     ("letter_size", "n", '-', "letter_size 24"),
     ("letters_from", "t", '-', "letters_from \"middle\""),
@@ -185,13 +233,13 @@ const GAME: &[(&str, &str, char, &str)] = &[
     ("float_text", "nntT", '-', "float_text x y \"+10\" \"yellow\""),
     ("stamp", "nnnnn", '-', "stamp(picture, 10, 10, 32, 32)"),
     ("tapped", "t", 'y', "tapped space"),
-    ("typed", "", 't', "typed()"),
-    ("wheel", "", 'n', "wheel()"),
-    ("grab_mouse", "", '-', "grab_mouse()"),
-    ("free_mouse", "", '-', "free_mouse()"),
-    ("grabbed", "", 'y', "grabbed()"),
-    ("movedx", "", 'n', "movedx()"),
-    ("movedy", "", 'n', "movedy()"),
+    ("typed", "", 't', "typed"),
+    ("wheel", "", 'n', "wheel"),
+    ("grab_mouse", "", '-', "grab_mouse"),
+    ("free_mouse", "", '-', "free_mouse"),
+    ("grabbed", "", 'y', "grabbed"),
+    ("movedx", "", 'n', "movedx"),
+    ("movedy", "", 'n', "movedy"),
     ("make_sound", "l", 'n', "make_sound(wave)"),
     ("play", "nNNN", '-', "play(boom)"),
     ("gpu_shader", "tt", 'n', "gpu_shader(corners, colours)"),
@@ -213,27 +261,47 @@ const GAME: &[(&str, &str, char, &str)] = &[
     // websites
     ("rich", "t", 't', "rich(\"some **bold** words\")"),
     ("address_part", "t", 't', "address_part(\"id\")"),
-    ("server_address", "", 't', "server_address()"),
+    ("server_address", "", 't', "server_address"),
     ("go_to", "t", '-', "go_to(\"/cart.html\")"),
     ("scroll_to", "t", '-', "scroll_to(\"#prices\")"),
     ("scroll_down", "t", '-', "scroll_down(\"#messages\")"),
     ("reveal", "tt", '-', "reveal(\"h2, .card\", \"rise\")"),
     ("from_old_site", "t", 't', "from_old_site(\"cart\")"),
-    ("can_place", "", 'y', "can_place()"),
+    ("page_progress", "t", '-', "page_progress(\".bar\")"),
+    ("come_in", "tt", '-', "come_in(\"h2\", \"rise, blur\")"),
+    ("press_rings", "t", '-', "press_rings(\"button\")"),
+    ("lean", "t", '-', "lean(\".big-button\")"),
+    ("tilt", "t", '-', "tilt(\".photo\")"),
+    ("scroll_move", "ttttt", '-', "scroll_move(\".card\", \"img\", \"move 0 -6% to 0 6%\", \"top 100%\", \"bottom 0%\")"),
+    ("soft_wheel", "", '-', "soft_wheel"),
+    ("has_mouse", "", 'y', "has_mouse"),
+    ("no_tracking", "", 'y', "no_tracking"),
+    ("this_page", "", 't', "this_page"),
+    ("this_site", "", 't', "this_site"),
+    ("world_time", "", 't', "world_time"),
+    ("mark_page", "tt", '-', "mark_page(\"mood\", \"calm\")"),
+    ("browser_save", "tt", '-', "browser_save(\"colour\", \"red\")"),
+    ("tab_save", "tt", '-', "tab_save(\"step\", \"2\")"),
+    ("browser_load", "t", 't', "browser_load(\"colour\")"),
+    ("browser_forget", "t", '-', "browser_forget(\"colour\")"),
+    ("hash_parts", "", 't', "hash_parts"),
+    ("hide_hash", "", '-', "hide_hash"),
+    ("share_link", "tt", 't', "share_link(\"My mug\", \"https://example.com/mug\")"),
+    ("can_place", "", 'y', "can_place"),
     ("place_it", "ttt", '-', "place_it(\"chair.glb\", \"chair.usdz\", \"A chair\")"),
     ("qr", "t", 't', "qr(\"https://lakerek.dev\")"),
     ("focus_on", "t", '-', "focus_on(\"#name\")"),
     ("share_it", "t", '-', "share_it \"Look at this mug!\""),
-    ("print_page", "", '-', "print_page()"),
+    ("print_page", "", '-', "print_page"),
     ("confirm", "t", 'y', "confirm(\"Remove it?\")"),
-    ("confetti", "", '-', "confetti()"),
+    ("confetti", "", '-', "confetti"),
     ("notice", "tT", '-', "notice \"Added to your cart\""),
     ("copy_text", "t", '-', "copy_text(\"HELLO10\")"),
     ("track", "tT", '-', "track(\"add_to_cart\", json(info))"),
-    ("on_phone", "", 'y', "on_phone()"),
-    ("online", "", 'y', "online()"),
-    ("can_install", "", 't', "can_install()"),
-    ("install_it", "", '-', "install_it()"),
+    ("on_phone", "", 'y', "on_phone"),
+    ("online", "", 'y', "online"),
+    ("can_install", "", 't', "can_install"),
+    ("install_it", "", '-', "install_it"),
     ("save_file", "tt", '-', "save_file(\"notes.txt\", notes)"),
     ("save_stl", "tl", '-', "save_stl(\"cube.stl\", shape)"),
     ("read_shape", "t", 'L', "read_shape(chosen_file)"),
@@ -468,6 +536,7 @@ fn long_texts(raw: &[String]) -> R<Vec<String>> {
 
 fn lex(src: &str, ln: usize) -> R<Vec<Tok>> {
     let mut t = lex_raw(src, ln)?;
+    plain::said(&mut t);
     easy::phrases(&mut t);
     for x in t.iter_mut() {
         if let Tok::Tpl(s) = x {
@@ -475,6 +544,24 @@ fn lex(src: &str, ln: usize) -> R<Vec<Tok>> {
         }
     }
     Ok(t)
+}
+// is every { on this line closed, and not the kind that other languages put around lines of code?
+fn curly(c: &[char]) -> bool {
+    let (mut i, mut d, mut low) = (0, 0i32, 0i32);
+    let mut last = ' ';
+    while i < c.len() {
+        match c[i] {
+            '#' => break,
+            '"' | '\'' if !(c[i] == '\'' && i > 0 && c[i - 1].is_alphanumeric()) => { i = text_end(c, i + 1, &[c[i]]); last = '"' }
+            '{' => { if last == ')' { return false } d += 1; last = '{' }
+            '}' => { if last == '{' || last == ';' { return false } d -= 1; last = '}' }
+            x if !x.is_whitespace() => last = x,
+            _ => {}
+        }
+        low = low.min(d);
+        i += 1;
+    }
+    d == 0 && low == 0
 }
 fn lex_raw(src: &str, ln: usize) -> R<Vec<Tok>> {
     let c: Vec<char> = src.chars().collect();
@@ -606,8 +693,14 @@ fn lex_raw(src: &str, ln: usize) -> R<Vec<Tok>> {
         }
         // names[2] is one thing out of a list, but  [2]  on its own is a new list
         if ch == '[' {
-            let close = i > 0 && (c[i - 1].is_alphanumeric() || matches!(c[i - 1], '_' | ']' | ')' | '"' | '\''));
+            let close = i > 0 && (c[i - 1].is_alphanumeric() || matches!(c[i - 1], '_' | ']' | ')' | '}' | '"' | '\''));
             out.push(Tok::Sym(if close { "[i" } else { "[" }));
+            i += 1;
+            continue;
+        }
+        // { } does what ( ) does, when each one is closed on the same line
+        if matches!(ch, '{' | '}') && curly(&c) {
+            out.push(Tok::Sym(if ch == '{' { "(" } else { ")" }));
             i += 1;
             continue;
         }
@@ -728,8 +821,8 @@ const BUILTINS: &[(&str, i32, &str)] = &[
     ("pick", 1, "pick(names)"),
     ("save", 2, "save(\"score.txt\", 120)"),
     ("load", 1, "load(\"score.txt\")"),
-    ("clear", 0, "clear()"),
-    ("beep", 0, "beep()"),
+    ("clear", 0, "clear"),
+    ("beep", 0, "beep"),
     ("sound", 2, "sound(440, 0.5)"),
     ("red", 1, "red(\"game over\")"),
     ("green", 1, "green(\"u win\")"),
@@ -743,19 +836,19 @@ const BUILTINS: &[(&str, i32, &str)] = &[
     ("box", 4, "box(10, 10, 50, 30)"),
     ("line", 4, "line(0, 0, 100, 100)"),
     ("write", 3, "write(10, 10, \"score: 5\")"),
-    ("show", 0, "show()"),
+    ("show", 0, "show"),
     ("key", 1, "key(\"right\")"),
     ("pressed", 1, "pressed left"),
-    ("mousex", 0, "mousex()"),
-    ("mousey", 0, "mousey()"),
-    ("click", 0, "click()"),
-    ("rightclick", 0, "rightclick()"),
+    ("mousex", 0, "mousex"),
+    ("mousey", 0, "mousey"),
+    ("click", 0, "click"),
+    ("rightclick", 0, "rightclick"),
     ("floor", 1, "floor(2.7)"),
     ("sin", 1, "sin(30)"),
     ("cos", 1, "cos(60)"),
     ("camera", 5, "camera x y z turn look"),
     ("cube", 3, "cube 1 2 3 green"),
-    ("now", 0, "now()"),
+    ("now", 0, "now"),
     ("append", 2, "append(\"log.txt\", \"hello\")"),
     ("readlines", 1, "readlines(\"log.txt\")"),
     ("split", 2, "split(\"a,b\", \",\")"),
@@ -763,15 +856,15 @@ const BUILTINS: &[(&str, i32, &str)] = &[
     ("safe", 1, "safe(name)"),
     ("isnumber", 1, "isnumber(\"42\")"),
     ("listen", 1, "listen(8080)"),
-    ("visitor", 0, "visitor()"),
-    ("method", 0, "method()"),
+    ("visitor", 0, "visitor"),
+    ("method", 0, "method"),
     ("posted", 1, "posted(\"email\")"),
     ("reply", 1, "reply(\"hello\")"),
     ("reply_file", 1, "reply_file(\"public/index.html\")"),
-    ("notfound", 0, "notfound()"),
+    ("notfound", 0, "notfound"),
     ("dictionary", -1, "dictionary(\"Sam\", 16, \"Alex\", 15)"),
     ("keys", 1, "keys(ages)"),
-    ("part", 3, "part(\"hello\", 2, 4)"),
+    ("part", 3, "part(\"hello\", 1, 4)"),
     ("sort", 1, "sort(names)"),
     ("reverse", 1, "reverse(names)"),
     ("join", 2, "join(names, \", \")"),
@@ -797,7 +890,7 @@ const SOFT: &[(&str, i32, &str)] = &[
     ("lower", 1, "lower(name)"),
     ("trim", 1, "trim(answer)"),
     ("find", 2, "find(names, \"Sam\")"),
-    ("seconds", 0, "seconds()"),
+    ("seconds", 0, "seconds"),
     ("sum", 1, "sum(scores)"),
     ("average", 1, "average(scores)"),
     ("biggest", 1, "biggest(scores)"),
@@ -810,17 +903,17 @@ const SOFT: &[(&str, i32, &str)] = &[
     ("place_where", 2, "place_where(players, item.name = \"Sam\")"),
     ("every", 2, "every(scores, item > 0)"),
     ("some", 2, "some(scores, item > 90)"),
-    ("take", 2, "take(cards, 1)"),
-    ("insert", 3, "insert(names, 1, \"Sam\")"),
+    ("take", 2, "take(cards, 0)"),
+    ("insert", 3, "insert(names, 0, \"Sam\")"),
     ("copy", 1, "copy(names)"),
     ("grid", 3, "grid(8, 8, 0)"),
     ("tan", 1, "tan(45)"),
     ("code", 1, "code(\"A\")"),
     ("letter", 1, "letter(65)"),
-    ("people", 0, "people()"),
-    ("quit", 0, "quit()"),
+    ("people", 0, "people"),
+    ("quit", -1, "quit"),
     ("fail", -1, "fail(\"there's no money left\")"),
-    ("problem_kind", 0, "problem_kind()"),
+    ("problem_kind", 0, "problem_kind"),
     ("changed", 1, "if changed(score), sound(600, 0.1)"),
     ("seed", 1, "seed(5)"),
     ("lw_show", 2, ""),
@@ -832,13 +925,14 @@ const SOFT: &[(&str, i32, &str)] = &[
     ("read_bytes", 1, "read_bytes(\"photo.png\")"),
     ("save_bytes", 2, "save_bytes(\"new.bin\", [72, 105])"),
     ("make_folder", 1, "make_folder(\"photos/2026\")"),
+    ("delete_folder", 1, "delete_folder(\"photos/2026\")"),
     ("is_folder", 1, "is_folder(\"photos\")"),
     ("move_file", 2, "move_file(\"a.txt\", \"old/a.txt\")"),
     ("delete_file", 1, "delete_file(\"old.txt\")"),
     ("file_age", 1, "file_age(\"notes.txt\")"),
     ("computer", 1, "computer(\"cores\")"),
     ("open_database", 1, "open_database(\"shop.db\")"),
-    ("close_database", 0, "close_database()"),
+    ("close_database", 0, "close_database"),
     ("db_add", 1, "db_add(order(0, \"Sam\", 350))"),
     ("db_change", 1, "db_change(my_order)"),
     ("db_remove", 1, "db_remove(my_order)"),
@@ -854,9 +948,9 @@ const SOFT: &[(&str, i32, &str)] = &[
     ("clamp", 3, "clamp(health, 0, 100)"),
     ("mix", 3, "mix(10, 20, 0.5)"),
     ("angle", 2, "angle(across, up)"),
-    ("clock", 0, "clock()"),
-    ("today", 0, "today()"),
-    ("timenow", 0, "timenow()"),
+    ("clock", 0, "clock"),
+    ("today", 0, "today"),
+    ("timenow", 0, "timenow"),
     ("say", 1, "say(\"hello\")"),
     ("secret", 1, "secret(12)"),
     ("hash", 1, "hash(\"hello\")"),
@@ -875,7 +969,7 @@ const SOFT: &[(&str, i32, &str)] = &[
     ("sparks", 2, "sparks x y orange"),
     ("triangle", 6, "triangle 50 10 20 60 80 60 green"),
     ("camera_follow", 2, "camera_follow hero.x hero.y"),
-    ("camera_off", 0, "camera_off()"),
+    ("camera_off", 0, "camera_off"),
     ("effect", 1, "effect \"coin\""),
     ("spin", 2, "spin 45 0"),
     ("light", 3, "light 3 8 0"),
@@ -890,10 +984,16 @@ const SOFT: &[(&str, i32, &str)] = &[
     ("setting", -1, "setting(\"PORT\", \"8080\")"),
     ("write_log", 2, "write_log(\"info\", \"started\")"),
     ("log_to", 1, "log_to(\"shop.log\")"),
-    ("args", 0, "args()"),
+    ("args", 0, "args"),
     ("files", 1, "files(\"photos\")"),
     ("exists", 1, "exists(\"score.txt\")"),
     ("command", 1, "command(\"git status\")"),
+    ("try_command", -1, "try_command(\"git push\")"),
+    ("command_worked", 0, "command_worked"),
+    ("command_mistake", 0, "command_mistake"),
+    ("try_request", 4, "try_request(\"GET\", \"https://example.com\", \"\", dictionary(\"accept\", \"text/html\"))"),
+    ("answer_code", 0, "answer_code"),
+    ("answer_header", 1, "answer_header(\"content-type\")"),
     ("human", 1, "human(token)"),
     ("send_email", 3, "send_email \"sam@example.com\", \"Hello\", \"It's ready!\""),
     ("serve", -1, "serve 8080"),
@@ -1246,7 +1346,7 @@ fn free_words(t: &[Tok], out: &mut Vec<String>) {
             Tok::Tpl(s) => {
                 for (k, _) in s.match_indices('{') {
                     let inner = &s[k + 1..];
-                    let inner = &inner[..inner.find('}').unwrap_or(0)];
+                    let inner = &inner[..plain::hole(&s[k..]).map_or(0, |z| z - 1)];
                     if let Ok(t) = lex(inner, 0) {
                         free_words(&t, out);
                     }
@@ -1428,7 +1528,7 @@ fn add_lib(lines: &mut Vec<(usize, Vec<Tok>)>, raw: &[String]) -> R<()> {
         // total = 5   and then   total(prices)   is the easy word, because the ( is right after it
         let joined = |n: &str, src: &str| {
             let c = src.to_lowercase();
-            c.match_indices(n).any(|(i, _)| c[i + n.len()..].starts_with('(') && !c[..i].ends_with(|x: char| x.is_alphanumeric() || x == '_' || x == '.'))
+            c.match_indices(n).any(|(i, _)| ["(", "{", " {", " of "].iter().any(|s| c[i + n.len()..].starts_with(s)) && !c[..i].ends_with(|x: char| x.is_alphanumeric() || x == '_' || x == '.'))
         };
         let line = raw.get(*ln - 1).map_or("", |s| s.as_str());
         let head = t.first().and_then(|x| x.id()) == Some("function");
@@ -1592,6 +1692,7 @@ struct EP<'a> {
     ln: usize,
     funcs: &'a HashMap<String, usize>,
     imports: &'a HashSet<String>, // imported names win over built-in words
+    line: bool,                   // a line of its own that starts with a call: the call gets all of the line
     juxt: usize,                  // >0 while reading inputs written without brackets
     split: bool,                  // ... where  2 -1  is two numbers
     percent: usize,               // where the last  18%  ended
@@ -1888,7 +1989,7 @@ impl<'a> EP<'a> {
         }
         Ok(e)
     }
-    // the rest of  names[2]   names[-1]   names[2 to 4]   names[3 to end], after the [
+    // the rest of  names[2]   names[-1]   names[1 to 3] (the last one is in it too)   names[2 to end], after the [
     fn place(&mut self, of: Expr) -> R<Expr> {
         let saved = std::mem::replace(&mut self.juxt, 0);
         let r = self.place_in(of);
@@ -1899,15 +2000,16 @@ impl<'a> EP<'a> {
         let len = |e: &Expr| Expr::Call("length".into(), vec![e.clone()]);
         // counting from the back: -1 is the last one
         let back = |e: &Expr, i: Expr| match i {
-            Expr::Neg(n) if matches!(*n, Expr::Num(_)) => Expr::Bin("-", b(Expr::Bin("+", b(len(e)), b(Expr::Num(1.0)))), n),
+            Expr::Neg(n) if matches!(*n, Expr::Num(_)) => Expr::Bin("-", b(len(e)), n),
             i => i,
         };
         let i = self.expr()?;
         let i = back(&of, i);
         if self.soft_kw("to") {
-            let z = if self.kw("end") { len(&of) } else { let z = self.expr()?; back(&of, z) };
+            // the last place is in it too, and `part` stops just before the one it's given
+            let z = if self.kw("end") { len(&of) } else { let z = self.expr()?; match back(&of, z) { Expr::Num(n) => Expr::Num(n + 1.0), z => Expr::Bin("+", b(z), b(Expr::Num(1.0))) } };
             if !self.sym("]") {
-                return Err(dg(self.ln, "A `[` is never closed.", "add a `]`, like: names[2 to 4]").hl("["));
+                return Err(dg(self.ln, "A `[` is never closed.", "add a `]`, like: names[1 to 3]").hl("["));
             }
             return Ok(Expr::Call("part".into(), vec![of, i, z]));
         }
@@ -1948,7 +2050,7 @@ impl<'a> EP<'a> {
             match (g, or) {
                 (Some(e), _) => out.push(e),
                 (None, Some(t)) => {
-                    let mut ep = EP { t, p: 0, ln: self.ln, funcs: self.funcs, imports: self.imports, juxt: 0, split: false, percent: 0, known: self.known };
+                    let mut ep = EP { t, p: 0, ln: self.ln, funcs: self.funcs, imports: self.imports, juxt: 0, split: false, percent: 0, known: self.known, line: false };
                     out.push(ep.expr()?);
                 }
                 (None, None) if named || sig.iter().any(|s| s.1.is_some()) => return Err(dg(self.ln, format!("`{}` still needs its `{}`.", n, p), format!("write a value for {} too.", p)).hl(n)),
@@ -2215,7 +2317,7 @@ impl<'a> EP<'a> {
         let mut lit = String::new();
         let mut rest = s;
         while let Some(a) = rest.find('{') {
-            let Some(len) = rest[a..].find('}') else {
+            let Some(len) = plain::hole(&rest[a..]) else {
                 look::braces(self.ln, &rest[a + 1..], self.known);
                 break;
             };
@@ -2233,7 +2335,7 @@ impl<'a> EP<'a> {
                 }
             });
             let parsed = lex(inner, self.ln).ok().filter(|t| !t.is_empty()).and_then(|t| {
-                let mut ep = EP { t: &t, p: 0, ln: self.ln, funcs: self.funcs, imports: self.imports, juxt: 0, split: false, percent: 0, known: self.known };
+                let mut ep = EP { t: &t, p: 0, ln: self.ln, funcs: self.funcs, imports: self.imports, juxt: 0, split: false, percent: 0, known: self.known, line: false };
                 match ep.expr() {
                     Ok(e) if ep.p == t.len() => Some(e),
                     _ => None,
@@ -2378,7 +2480,7 @@ impl<'a> EP<'a> {
             let was = self.split;
             self.split |= space;
             // these start a line and give nothing back, so the rest of the line is their last input:  refuse 400 "Too many: " + n
-            let whole = self.p == 1 && ["refuse", "share", "say", "send_email", "fail", "log", "log_warning", "log_problem", "log_to", "give_cookie", "pipe_put", "put_first", "put_at", "put_sorted", "add_once", "make_folder", "delete_file"].contains(&plain(&n)) || self.p == 1 && work::word(&n).map_or(false, |w| w.2 == '-');
+            let whole = self.p == 1 && (self.line || ["save", "append", "refuse", "share", "say", "send_email", "fail", "log", "log_warning", "log_problem", "log_to", "give_cookie", "pipe_put", "put_first", "put_at", "put_sorted", "add_once", "make_folder", "delete_file"].contains(&plain(&n)) || self.p == 1 && work::word(&n).map_or(false, |w| w.2 == '-'));
             if arity >= 2 {
                 self.juxt += 1;
             }
@@ -2513,6 +2615,7 @@ struct P {
     defs: Vec<Func>,
     depth: usize,
     loops: usize,
+    one_line: bool, // the one line of  function area w h = w * h
     in_func: bool,
     in_page: bool, // between  page  and  end page,  and not in a button
     timers: Vec<St>, // `every 2 seconds`: when each one starts counting
@@ -2685,7 +2788,7 @@ impl P {
             // proofs follow it as a plain variable
             let (low, high) = if down { (stop, from.clone()) } else { (from.clone(), stop) };
             let mut times = Expr::Bin("-", b(high), b(low));
-            let mut past = Expr::Bin("-", b(Expr::Var("count".into())), b(Expr::Num(1.0)));
+            let mut past = Expr::Var("count".into());
             if by.is_some() {
                 times = Expr::Call("floor".into(), vec![Expr::Bin("/", b(times), b(step.clone()))]);
                 past = Expr::Bin("*", b(past), b(step));
@@ -2694,8 +2797,9 @@ impl P {
         }
         Ok((Some(self.expr_all(&t[1..], ln)?), None))
     }
-    fn expr_all(&self, t: &[Tok], ln: usize) -> R<Expr> {
-        let mut ep = EP { t, p: 0, ln, funcs: &self.funcs, imports: &self.imports, juxt: 0, split: false, percent: 0, known: &self.known };
+    fn expr_all(&self, t: &[Tok], ln: usize) -> R<Expr> { self.expr_line(t, ln, false) }
+    fn expr_line(&self, t: &[Tok], ln: usize, line: bool) -> R<Expr> {
+        let mut ep = EP { t, p: 0, ln, funcs: &self.funcs, imports: &self.imports, juxt: 0, split: false, percent: 0, known: &self.known, line };
         let e = ep.expr()?;
         if ep.p < t.len() {
             let s = t[ep.p].show();
@@ -3115,7 +3219,7 @@ impl P {
                 });
             }
         }
-        Ok(S::Do(self.expr_all(t, ln)?))
+        Ok(S::Do(self.expr_line(t, ln, !self.one_line)?))
     }
 
     // text, button... at the start of a line, in a program with a page
@@ -3198,7 +3302,7 @@ impl P {
         }
         let mut args = Vec::new();
         if !rest.is_empty() {
-            let mut ep = EP { t: rest, p: 0, ln, funcs: &self.funcs, imports: &self.imports, juxt: 0, split: false, percent: 0, known: &self.known };
+            let mut ep = EP { t: rest, p: 0, ln, funcs: &self.funcs, imports: &self.imports, juxt: 0, split: false, percent: 0, known: &self.known, line: false };
             let side = ["slider", "choose", "picture", "link", "chart", "table", "stars", "slides", "countdown", "video", "pie_chart", "line_chart", "tracker", "before_after", "qr_code", "progress", "tabs", "model", "app", "page", "tagline", "tag", "set", "field"].contains(&kind);
             while ep.p < rest.len() {
                 if side {
@@ -3544,7 +3648,7 @@ impl P {
                     }
                     let rest = &t[1..];
                     let (cond, used) = {
-                        let mut ep = EP { t: rest, p: 0, ln, funcs: &self.funcs, imports: &self.imports, juxt: 0, split: false, percent: 0, known: &self.known };
+                        let mut ep = EP { t: rest, p: 0, ln, funcs: &self.funcs, imports: &self.imports, juxt: 0, split: false, percent: 0, known: &self.known, line: false };
                         (ep.expr()?, ep.p)
                     };
                     if used < rest.len() {
@@ -3606,7 +3710,7 @@ impl P {
                     out.push(St { line: ln, s: S::If(arms, els) });
                 }
                 Some("loop") => {
-                    // loop 10 down: count goes 10, 9, 8 ...
+                    // loop 10 down: count goes 9, 8, 7 ... 0
                     let mut t = t;
                     let from = t.get(2).and_then(|x| x.id()) == Some("from");
                     // loop 5 times
@@ -3667,7 +3771,7 @@ impl P {
                         let top = format!("down_{}", ln);
                         out.push(St { line: ln, s: S::Assign(top.clone(), n) });
                         let v = || Expr::Var(top.clone());
-                        sugar::swap_count(&mut body, &Expr::Bin("-", b(Expr::Bin("+", b(v()), b(Expr::Num(1.0)))), b(Expr::Var("count".into()))));
+                        sugar::swap_count(&mut body, &Expr::Bin("-", b(Expr::Bin("-", b(v()), b(Expr::Num(1.0)))), b(Expr::Var("count".into()))));
                         cnt = Some(v());
                     }
                     if let Some(f) = first {
@@ -3770,11 +3874,17 @@ impl P {
                     self.in_func = true;
                     let mut f = Func { name, params, locals: Vec::new(), body: Vec::new(), one: None, line: ln };
                     // function size x = if x > 9 then "big" else "small"
-                    let picks = rest.first().map_or(false, |x| x.id() == Some("if")) && rest.iter().take_while(|x| !x.is(",")).any(|x| x.id() == Some("then"));
+                    let picks = rest.first().map_or(false, |x| x.id() == Some("if")) && {
+                        let mut deep = 0; // a comma inside brackets doesn't end the question
+                        rest.iter().take_while(|x| { if x.is("(") || x.is("[") { deep += 1 } else if x.is(")") || x.is("]") { deep -= 1 } !(x.is(",") && deep == 0) }).any(|x| x.id() == Some("then"))
+                    };
                     if picks {
                         f.one = Some(self.expr_all(rest, ln)?);
                     } else if !rest.is_empty() {
-                        match self.simple(rest, ln)? {
+                        self.one_line = true;
+                        let it = self.simple(rest, ln);
+                        self.one_line = false;
+                        match it? {
                             S::Do(e) => f.one = Some(e),
                             s => f.body.push(St { line: ln, s }),
                         }
@@ -4303,6 +4413,8 @@ impl C {
         }
         match (want, v.0) {
             (Ty::Py, _) => self.topy(v),
+            // an empty list fits where a list of anything goes
+            (Ty::List(_), Ty::List(E::Unknown)) | (Ty::Dict(_), Ty::Dict(E::Unknown)) => Ok(v.1),
             (Ty::Num, Ty::Py) => self.num(v),
             (Ty::Text, Ty::Py) => self.txt(v),
             (Ty::Bool, Ty::Py) => Ok(format!("py_truth({}{}, {})", self.r(), v.1, self.ln)),
@@ -4360,14 +4472,14 @@ impl C {
                 let cc = self.cond(cv, word)?;
                 let hit = if *all { format!("!({})", cc) } else { format!("({})", cc) };
                 let code = match (t, self.js) {
-                    (Ty::List(_), true) => format!("(await (async () => {{ const l{k} = {oc}; for (let i{k} = 0; i{k} < l{k}.length; i{k}++) {{ const it{k} = l{k}[i{k}], c{k} = i{k} + 1; if ({hit}) return {}; }} return {all}; }})())", !all),
-                    (Ty::List(_), false) => format!("{{ let l{k} = {oc}; let mut ok{k} = {all}; let mut i{k} = 0usize; loop {{ let it{k} = match l{k}.borrow().get(i{k}) {{ Some(x) => x.clone(), None => break }}; i{k} += 1; let c{k} = i{k} as f64; if {hit} {{ ok{k} = {}; break; }} }} ok{k} }}", !all),
+                    (Ty::List(_), true) => format!("(await (async () => {{ const l{k} = {oc}; for (let i{k} = 0; i{k} < l{k}.length; i{k}++) {{ const it{k} = l{k}[i{k}], c{k} = i{k}; if ({hit}) return {}; }} return {all}; }})())", !all),
+                    (Ty::List(_), false) => format!("{{ let l{k} = {oc}; let mut ok{k} = {all}; let mut i{k} = 0usize; loop {{ let it{k} = match l{k}.borrow().get(i{k}) {{ Some(x) => x.clone(), None => break }}; let c{k} = i{k} as f64; i{k} += 1; if {hit} {{ ok{k} = {}; break; }} }} ok{k} }}", !all),
                     (_, js) => {
                         let n = self.num((t, oc))?;
                         if js {
-                            format!("(await (async () => {{ const n{k} = Math.trunc({n}); for (let c{k} = 1; c{k} <= n{k}; c{k}++) {{ if ({hit}) return {}; }} return {all}; }})())", !all)
+                            format!("(await (async () => {{ const n{k} = Math.trunc({n}); for (let c{k} = 0; c{k} < n{k}; c{k}++) {{ if ({hit}) return {}; }} return {all}; }})())", !all)
                         } else {
-                            format!("{{ let mut ok{k} = {all}; for i{k} in 1..upto({n}) {{ let c{k} = i{k} as f64; if {hit} {{ ok{k} = {}; break; }} }} ok{k} }}", !all)
+                            format!("{{ let mut ok{k} = {all}; for i{k} in 0..upto({n}) {{ let c{k} = i{k} as f64; if {hit} {{ ok{k} = {}; break; }} }} ok{k} }}", !all)
                         }
                     }
                 };
@@ -4416,15 +4528,15 @@ impl C {
                     let slow = bc.contains("await ") || bc.contains('\u{1}');
                     let keep = if *pick { format!("if ({bc}) o{k}.push(it{k});") } else { format!("o{k}.push({bc});") };
                     let go = match t {
-                        Ty::List(_) => format!("const l{k} = {oc}, o{k} = []; for (let i{k} = 0; i{k} < l{k}.length; i{k}++) {{ const it{k} = l{k}[i{k}], c{k} = i{k} + 1; {keep} }} return o{k};"),
-                        _ => format!("const n{k} = Math.trunc({}), o{k} = []; for (let c{k} = 1; c{k} <= n{k}; c{k}++) {{ {keep} }} return o{k};", self.num((t, oc))?),
+                        Ty::List(_) => format!("const l{k} = {oc}, o{k} = []; for (let i{k} = 0; i{k} < l{k}.length; i{k}++) {{ const it{k} = l{k}[i{k}], c{k} = i{k}; {keep} }} return o{k};"),
+                        _ => format!("const n{k} = Math.trunc({}), o{k} = []; for (let c{k} = 0; c{k} < n{k}; c{k}++) {{ {keep} }} return o{k};", self.num((t, oc))?),
                     };
                     if slow { format!("(await (async () => {{ {go} }})())") } else { format!("(() => {{ {go} }})()") }
                 } else {
                     let keep = if *pick { format!("if {bc} {{ o{k}.push(it{k}.clone()); }}") } else { format!("let x = {bc}; o{k}.push(x);") };
                     match t {
-                        Ty::List(_) => format!("{{ let l{k} = {oc}; let mut o{k} = Vec::new(); let mut i{k} = 0usize; loop {{ let it{k} = match l{k}.borrow().get(i{k}) {{ Some(x) => x.clone(), None => break }}; i{k} += 1; let c{k} = i{k} as f64; {keep} }} newlst(o{k}) }}"),
-                        _ => format!("{{ let mut o{k} = Vec::new(); for i{k} in 1..upto({}) {{ let c{k} = i{k} as f64; {keep} }} newlst(o{k}) }}", self.num((t, oc))?),
+                        Ty::List(_) => format!("{{ let l{k} = {oc}; let mut o{k} = Vec::new(); let mut i{k} = 0usize; loop {{ let it{k} = match l{k}.borrow().get(i{k}) {{ Some(x) => x.clone(), None => break }}; let c{k} = i{k} as f64; i{k} += 1; {keep} }} newlst(o{k}) }}"),
+                        _ => format!("{{ let mut o{k} = Vec::new(); for i{k} in 0..upto({}) {{ let c{k} = i{k} as f64; {keep} }} newlst(o{k}) }}", self.num((t, oc))?),
                     }
                 };
                 Some((out, code))
@@ -4545,8 +4657,8 @@ impl C {
                 let (t, c) = q!(v);
                 if n == "place_where" {
                     return match t {
-                        Ty::List(E::Unknown) => Ok(Some((Ty::Num, if self.js { "0".into() } else { "0.0".into() }))),
-                        Ty::List(E::Bool) => Ok(Some((Ty::Num, if self.js { format!("({}.indexOf(true) + 1)", c) } else { format!("({}).borrow().iter().position(|x| *x).map_or(0.0, |i| i as f64 + 1.0)", c) }))),
+                        Ty::List(E::Unknown) => Ok(Some((Ty::Num, if self.js { "-1".into() } else { "-1.0_f64".into() }))),
+                        Ty::List(E::Bool) => Ok(Some((Ty::Num, if self.js { format!("{}.indexOf(true)", c) } else { format!("({}).borrow().iter().position(|x| *x).map_or(-1.0, |i| i as f64)", c) }))),
                         _ => self.e("After the comma, `place_where` needs a check.", "like: place_where(players, item.name = \"Sam\")"),
                     };
                 }
@@ -4595,9 +4707,6 @@ impl C {
                     return self.ex(&p);
                 }
                 let ln = self.ln;
-                if matches!((ov.0, &**i), (Ty::List(_), Expr::Num(n)) if *n == 0.0) {
-                    return Err(dg(ln, "Lakerek counts a list from 1, so there's no number 0 in it.", "the first one is number 1.").hl("[0]").swap("[1]"));
-                }
                 if let Ty::Dict(e) = ov.0 {
                     if e == E::Unknown {
                         if self.fin {
@@ -4892,6 +5001,9 @@ impl C {
         if let (Ty::List(a), Ty::List(b), "==" | "!=") = (l.0, r.0, op) {
             if merge_e(a, b).is_none() {
                 return self.e(format!("These lists hold different kinds of things: {} and {}.", tname(l.0), tname(r.0)), "compare lists that hold the same kind of thing.");
+            }
+            if a == E::Unknown && b == E::Unknown {
+                return Ok((Ty::Bool, format!("{}", op == "==")));
             }
             if (a == E::Unknown) != (b == E::Unknown) {
                 // one of them never gets anything put in it: they're the same when the other is empty too
@@ -5215,10 +5327,10 @@ impl C {
                     let v = one(&mut a);
                     let x = one(&mut a);
                     match v.0 {
-                        Ty::List(E::Unknown) => (Ty::Num, if self.js { "0".into() } else { "0.0_f64".into() }),
+                        Ty::List(E::Unknown) => (Ty::Num, if self.js { "-1".into() } else { "-1.0_f64".into() }),
                         Ty::List(e) if to_elem(x.0).and_then(|x| merge_e(e, x)).is_some() => (Ty::Num, format!("lfind({r}{}, {r}{})", v.1, x.1)),
                         Ty::Text => (Ty::Num, format!("tfind({r}{}, {r}{})", v.1, self.txt(x)?)),
-                        t => return self.e(format!("`find` looks for something in a list or text, but this looks for {} in {}.", tname(x.0), tname(t)), "like: find(names, \"Sam\")   gives its place, or 0"),
+                        t => return self.e(format!("`find` looks for something in a list or text, but this looks for {} in {}.", tname(x.0), tname(t)), "like: find(names, \"Sam\")   gives its place, or -1"),
                     }
                 }
                 "sum" | "average" | "biggest" | "smallest" => {
@@ -5246,7 +5358,7 @@ impl C {
                     match v.0 {
                         Ty::List(E::Unknown) if !self.fin => return Ok(None),
                         Ty::List(e) => (elem(e), format!("ltake({r}{}, {}, {})", v.1, i, self.ln)),
-                        t => return self.e(format!("`take` takes something out of a list, but this is {}.", tname(t)), "like: card = take(cards, 1)"),
+                        t => return self.e(format!("`take` takes something out of a list, but this is {}.", tname(t)), "like: card = take(cards, 0)"),
                     }
                 }
                 "insert" => {
@@ -5254,7 +5366,7 @@ impl C {
                     let i = self.num(one(&mut a))?;
                     let v = one(&mut a);
                     if !matches!(l.0, Ty::List(_)) {
-                        return self.e(format!("`insert` puts something in a list, but this is {}.", tname(l.0)), "like: insert(names, 1, \"Sam\")");
+                        return self.e(format!("`insert` puts something in a list, but this is {}.", tname(l.0)), "like: insert(names, 0, \"Sam\")");
                     }
                     self.into_place(&args[0], l.0, &v, &args[2])?;
                     (Ty::Unit, format!("linsert({r}{}, {}, {}, {})", l.1, i, v.1, self.ln))
@@ -5338,7 +5450,7 @@ impl C {
                         (false, d) => format!("{{ let u = {}; let d = {}; let k = {}; let away = Away::go(true); let r = web_get(&u, d, &k, {}); away.back(g); r }}", u, d.map_or("None".into(), |d| format!("Some({})", d)), key.unwrap_or("String::new()".into()), self.ln),
                     })
                 }
-                "request" => {
+                "request" | "try_request" => {
                     let how = self.txt(one(&mut a))?;
                     let u = self.txt(one(&mut a))?;
                     let v = one(&mut a);
@@ -5355,7 +5467,7 @@ impl C {
                     (Ty::Text, if self.js {
                         format!("(await web_request({}, {}, {}, {}, {}))", how, u, data, heads.1, self.ln)
                     } else {
-                        format!("{{ let m = {}; let u = {}; let d = {}; let h: Vec<(String, String)> = {{ let h: Dct<String> = {}; let k = dkeys(&h); let k = k.borrow().clone(); k.into_iter().map(|k| {{ let v = h.borrow().0.iter().find(|p| p.0 == k).map(|p| p.1.clone()).unwrap_or_default(); (k, v) }}).collect() }}; let away = Away::go(true); let r = web_request(&m, &u, &d, &h, {}); away.back(g); r }}", how, u, data, heads.1, self.ln)
+                        format!("{{ let m = {}; let u = {}; let d = {}; let h: Vec<(String, String)> = {{ let h: Dct<String> = {}; let k = dkeys(&h); let k = k.borrow().clone(); k.into_iter().map(|k| {{ let v = h.borrow().0.iter().find(|p| p.0 == k).map(|p| p.1.clone()).unwrap_or_default(); (k, v) }}).collect() }}; let away = Away::go(true); let r = {}(&m, &u, &d, &h, {}); away.back(g); r }}", how, u, data, heads.1, if n == "try_request" { "try_request" } else { "web_request" }, self.ln)
                     })
                 }
                 "env" => (Ty::Text, format!("env_get({r}{})", self.txt(one(&mut a))?)),
@@ -5376,7 +5488,11 @@ impl C {
                 "log_to" => (Ty::Unit, format!("log_to({r}{}, {})", self.txt(one(&mut a))?, self.ln)),
                 "args" => (Ty::List(E::Text), "args_list()".into()),
                 "files" => (Ty::List(E::Text), format!("files_in({r}{}, {})", self.txt(one(&mut a))?, self.ln)),
-                "quit" => (Ty::Unit, if self.js { "quit()".into() } else { if self.keeping() { "{ keep(g); flush_out(); std::process::exit(0) }".into() } else { "{ flush_out(); std::process::exit(0) }".into() } }),
+                "quit" if a.len() > 1 => return self.e("`quit` takes at most one number: 0 when all went well, 1 when something went wrong.", "like: quit()   or   quit(1)"),
+                "quit" => {
+                    let code = if a.is_empty() { "0".to_string() } else { format!("({}) as i32", self.num(one(&mut a))?) };
+                    (Ty::Unit, if self.js { "quit()".into() } else if self.keeping() { format!("{{ let code = {}; keep(g); flush_out(); std::process::exit(code) }}", code) } else { format!("{{ let code = {}; flush_out(); std::process::exit(code) }}", code) })
+                }
                 // fail("no order 7", "missing")     and later   if problem_kind() = "missing"
                 "fail" if a.len() == 2 => {
                     let said = self.txt(one(&mut a))?;
@@ -5437,7 +5553,7 @@ impl C {
                     (Ty::Unit, format!("save_bytes({r}{}, {r}{}, {})", f, l.1, self.ln))
                 }
                 "is_folder" => (Ty::Bool, format!("is_folder({r}{})", self.txt(one(&mut a))?)),
-                "make_folder" | "delete_file" => (Ty::Unit, format!("{}({r}{}, {})", n, self.txt(one(&mut a))?, self.ln)),
+                "make_folder" | "delete_file" | "delete_folder" => (Ty::Unit, format!("{}({r}{}, {})", n, self.txt(one(&mut a))?, self.ln)),
                 "move_file" => {
                     let f = self.txt(one(&mut a))?;
                     (Ty::Unit, format!("move_file({r}{}, {r}{}, {})", f, self.txt(one(&mut a))?, self.ln))
@@ -5458,6 +5574,20 @@ impl C {
                 }
                 "exists" => (Ty::Bool, format!("file_exists({r}{})", self.txt(one(&mut a))?)),
                 "command" => (Ty::Text, format!("{{ let c = {}; let away = Away::go(true); let r = run_program(&c, {}); away.back(g); r }}", self.txt(one(&mut a))?, self.ln)),
+                "try_command" => {
+                    if a.is_empty() || a.len() > 4 {
+                        return self.e("`try_command` takes the command, and if you like what to type into it, the folder to run it in and the most seconds it may take.", "like: try_command(\"git push\")   or   try_command(\"sort\", names, \"\", 60)");
+                    }
+                    let c = self.txt(one(&mut a))?;
+                    let give = if a.is_empty() { "String::new()".to_string() } else { self.txt(one(&mut a))? };
+                    let at = if a.is_empty() { "String::new()".to_string() } else { self.txt(one(&mut a))? };
+                    let most = if a.is_empty() { "0.0".to_string() } else { self.num(one(&mut a))? };
+                    (Ty::Text, format!("{{ let c = {}; let i: String = {}; let f: String = {}; let s: f64 = {}; let away = Away::go(true); let r = try_command(&c, &i, &f, s, {}); away.back(g); r }}", c, give, at, most, self.ln))
+                }
+                "command_worked" => (Ty::Bool, "command_worked()".into()),
+                "command_mistake" => (Ty::Text, "command_mistake()".into()),
+                "answer_code" => (Ty::Num, "answer_code()".into()),
+                "answer_header" => (Ty::Text, format!("answer_header({r}{})", self.txt(one(&mut a))?)),
                 "serve" => {
                     if a.is_empty() || a.len() > 2 {
                         return self.e("`serve` needs a port number.", "like: serve 8080   or, so your whole network can use it:  serve 8080 everyone");
@@ -5503,16 +5633,20 @@ impl C {
                     (Ty::Unit, format!("{{ let n = {}; let s = {}; let w = {}; api_limit(g, n, s, w, {}) }}", n, s, w, self.ln))
                 }
                 "visit" => {
-                    if a.is_empty() || a.len() > 2 {
+                    if a.is_empty() || a.len() > 3 {
                         return self.e("`visit` needs an address from this program.", "like: visit(\"/hello/Sam\")   or   visit(\"POST /players\", data)");
                     }
                     let u = self.txt(one(&mut a))?;
+                    let heads = if a.len() < 2 { None } else { a.pop() };
+                    if heads.as_ref().map_or(false, |h| !matches!(h.0, Ty::Dict(E::Text | E::Unknown))) {
+                        return self.e("The last part of `visit` is a dictionary of text: the headers that go along.", "like: dictionary(\"Authorization\", \"Bearer \" + key)");
+                    }
                     if self.js {
                         let d = if a.is_empty() { "null".to_string() } else { format!("tojson({})", one(&mut a).1) };
-                        return Ok(Some((Ty::Text, format!("(await api_visit({}, {}, {}))", u, d, self.ln))));
+                        return Ok(Some((Ty::Text, format!("(await api_visit({}, {}, {}, {}))", u, d, self.ln, heads.map_or("null".into(), |h| h.1)))));
                     }
                     let d = if a.is_empty() { "None".to_string() } else { format!("Some(({}).js())", one(&mut a).1) };
-                    (Ty::Text, format!("{{ let u = {}; let d = {}; api_visit(g, &u, d, {}) }}", u, d, self.ln))
+                    (Ty::Text, format!("{{ let u = {}; let d = {}; {} api_visit(g, &u, d, h, {}) }}", u, d, heads.map_or("let h = vec![];".into(), |h| format!("let h: Dct<String> = {}; let h: Vec<(String, String)> = h.borrow().0.iter().cloned().collect();", h.1)), self.ln))
                 }
                 "number" => (Ty::Num, self.num(one(&mut a))?),
                 "text" => (Ty::Text, self.txt(one(&mut a))?),
@@ -5637,7 +5771,7 @@ impl C {
                     match v.0 {
                         Ty::List(e) => (Ty::List(e), format!("lpart({r}{}, {}, {})", v.1, x, y)),
                         Ty::Text => (Ty::Text, format!("tpart({}, {}, {})", if self.js { v.1 } else { lent(&v.1, &[&x, &y]) }, x, y)),
-                        t => return self.e(format!("`part` cuts a piece out of text or a list, but this is {}.", tname(t)), "like: part(\"hello\", 2, 4)   gives  ell"),
+                        t => return self.e(format!("`part` cuts a piece out of text or a list, but this is {}.", tname(t)), "like: part(\"hello\", 1, 4)   gives  ell"),
                     }
                 }
                 "sort" | "reverse" => {
@@ -5665,7 +5799,9 @@ impl C {
                 }
                 "length" => {
                     let v = one(&mut a);
-                    if let Ty::Dict(_) = v.0 {
+                    if v.0 == Ty::Dict(E::Unknown) && v.1.starts_with("newdct(") {
+                        (Ty::Num, "0.0_f64".to_string())
+                    } else if let Ty::Dict(_) = v.0 {
                         (Ty::Num, format!("dlen(&{})", v.1))
                     } else if let (Ty::Thing(i), true) = (v.0, self.is_row(v.0)) {
                         (Ty::Num, format!("{}.0", self.things[i as usize].1.len()))
@@ -5896,6 +6032,9 @@ impl C {
                         _ => {}
                     }
                     if t == Ty::No && self.fin && self.fp[n][i] == Some(Ty::No) {
+                        if pnames[i].starts_with("lw_") || pnames[i].starts_with("lt_") {
+                            return Err(dg(self.ln, format!("`{}` can't work with `nothing` here. `nothing` only goes where a thing goes.", n), "give it a value of the kind you want back, like 0 or \"\".").hl("nothing"));
+                        }
                         return Err(dg(self.ln, format!("`{}` is only ever given `nothing` for `{}`, so I can't tell what it's for.", n, pnames[i]), "give it a thing somewhere, or take that input out.").hl("nothing"));
                     }
                     js_args.push(c.clone());
@@ -5995,8 +6134,8 @@ impl C {
         }
         let n = self.things[k as usize].1.len();
         match i {
-            Expr::Num(x) if x.fract() == 0.0 && *x >= 1.0 && *x <= n as f64 => Ok(Some(Expr::Dot(b(o.clone()), format!("{}", x), None))),
-            Expr::Num(x) => Err(dg(self.ln, format!("This list has {} things in it, so there's no number {}.", n, x), "check the number.")),
+            Expr::Num(x) if x.fract() == 0.0 && *x >= 0.0 && *x < n as f64 => Ok(Some(Expr::Dot(b(o.clone()), format!("{}", x + 1.0), None))),
+            Expr::Num(x) => Err(dg(self.ln, format!("This list has {} things in it, so there's no number {}.", n, x), format!("the first one is number 0, and the last one is number {}.", n - 1))),
             _ => Err(dg(self.ln, "This list mixes numbers and text, so each place has its own kind and I need to know which one you mean.", "write its number, like: row[2]   or give the places names: loop name, price in rows")),
         }
     }
@@ -6931,7 +7070,7 @@ impl C {
                         self.into_place(o, t, &v, from)?;
                         let iv = self.num(iv)?;
                         if self.js && twice_ok(&oc) && twice_ok(&iv) {
-                            return Ok(format!("if ({oc}[{iv} - 1] !== undefined) {oc}[{iv} - 1] = {}; else lset({oc}, {iv}, {}, {});", v.1, v.1, ln));
+                            return Ok(format!("if ({oc}[{iv}] !== undefined) {oc}[{iv}] = {}; else lset({oc}, {iv}, {}, {});", v.1, v.1, ln));
                         }
                         Ok(format!("lset({}{}, {}, {}, {});", self.r(), oc, iv, v.1, ln))
                     }
@@ -7090,7 +7229,7 @@ impl C {
                     Some((Ty::Unit, c)) => Ok(format!("{};", c)),
                     Some((Ty::Py, c)) if matches!(e, Expr::Dot(..)) => Ok(if self.js { format!("{};", c) } else { format!("let _ = {};", c) }),
                     // these do something even if nobody reads the answer
-                    Some((_, c)) if matches!(e, Expr::Call(n, _) if ["send", "request", "command", "fetch", "take", "db_add", "db_run", "visit"].contains(&n.as_str()) && !self.fr.contains_key(n)) => Ok(if self.js { format!("{};", c) } else { format!("let _ = {};", c) }),
+                    Some((_, c)) if matches!(e, Expr::Call(n, _) if ["send", "request", "command", "try_command", "try_request", "fetch", "take", "db_add", "db_run", "visit"].contains(&n.as_str()) && !self.fr.contains_key(n)) => Ok(if self.js { format!("{};", c) } else { format!("let _ = {};", c) }),
                     // your own function, that also prints or changes something
                     Some((_, c)) if match e {
                         Expr::Call(n, _) => self.acts.contains(n),
@@ -7177,9 +7316,9 @@ impl C {
                     let [from, to, by] = &ends[..] else { return Ok(String::new()) };
                     let ln = st.line;
                     Ok(if self.js {
-                        format!("{{ const a{k} = {from}, z{k} = {to}, s{k} = {by}, n{k} = span(a{k}, z{k}, s{k}, {down}, {ln}); for (let c{k} = 1; c{k} <= n{k}; c{k}++) {{ const v{k} = span_at(a{k}, c{k}, s{k}, {down}); {JS_TICK}\n{bc}}} }}")
+                        format!("{{ const a{k} = {from}, z{k} = {to}, s{k} = {by}, n{k} = span(a{k}, z{k}, s{k}, {down}, {ln}); for (let c{k} = 0; c{k} < n{k}; c{k}++) {{ const v{k} = span_at(a{k}, c{k}, s{k}, {down}); {JS_TICK}\n{bc}}} }}")
                     } else {
-                        format!("{{ let a{k} = {from}; let z{k} = {to}; let s{k} = {by}; for i{k} in 1..span(a{k}, z{k}, s{k}, {down}, {ln}) + 1 {{ let c{k} = i{k} as f64; let v{k} = span_at(a{k}, c{k}, s{k}, {down});\n{bc}}} }}")
+                        format!("{{ let a{k} = {from}; let z{k} = {to}; let s{k} = {by}; for i{k} in 0..span(a{k}, z{k}, s{k}, {down}, {ln}) {{ let c{k} = i{k} as f64; let v{k} = span_at(a{k}, c{k}, s{k}, {down});\n{bc}}} }}")
                     })
                 }
                 Some(c) => {
@@ -7225,10 +7364,10 @@ impl C {
                         self.counted -= 1;
                         let bc = bc?.replace(SKIP, "");
                         if self.js {
-                            return Ok(format!("{{ const l{k} = {lc}; for (let i{k} = 0; i{k} < l{k}.length; i{k}++) {{ const it{k} = l{k}[i{k}], c{k} = i{k} + 1; {JS_TICK}\n{bc}}} }}"));
+                            return Ok(format!("{{ const l{k} = {lc}; for (let i{k} = 0; i{k} < l{k}.length; i{k}++) {{ const it{k} = l{k}[i{k}], c{k} = i{k}; {JS_TICK}\n{bc}}} }}"));
                         }
                         return Ok(format!(
-                            "{{ let l{k} = {lc}; let mut i{k} = 0usize; loop {{ let it{k} = match l{k}.borrow().get(i{k}) {{ Some(x) => x.clone(), None => break }}; i{k} += 1; let c{k} = i{k} as f64;\n{bc}}} }}"
+                            "{{ let l{k} = {lc}; let mut i{k} = 0usize; loop {{ let it{k} = match l{k}.borrow().get(i{k}) {{ Some(x) => x.clone(), None => break }}; let c{k} = i{k} as f64; i{k} += 1;\n{bc}}} }}"
                         ));
                     }
                     let n = match cv {
@@ -7251,8 +7390,8 @@ impl C {
                     self.counted -= 1;
                     let bc = bc?.replace(SKIP, "");
                     Ok(match n {
-                        Some(n) if self.js => format!("{{ const n{k} = Math.trunc({n}); for (let c{k} = 1; c{k} <= n{k}; c{k}++) {{ {JS_TICK}\n{bc}}} }}"),
-                        Some(n) => format!("for i{k} in 1..upto({n}) {{ let c{k} = i{k} as f64;\n{bc}}}"),
+                        Some(n) if self.js => format!("{{ const n{k} = Math.trunc({n}); for (let c{k} = 0; c{k} < n{k}; c{k}++) {{ {JS_TICK}\n{bc}}} }}"),
+                        Some(n) => format!("for i{k} in 0..upto({n}) {{ let c{k} = i{k} as f64;\n{bc}}}"),
                         None => String::new(),
                     })
                 }
@@ -7923,6 +8062,14 @@ fn dict_marks(lines: Vec<String>) -> Vec<String> {
                 i = z;
                 continue;
             }
+            // names = list {      and the things on the lines after it
+            if ch == '{' && o.trim_end().ends_with("list") && c[i + 1..].iter().all(|x| x.is_whitespace()) {
+                open.push('{');
+                o.push('(');
+                last = '(';
+                i += 1;
+                continue;
+            }
             if ch == '{' && matches!(last, '=' | '(' | ',' | '[' | ':' | '+') || ch == '{' && last == '{' {
                 let next = c[i + 1..].iter().position(|x| !x.is_whitespace()).map(|k| i + 1 + k);
                 let yes = match next {
@@ -7990,6 +8137,9 @@ fn used_word(lines: &[(usize, Vec<Tok>)], f: impl Fn(&str) -> bool) -> Option<(u
     lines.iter().find_map(|(ln, t)| t.iter().find_map(|x| x.id().filter(|w| f(w)).map(|w| (*ln, w.to_string()))))
 }
 fn compile_to(src: &str, js: bool) -> R<(String, bool)> {
+    let (src, css) = looks::lift(src)?;
+    let src = src.as_str();
+    OWN_LOOKS.with(|l| *l.borrow_mut() = css);
     native::USED.with(|u| u.borrow_mut().clear());
     LIB.with(|l| *l.borrow_mut() = LibIn { from: usize::MAX, ..Default::default() });
     wide::begin();
@@ -8108,7 +8258,8 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
             }
         };
         match t.first().and_then(|x| x.id()) {
-            Some("function") | Some("thing") => t[1..].iter().take_while(|x| !x.is("=")).for_each(|x| own(Some(x))),
+            // a thing's own function:  function bill.sum =   leaves the built-in sum(...) alone
+            Some("function") | Some("thing") => t[1..].iter().enumerate().take_while(|x| !x.1.is("=")).filter(|x| x.0 != 2 || !t[2].is(".")).for_each(|x| own(Some(x.1))),
             Some("import") => own(t.last()),
             Some("fixed") => own(t.get(1)),
             Some("live" | "saved") if t.get(2).map_or(false, |x| x.is("=")) => own(t.get(1)),
@@ -8266,7 +8417,7 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
         }
     });
     // 3. tokens -> tree
-    let mut p = P { lines, i: 0, funcs, known, imports, defs: Vec::new(), depth: 0, loops: 0, in_func: false, in_page: false, timers: Vec::new(), fixed, live: live_at, saved: saved_at, things: things.iter().cloned().collect() };
+    let mut p = P { lines, i: 0, funcs, known, imports, defs: Vec::new(), depth: 0, loops: 0, one_line: false, in_func: false, in_page: false, timers: Vec::new(), fixed, live: live_at, saved: saved_at, things: things.iter().cloned().collect() };
     let (mut top, end) = p.block()?;
     top.splice(0..0, std::mem::take(&mut p.timers));
     match end {
@@ -8277,6 +8428,7 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
     }
     misplaced(&top, 2)?;
     let mut defs = p.defs;
+    plain::tree(&top, &defs)?;
     for f in &defs {
         if let Some((tn, _)) = f.name.split_once('.') {
             if !things.iter().any(|t| t.0 == tn) {
@@ -8307,8 +8459,8 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
     let uses_web = p.lines.iter().any(|(_, t)| t.iter().any(|x| x.id().map_or(false, |w| WEB_WORDS.contains(&w))));
     let used = |ws: &[&str]| p.lines.iter().find_map(|(ln, t)| t.iter().find_map(|x| match x {
         // "hi {env("NAME")}"  uses it too
-        Tok::Tpl(s) if s.contains('{') => s.split('{').skip(1).filter_map(|p| p.split_once('}')).find_map(|(p, _)| {
-            p.split(|c: char| !c.is_alphanumeric() && c != '_').find(|w| ws.contains(w) && builtin(w).is_some() && p.contains(&format!("{}(", w))).map(|w| (*ln, w.to_string()))
+        Tok::Tpl(s) if s.contains('{') => s.split('{').skip(1).map(|p| (p.split('}').next().unwrap_or(""), 0)).find_map(|(p, _)| {
+            p.split(|c: char| !c.is_alphanumeric() && c != '_').find(|w| ws.contains(w) && builtin(w).is_some() && (p.contains(&format!("{}(", w)) || p.contains(&format!("{} ", w)) || p.trim_end().ends_with(w))).map(|w| (*ln, w.to_string()))
         }),
         _ => x.id().filter(|w| ws.contains(w) && builtin(w).is_some()).map(|w| (*ln, w.to_string())),
     }));
@@ -8326,7 +8478,7 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
             if let Some((ln, w)) = used(&["quit"]) {
                 return Err(dg(ln, "`quit` ends the whole program, and one in the cloud has to stay on for the next visitor.", "use  return  to finish what this visitor asked for.").hl(&w));
             }
-            if let Some((ln, w)) = used(&["command", "args", "read_bytes", "save_bytes", "make_folder", "is_folder", "move_file", "delete_file", "file_age", "computer", "call_library"]) {
+            if let Some((ln, w)) = used(&["command", "try_command", "command_worked", "command_mistake", "try_request", "answer_code", "answer_header", "args", "read_bytes", "save_bytes", "make_folder", "is_folder", "move_file", "delete_file", "delete_folder", "file_age", "computer", "call_library"]) {
                 return Err(dg(ln, format!("`{}` works with programs on a computer, and the cloud doesn't have those.", w), "leave this part out of what you put online.").hl(&w));
             }
             if let Some((ln, w)) = used(WIN_WORDS).or_else(|| used(&["wipe", "bigscreen"])) {
@@ -8335,7 +8487,7 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
         } else if let Some((ln, w)) = routes.first().map(|r| (r.line, "when".to_string())).or_else(|| used(API_WORDS)) {
             return Err(dg(ln, format!("`{}` is a web server word. A browser page can't be a server.", w), "make the server an exe instead:  lakerek build file.lak").hl(&w));
         }
-        if let Some((ln, w)) = used(&work::list().iter().map(|w| w.0).collect::<Vec<_>>()) {
+        if let Some((ln, w)) = used(&work::list().iter().map(|w| w.0).filter(|w| !(cloud_on() && *w == "sent_text")).collect::<Vec<_>>()) {
             return Err(dg(ln, format!("`{}` is for programs and servers on a computer, and {} doesn't have it yet.", w, if cloud_on() { "the cloud" } else { "a browser page" }), "build an exe instead:  lakerek build file.lak").hl(&w));
         }
         if let (false, Some((ln, w))) = (cloud_on(), used(EXE_WORDS)) {
@@ -8550,7 +8702,7 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
                 .filter(|st| {
                     let mut ok = matches!(st.s, S::Assign(..) | S::Live(..) | S::Add(..) | S::AddAt(..) | S::Put(..) | S::SetItem(..) | S::SetField(..));
                     prove::walk_b(std::slice::from_ref(st), &mut |_| {}, &mut |e, _| if let Expr::Call(n, _) = e {
-                        ok &= !["ask", "input", "int.input", "visitor", "listen", "fetch", "send", "request", "command", "visit", "pressed", "key", "load", "readlines", "wait", "db_read", "db_run", "db_number", "db_text", "db_add", "db_change", "db_remove", "bedrock", "azure_ai"].contains(&n.as_str()) && !n.starts_with("cloud_") && !n.starts_with("queue_") && !WIN_WORDS.contains(&n.as_str());
+                        ok &= !["ask", "input", "int.input", "visitor", "listen", "fetch", "send", "request", "command", "try_command", "command_worked", "command_mistake", "try_request", "answer_code", "answer_header", "visit", "pressed", "key", "load", "readlines", "wait", "db_read", "db_run", "db_number", "db_text", "db_add", "db_change", "db_remove", "bedrock", "azure_ai"].contains(&n.as_str()) && !n.starts_with("cloud_") && !n.starts_with("queue_") && !WIN_WORDS.contains(&n.as_str());
                     });
                     ok
                 })
@@ -9147,6 +9299,8 @@ fn better(mut d: Diag, lines: &[String], ends: &HashMap<usize, &'static str>, ow
 }
 
 fn check_all(src: &str) -> (Vec<Diag>, Option<(String, bool)>) {
+    let src = match looks::lift(src) { Ok(x) => x.0, Err(d) => return (vec![d], None) };
+    let src = src.as_str();
     let mut lines: Vec<String> = src.lines().map(String::from).collect();
     let mut out: Vec<Diag> = Vec::new();
     let mut set_aside: HashSet<String> = HashSet::new();
@@ -9734,6 +9888,7 @@ const PAGE_CSS: &str = include_str!("page.css");
 const APP_JS: &str = include_str!("app.js");
 thread_local! {
     static APP: std::cell::RefCell<Option<(String, String)>> = std::cell::RefCell::new(None); // app "name" "icon.png"
+    static OWN_LOOKS: std::cell::RefCell<String> = std::cell::RefCell::new(String::new()); // look ".card" in the page itself
     static STYLES: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new()); // style "/look.css"
     static DRAWINGS: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new()); // drawing "icons/cart.svg"
 }
@@ -9780,13 +9935,23 @@ fn with_pictures(js: &str, dir: &Path) -> (String, Vec<String>) {
     // LIVE has to stay the first line of the program
     (js.replacen('\n', &format!("\nglobalThis.$PICS = {{ {} }};\n", all.join(", ")), 1), gone)
 }
+// style "looks/card.lak" in a page that's one file: what it says goes inside, in front of the looks in the page itself
+fn gather_looks(path: &Path) -> Result<(), String> {
+    let mut css = String::new();
+    for f in STYLES.with(|s| s.borrow().clone()).iter().filter(|f| f.ends_with(".lak")) {
+        css.push_str(&looks::read(&path.parent().unwrap_or(Path::new(".")).join(f.trim_start_matches('/')))?);
+    }
+    OWN_LOOKS.with(|l| l.borrow_mut().insert_str(0, &css));
+    Ok(())
+}
 fn web_page(title: &str, js: &str) -> String {
+    let own = OWN_LOOKS.with(|l| std::mem::take(&mut *l.borrow_mut())).replace("</", "<\\/");
     let t = title.replace('&', "&amp;").replace('<', "&lt;");
     // stop text inside the program from closing the <script> tag early
     let js = js.replace("</", "<\\/");
     let run = runtime_for(&[&js]);
     format!(
-        "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{t}</title>\n<style>\nbody{{margin:0;background:#141414;color:#eee;font:15px/1.5 Consolas,'Cascadia Mono',monospace;display:flex;flex-direction:column;align-items:center;min-height:100vh}}\ncanvas[hidden]{{display:none!important}}\ncanvas{{display:block;margin:16px 0 0;outline:none;max-width:100vw;touch-action:none}}\n#out{{white-space:pre-wrap;word-break:break-word;width:min(900px,94vw);margin:16px 0}}\n#out input{{font:inherit;background:#222;color:#fff;border:1px solid #555;border-radius:4px;padding:2px 6px;width:min(420px,70vw)}}\n#out .err{{color:#ff6b6b;font-weight:bold}}\n#out .fix{{color:#4ade80;font-weight:bold}}\n#out .dim{{color:#888}}\n{PAGE_CSS}\n</style>\n</head>\n<body>\n<canvas id=\"lak-canvas\" hidden tabindex=\"0\"></canvas>\n<div id=\"out\"></div>\n<script>\n{run}\n</script>\n<script>\n{js}</script>\n</body>\n</html>\n"
+        "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{t}</title>\n<style>\nbody{{margin:0;background:#141414;color:#eee;font:15px/1.5 Consolas,'Cascadia Mono',monospace;display:flex;flex-direction:column;align-items:center;min-height:100vh}}\ncanvas[hidden]{{display:none!important}}\ncanvas{{display:block;margin:16px 0 0;outline:none;max-width:100vw;touch-action:none}}\n#out{{white-space:pre-wrap;word-break:break-word;width:min(900px,94vw);margin:16px 0}}\n#out input{{font:inherit;background:#222;color:#fff;border:1px solid #555;border-radius:4px;padding:2px 6px;width:min(420px,70vw)}}\n#out .err{{color:#ff6b6b;font-weight:bold}}\n#out .fix{{color:#4ade80;font-weight:bold}}\n#out .dim{{color:#888}}\n{PAGE_CSS}\n/*OWN*/{own}</style>\n</head>\n<body>\n<canvas id=\"lak-canvas\" hidden tabindex=\"0\"></canvas>\n<div id=\"out\"></div>\n<script>\n{run}\n</script>\n<script>\n{js}</script>\n</body>\n</html>\n"
     )
 }
 
@@ -10298,11 +10463,28 @@ fn new_lines(t: String) -> String {
     if !t.contains("\\n") && !t.contains("\\t") {
         return t;
     }
-    let path = t.contains(":\\") || t.starts_with("\\\\") || t.starts_with(".\\") || !t.contains(' ') && {
+    let c: Vec<char> = t.chars().collect();
+    // C:\new   but not   Total:\t5
+    let disk = (1..c.len().saturating_sub(1)).any(|i| c[i] == ':' && c[i + 1] == '\\' && c[i - 1].is_ascii_alphabetic() && (i == 1 || !c[i - 2].is_alphanumeric()));
+    let path = disk || t.starts_with("\\\\") || t.starts_with(".\\") || !t.contains(' ') && {
         let end = t.rsplit('\\').next().unwrap_or("");
         end.split_once('.').map_or(false, |(a, z)| a.len() > 1 && (2..5).contains(&z.len()) && z.chars().all(|c| c.is_ascii_alphanumeric())) && !t.contains(['{', '<', ',', ':'])
     };
-    if path { t } else { t.replace("\\n", "\n").replace("\\t", "\t") }
+    if path {
+        return t;
+    }
+    // "a\\nb" is a \ and an n
+    let mut out = String::with_capacity(t.len());
+    let mut i = 0;
+    while i < c.len() {
+        match (c[i], c.get(i + 1), c.get(i + 2)) {
+            ('\\', Some('\\'), Some(x @ ('n' | 't'))) => { out.push('\\'); out.push(*x); i += 3; }
+            ('\\', Some('n'), _) => { out.push('\n'); i += 2; }
+            ('\\', Some('t'), _) => { out.push('\t'); i += 2; }
+            (x, _, _) => { out.push(x); i += 1; }
+        }
+    }
+    out
 }
 // "Names: {join(names, ", ")}!"   The text goes on after a quote mark that's inside the brackets of a { }.
 // Gives where the text that starts after `from` ends. "{go(" + x + ")}" is still three pieces
@@ -10330,7 +10512,7 @@ fn text_end(c: &[char], from: usize, close: &[char]) -> usize {
                 let glue = m.len() > 2 && m.starts_with(['+', ',']) && m.ends_with(['+', ',']);
                 // the brackets and the { } have to finish in this same text
                 let mut d = deep;
-                let end = if deep == 0 { Some(0) } else { c[*z + 1..].iter().position(|x| { d += (*x == '(') as i32 - (*x == ')') as i32; d == 0 }) };
+                let end = if deep == 0 { Some(0) } else { c[*z + 1..].iter().position(|x| { d += matches!(x, '(' | '{') as i32 - matches!(x, ')' | '}') as i32; d == 0 }) };
                 let done = end.and_then(|e| c[z + 1 + e..].iter().position(|x| *x == '}').map(|p| z + 1 + e + p));
                 !glue && done.map_or(false, |d| c[d..].iter().any(|x| close.contains(x)))
             });
@@ -10338,11 +10520,13 @@ fn text_end(c: &[char], from: usize, close: &[char]) -> usize {
                 (true, Some(z)) => i = z,
                 _ => return i,
             }
-        } else if ch == '{' {
+        } else if ch == '{' && !(hole.is_some() && deep >= 0 && c[i..].iter().filter(|x| **x == '}').count() > 1) {
             hole = Some(i);
             deep = 0;
+        } else if ch == '{' {
+            deep += 1; // "{length of {a + b}}"
         } else if ch == '}' {
-            hole = None;
+            if deep > 0 { deep -= 1 } else { hole = None }
         } else if hole.is_some() {
             deep += (ch == '(') as i32 - (ch == ')') as i32;
         }
@@ -10410,6 +10594,9 @@ fn top_comma(code: &str) -> bool {
     false
 }
 fn format_src(src: &str) -> String {
+    if looks::only_looks(src) { looks::neat(src) } else { looks::neat_around(src, format_program) }
+}
+fn format_program(src: &str) -> String {
     let mut out: Vec<String> = Vec::new();
     let mut depth: usize = 0;
     let mut blank = 0;
@@ -10541,13 +10728,13 @@ fn read_src(file: &str) -> Result<(PathBuf, String), String> {
     Ok((p, src))
 }
 
-const USAGE: &str = "Lakerek 3.0.0
+const USAGE: &str = "Lakerek 4.0.0
 
   lakerek play              write and run programs in your browser, with lessons (or: lakerek play file.lak)
   lakerek run   file.lak    check, compile and run it (words after the file go to args())
   lakerek build file.lak    make file.exe you can share
   lakerek library file.lak  its functions for C, C++, C#, Rust, Go, Java, JavaScript, TypeScript and Python programs
-  lakerek convert shop.py   turn a Python, JavaScript or TypeScript program into Lakerek
+  lakerek convert shop.py   turn a Python, JavaScript or TypeScript program, or a CSS file, into Lakerek
   lakerek docs file.lak     a page that says what each function takes and gives, from the notes above them
   lakerek share file.lak    let people on your wifi join a program with `live` values
   lakerek web   file.lak    make file.html that runs in any browser
@@ -10639,7 +10826,7 @@ fn run_cmd(args: &[String]) -> Result<i32, String> {
         given = args.split_off(file_at + 1).into_iter().cloned().collect();
     }
     let mut extra: Vec<String> = vec![];
-    if args.len() > 2 && matches!(args[0].as_str(), "cloud" | "publish" | "secret" | "files" | "explain") {
+    if args.len() > 2 && matches!(args[0].as_str(), "cloud" | "publish" | "secret" | "files" | "explain" | "plain") {
         extra = args.split_off(2).into_iter().cloned().collect();
     }
     if args.len() == 2 && matches!(args[0].as_str(), "check" | "test" | "fix" | "undo" | "format") && Path::new(args[1].as_str()).is_dir() {
@@ -10673,6 +10860,9 @@ fn run_cmd(args: &[String]) -> Result<i32, String> {
     if cmd == "undo" {
         return fix::undo(file);
     }
+    if cmd == "plain" {
+        return plain::run(file, extra.first().map_or(false, |x| x == "all"));
+    }
     if cmd == "format" {
         let (path, src) = read_src(file)?;
         let tidy = format_src(&src);
@@ -10695,6 +10885,24 @@ fn run_cmd(args: &[String]) -> Result<i32, String> {
         return Ok(1);
     }
     let (path, main_src) = read_src(file)?;
+    // a file with only looks in it
+    if looks::only_looks(&main_src) && !main_src.lines().any(|l| l.starts_with("page ")) {
+        let wrong = looks::to_css(&main_src.replace("\r\n", "\n")).err();
+        if json {
+            let all = to_json(&main_src, &wrong.into_iter().collect::<Vec<_>>());
+            println!("{}", if outline { format!("{{\"mistakes\":{},\"outline\":null}}", all) } else { all });
+            return Ok(0);
+        }
+        if let Some(d) = wrong {
+            show(&main_src, &[d], &path.display().to_string());
+            return Ok(1);
+        }
+        println!("No mistakes found in {}", path.display());
+        if cmd != "check" {
+            println!("This file says how pages look. To use it, write this in a page:  style \"{}\"", path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default());
+        }
+        return Ok(0);
+    }
     *PROGRAM.lock().unwrap_or_else(|e| e.into_inner()) = path.file_stem().map(|s| s.to_string_lossy().to_string()).filter(|s| s != "-").unwrap_or_default();
     if cmd == "ship" {
         std::env::set_var("LAKEREK_TARGET", "linux"); // what's inside a container is always Linux
@@ -10854,6 +11062,7 @@ fn run_cmd(args: &[String]) -> Result<i32, String> {
         for g in gone {
             println!("I can't find the file \"{}\", so the game will stop when it gets to it. Put it next to {}.", g, path.display());
         }
+        gather_looks(&path)?;
         let mut page = web_page(&title, &js);
         let html = path.with_extension("html");
         if let Some((name, icon)) = APP.with(|a| a.borrow().clone()) {

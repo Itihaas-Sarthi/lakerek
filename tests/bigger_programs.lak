@@ -38,7 +38,7 @@ test "an interface"
   expect length(over(bills)) = 1
   expect sum(each(bills, item.total)) = 490
   both = [a, b]
-  expect both[2].pay(2) = "2 for 12 months"
+  expect both[1].pay(2) = "2 for 12 months"
   remove a from bills
   expect length(bills) = 1
 end test
@@ -82,8 +82,8 @@ test "a database"
   db_add(invoice(0, 90, "Robert'); DROP TABLE invoice;--", yes))
   all_of_them = db_read(invoice)
   expect length(all_of_them) = 2
-  expect all_of_them[1].tags = ["gift", "red"] and all_of_them[2].paid
-  expect db_read(invoice, "where total > ? order by total", 100)[1].who = "Sam"
+  expect all_of_them[0].tags = ["gift", "red"] and all_of_them[1].paid
+  expect db_read(invoice, "where total > ? order by total", 100)[0].who = "Sam"
   a.total = 400
   db_change(a)
   expect db_number("select sum(total) from invoice") = 490
@@ -124,5 +124,29 @@ test "a function of a thing that gives the thing back can be called again right 
   s = chained_shelf()
   s.add(chained_book("one")).add(chained_book("two"))
   expect length(s.books) = 2
-  expect s.add(chained_book("3")).add(chained_book("4")).books[4].title = "4"
+  expect s.add(chained_book("3")).add(chained_book("4")).books[3].title = "4"
+end test
+
+# lists and dictionaries with nothing in them, and short ways inside each other
+thing stock_line has name, left
+thing till has rows as list of number
+function till.sum = return sum(me.rows)
+function most_left list as list of stock_line gives list of stock_line = sorted(list, 0 - item.left)
+
+test "nothing in it, and short ways in short ways"
+  expect [] = []
+  expect length({}) = 0 and length([]) = 0
+  box = {"k": ["b", "a"]}
+  expect join(sorted((box["k"] or [])), ", ") = "a, b"
+  expect length(box["nope"] or []) = 0
+  shelf = [stock_line("mug", 1), stock_line("", 9), stock_line("cup", 4)]
+  expect biggest(only(shelf, item.name != ""), item.left).name = "cup"
+  expect sum(only(shelf, item.name != ""), item.left) = 5
+  expect most_left(shelf)[0].left = 9
+  expect till([1, 2, 3]).sum() = 6
+end test
+test "a \ in some text"
+  expect length("Total:\t5") = 8
+  expect length("a\\nb") = 4
+  expect length("C:\new\table") = 12
 end test

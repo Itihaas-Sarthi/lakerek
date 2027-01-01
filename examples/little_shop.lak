@@ -21,7 +21,7 @@ function total = sum(each(cart, item.price * item.qty))
 
 function buy g =
   at = place_where(cart, item.name = g.name)
-  if at = 0
+  if at = -1
     add cart_line(g.name, g.price, 1) to cart
   else
     cart[at].qty += 1
@@ -31,7 +31,7 @@ end function
 
 function order_words =
   lines = each(cart, "{item.qty} x {item.name}")
-  return "Hello! I'd like to order: " + join(lines, ", ") + ". Total Rs {total():,}. Name: {name}. Address: {address}"
+  return "Hello! I'd like to order: " + join(lines, ", ") + ". Total Rs {total:,}. Name: {name}. Address: {address}"
 end function
 
 page shop_name
@@ -63,13 +63,13 @@ page shop_name
       text "Nothing in it yet."
     else
       table cart "name qty price"
-      text "Total: Rs {total():,}" bold
+      text "Total: Rs {total:,}" bold
       input name "Your name"
       textbox address "Your address"
       if trim(name) = "" or trim(address) = ""
         text "Fill in your name and address to order." small
       else
-        link "Send my order on WhatsApp" "https://wa.me/{whatsapp}?text={for_address(order_words())}"
+        link "Send my order on WhatsApp" "https://wa.me/{whatsapp}?text={for_address(order_words)}"
       end if
       button "Empty the cart", cart = []
     end if

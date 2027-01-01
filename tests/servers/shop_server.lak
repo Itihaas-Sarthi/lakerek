@@ -12,7 +12,7 @@ log_as "json"
 function slow n as number gives number =
   t = 0
   loop n
-    t = t + sqrt(count)
+    t = t + sqrt(count + 1)
   end loop
   return t
 end function

@@ -13,6 +13,6 @@ test "live values"
   me.score += 1
   expect scores = [1, 5]
   expect best = 2
-  expect players[1].score = 1
+  expect players[0].score = 1
   expect people() = 1
 end test

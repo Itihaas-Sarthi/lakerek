@@ -103,7 +103,7 @@ loop 3
 end loop
 ```
 
-`loop 3` runs 3 times. `count` is which time it is: 1, 2, 3.
+`loop 3` runs 3 times. `count` is the number of the round, and it starts at 0: 0, 1, 2.
 
 `loop` on its own runs forever. Leave it with `loopend`:
 
@@ -120,8 +120,8 @@ print("u got it!")
 Do maths with `count` to start somewhere else, or to go backwards:
 
 ```
-loop 6, print(2019 + count)       # 2020 to 2025
-loop 10, print(11 - count)        # 10 down to 1
+loop 6, print(2020 + count)       # 2020 to 2025
+loop 10, print(10 - count)        # 10 down to 1
 print("Lift off!")
 ```
 
@@ -176,7 +176,7 @@ a name like `total` without getting mixed up.
 ```
 names = list("Sam", "Alex")
 add "Jo" to names
-print(names 1)          # the 1st one: Sam
+print(names 0)          # the 1st one: Sam
 print(length(names))    # 3
 loop names
   print(count, item)
@@ -186,7 +186,8 @@ print(join(names, ", "))
 ```
 
 `item` is each thing in the list as the loop goes round.
-`part(names, 2, 3)` gives the 2nd to the 3rd.
+Places count from 0, so the first one is `names[0]` and the last one is `names[-1]`.
+`part(names, 1, 3)` gives places 1 and 2: it stops just before 3.
 
 **Challenge:** make a list of 5 scores and print the biggest one.
 
@@ -353,7 +354,7 @@ Want two things to happen at the same time? `start` runs a function in the backg
 ```
 function countdown n =
   loop n
-    print(n - count + 1)
+    print(n - count)
     wait 1
   end loop
 end function
@@ -406,7 +407,7 @@ function add_up n =
   promise result = n * (n + 1) / 2
   total = 0
   loop n
-    total += count
+    total += count + 1
   end loop
   return total
 end function
@@ -696,12 +697,12 @@ thing player has name, score, bag
 
 team = [player("Sam", 4, ["map"]), player("Asha", 9, []), player("Jo", 7, ["rope", "lamp"])]
 
-add "torch" to team[2].bag
-team[1].score += 2
+add "torch" to team[1].bag
+team[0].score += 2
 
 sort team by item.score down
 loop p in team
-  print("{count}. {p.name}: {p.score} points, {length(p.bag)} things")
+  print("{count + 1}. {p.name}: {p.score} points, {length(p.bag)} things")
 end loop
 
 print("Carrying something:", each(only(team, length(item.bag) > 0), item.name))
@@ -976,7 +977,7 @@ gone when the test ends. `asked` says what the program sent there.
 ## Lesson 31: One function, any kind
 
 ```lakerek
-function first_of things = return things[1]
+function first_of things = return things[0]
 print(first_of([5, 6]))
 print(first_of(["ant", "bee"]))
 ```

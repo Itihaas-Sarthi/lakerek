@@ -10,14 +10,14 @@ thing job has id as number or 0, owner as text, words as text, done as yes/no or
 
 open_database setting("DATABASE", "todo.db")
 sign_in_key setting("SIGN_KEY")
-health_pages()
-log_visits()
+health_pages
+log_visits
 
 # someone's own job. Somebody else's isn't there, as far as they can tell
 function my_job id as number gives job =
-  found = db_read(job, "where id = ? and owner = ?", id, signed_in())
+  found = db_read(job, "where id = ? and owner = ?", id, signed_in)
   if length(found) = 0, fail("you have no job {id}", "missing")
-  return found[1]
+  return found[0]
 end function
 
 # Makes an account
@@ -34,16 +34,16 @@ when post "/sign-in" text name, text password
   limit 5, 60
   found = db_read(person, "where name = ?", name)
   if length(found) = 0, fail("that's not right", "not signed in")
-  if not unlocks(password, found[1].locked), fail("that's not right", "not signed in")
+  if not unlocks(password, found[0].locked), fail("that's not right", "not signed in")
   return make_token(name, "", 480)
 end when
 
 # My jobs, the ones to do first
-when get "/jobs" return db_read(job, "where owner = ? order by done, id", signed_in())
+when get "/jobs" return db_read(job, "where owner = ? order by done, id", signed_in)
 
 # Adds a job
 when post "/jobs" text words
-  one = job(0, signed_in(), trim(words))
+  one = job(0, signed_in, trim(words))
   if one.words = "", fail("what has to be done?", "bad job")
   one.id = db_add(one)
   return one

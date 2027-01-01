@@ -2,6 +2,40 @@
 
 The newest version is at the top. What's promised between versions is in [VERSIONS.md](VERSIONS.md).
 
+## 4.0
+
+**Counting starts at 0**, like in most other languages. That changes what older programs do, which is why this is Lakerek 4.
+
+| | Lakerek 3 | Lakerek 4 |
+|---|---|---|
+| the first thing in a list, or the first letter | `names[1]` | `names[0]` |
+| the last one | `names[-1]` | `names[-1]` |
+| `count` in `loop 3`, or in a loop through a list | 1, 2, 3 | 0, 1, 2 |
+| `count` in `loop 3 down` | 3, 2, 1 | 2, 1, 0 |
+| `find`, `place_where` and `find_last` when it isn't there | 0 | -1 |
+| the first three letters | `part(word, 1, 3)` | `part(word, 0, 3)`, which stops just before 3 |
+| places 1, 2 and 3 | | `names[1 to 3]`, both ends are in it |
+| put something in front | `insert(names, 1, "Jo")` | `insert(names, 0, "Jo")` |
+| the first one in JSON | `dig(t, "players.1.name")` | `dig(t, "players.0.name")` |
+| the first picture of `image_frame`, and of `frame_of` | 1 | 0 |
+
+What to do with a program from Lakerek 3: look at every `count`, every `[...]`, and every word that takes or gives a place. `random(1, 6)` and pages of a
+list (`page_of`) didn't change. A program that says `needs lakerek 3` gets a mistake that points here, so it can't quietly do the wrong thing.
+
+**New**
+- Words for pages, so a website needs no JavaScript of its own: `come_in`, `lean`, `tilt`, `press_rings`, `scroll_move`, `soft_wheel`, `page_progress`,
+  `has_mouse`, `no_tracking`, `this_page`, `this_site`, `world_time`, `mark_page`, `browser_save`, `browser_load`, `browser_forget`, `tab_save`, `hash_parts`,
+  `hide_hash`, `share_link`, and `on "saved_elsewhere name"`.
+- **No empty brackets**: write `today` and `seconds` in place of `today()` and `seconds()`. Both work, and `lakerek plain file.lak` changes a whole program,
+  checking that it still means exactly the same.
+- A line that starts with a word gives it the whole line: `save "a.txt", first + second` and `greet "Hi " + name, 3 - 1` need no brackets.
+- More ways in plain words: `"town" of order`, `all "town" of orders`, `item 0 of names`, `part of line from 0 up to 5`, `name with "-" replaced by " "`,
+  `price rounded to 2`, `bigger of a and b`, `random number from 1 to 6`, `empty list`. `{ }` works like `( )`, and `lakerek plain file.lak all` writes a program without `( )` and `[ ]`.
+- `visit` in a test can send headers, and `sent_text` works online too.
+- **Looks**: how a page looks, in Lakerek in place of CSS. `look ".card"`, `when screen up to 600`, `movement`, and `lakerek convert style.css`.
+- Words for scripts: `try_command`, `command_worked`, `command_mistake`, `try_request`, `answer_code`, `answer_header`, `ask_yes`, `delete_folder`, and a number for `quit`.
+- `lakerek convert` has less to change: `names[i]`, `find` and `names[1:3]` from Python and JavaScript mean the same here.
+
 ## 3.0
 
 **New**

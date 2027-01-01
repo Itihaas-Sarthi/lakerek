@@ -176,7 +176,7 @@ change. `aws-lambda.yaml` puts it there. Anything else that wakes it, like a job
 when get "/hello" text name return "Hello {name}!"
 
 when post "/event"
-  job = sent_text()
+  job = sent_text
   if job = "", fail("there's nothing in it", "bad job")
   log "a job came in: {length(job)} letters"
   return "done"

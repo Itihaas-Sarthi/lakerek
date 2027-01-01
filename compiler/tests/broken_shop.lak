@@ -136,10 +136,10 @@ end function
 
 function simulate_day =
   visitors += 14
-  ok1 = checkout_order(clients[1], "Dragon Model", 2)
-  ok2 = checkout_order(clients[2], "Tree House", 1)
-  ok3 = checkout_order(clients[3], "Desk Organizer", 3)
-  ok4 = checkout_order(clients[4], "Phone Stand", 5)
+  ok1 = checkout_order(clients[0], "Dragon Model", 2)
+  ok2 = checkout_order(clients[1], "Tree House", 1)
+  ok3 = checkout_order(clients[2], "Desk Organizer", 3)
+  ok4 = checkout_order(clients[3], "Phone Stand", 5)
   print("Checkout results:", ok1, ok2, ok3, ok4)
   restock_low(10)
   avg = average_price(catalog)

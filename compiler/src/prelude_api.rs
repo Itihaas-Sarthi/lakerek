@@ -365,7 +365,7 @@ fn api_answer(g: &mut G, r: &ApiReq, own: bool) -> Out {
     } else {
         Some(form_json(text))
     };
-    let old = REQ.with(|q| q.borrow_mut().replace(WebReq { s: None, method: r.method.clone(), path: path.to_string(), query: query.to_string(), body: text.to_string(), done: false, out: None }));
+    let old = REQ.with(|q| q.borrow_mut().replace(WebReq { s: None, method: r.method.clone(), path: path.to_string(), query: query.to_string(), body: String::from_utf8_lossy(&r.body).into_owned(), done: false, out: None }));
     let heads = HEADS.with(|h| h.replace(r.heads.clone()));
     let was = WHO.with(|w| w.replace(r.who.clone()));
     WHO_IS.with(|w| w.borrow_mut().clear());
@@ -400,7 +400,7 @@ fn api_answer(g: &mut G, r: &ApiReq, own: bool) -> Out {
 }
 
 // visit("/hello/Sam")  or  visit("POST /players", data): try a route without a server, for tests
-fn api_visit(g: &mut G, what: &str, data: Option<String>, line: usize) -> String {
+fn api_visit(g: &mut G, what: &str, data: Option<String>, more: Vec<(String, String)>, line: usize) -> String {
     let (m, p) = match what.trim().split_once(' ') {
         Some((m, p)) => (m.to_uppercase(), p.trim().to_string()),
         None => (if data.is_some() { "POST".into() } else { "GET".to_string() }, what.trim().to_string()),
@@ -417,6 +417,10 @@ fn api_visit(g: &mut G, what: &str, data: Option<String>, line: usize) -> String
     let jar = JAR.with(|j| j.borrow().iter().map(|c| format!("{}={}", c.0, c.1)).collect::<Vec<_>>().join("; "));
     if !jar.is_empty() {
         heads.push(("Cookie".to_string(), jar));
+    }
+    for (k, v) in more {
+        heads.retain(|h| !h.0.eq_ignore_ascii_case(&k));
+        heads.push((k, v));
     }
     let o = api_answer(g, &ApiReq { id: String::new(), method: m, target: p, heads, body: data.unwrap_or_default().into_bytes(), keep: false, who: "this program".to_string() }, true);
     for (n, v, days) in GIVEN.with(|g| std::mem::take(&mut *g.borrow_mut())) {

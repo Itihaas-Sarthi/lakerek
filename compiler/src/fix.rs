@@ -60,6 +60,11 @@ thread_local! {
     pub static NOTES: std::cell::RefCell<Vec<Diag>> = std::cell::RefCell::new(Vec::new()); // worth a look, from the last time there were no mistakes
 }
 pub fn mistakes(path: &Path, src: &str) -> (Vec<(usize, Diag)>, Vec<Diag>) {
+    // a file with only looks in it isn't a program
+    if looks::only_looks(src) {
+        let d: Vec<Diag> = looks::to_css(&src.replace("\r\n", "\n")).err().into_iter().collect();
+        return (d.iter().map(|d| (d.line, d.clone())).collect(), d);
+    }
     match joined(path, src) {
         Err(d) => (vec![(d.line, d.clone())], vec![d]),
         Ok((j, k)) => {
@@ -258,6 +263,11 @@ fn unsure(d: &Diag, l: &str) -> bool {
 }
 
 pub fn text(path: &Path, src: &str, ask: &mut dyn FnMut(&mend::Ask) -> Option<usize>) -> Fixed {
+    if looks::only_looks(src) {
+        let (now, done) = looks::mend(&src.replace("\r\n", "\n"));
+        let left = mistakes(path, &now).1;
+        return Fixed { text: now, done: done.into_iter().map(|(line, was, now, why)| Done { line, was, now, why, guess: false }).collect(), left, asked: vec![] };
+    }
     let old: Vec<String> = src.lines().map(String::from).collect();
     let mut rows: Vec<Row> = old.iter().enumerate().map(|(i, l)| Row::new(Some(i), l.clone())).collect();
     // a few mistakes: each one on its own, always checking the whole program again
@@ -622,18 +632,6 @@ fn one(path: &Path, src: &str, last: bool) -> Result<(bool, bool, bool), String>
             println!("{} of these are guesses: read them, to check that they're what you meant.", guesses);
         }
         println!("Your program as it was is in {}. To put it back:  lakerek undo {}", keep.file_name().unwrap_or_default().to_string_lossy(), name);
-    }
-    // names[0] is the first one in Python and JavaScript, and names[1] is the first one here
-    if f.done.iter().any(|d| d.was.ends_with([':', '{', ';'])) && mend::from_zero(src) {
-        // names[i]  is right when  i  counts from 1, or comes out of a list or dictionary
-        let loops = |n: &str, how: &str| f.text.lines().any(|l| l.trim().to_lowercase().starts_with(&format!("loop {} {}", n, how)));
-        let right = |t: Option<&Tok>, z: Option<&Tok>| z == Some(&Tok::Sym("]")) && t.and_then(|x| x.id()).map_or(false, |n| (loops(n, "from 1 ") || loops(n, "in ")) && !loops(n, "from 0"));
-        let at: Vec<String> = f.text.lines().enumerate().filter(|(i, l)| {
-            lex(split_comment(l).0, i + 1).map_or(false, |t| t.iter().enumerate().any(|(k, x)| *x == Tok::Sym("[i") && !right(t.get(k + 1), t.get(k + 2)) && !matches!(t.get(k + 1), Some(Tok::Str(_) | Tok::Tpl(_)))) || t.iter().any(|x| x.id() == Some("part")))
-        }).map(|(i, _)| (i + 1).to_string()).collect();
-        if !at.is_empty() {
-            println!("Check line{} {} yourself: Lakerek counts places from 1, and other languages count from 0.", if at.len() == 1 { "" } else { "s" }, at.join(", "));
-        }
     }
     for q in f.asked.iter().filter(|_| !someone()) {
         println!("\nLine {} has two answers that are just as good, so I left it for you:", q.line);

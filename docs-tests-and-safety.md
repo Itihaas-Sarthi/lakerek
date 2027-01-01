@@ -59,8 +59,8 @@ A test shouldn't need the internet, the real clock or somebody's password. Insid
 |---|---|
 | `pretend "https://api.bank.com/rate", "83.2"` | every address that starts like this gives this answer |
 | `pretend_problem "https://api.bank.com", "500"` | it answers with a mistake. `"it's down"` works too |
-| `pretend_time "2027-01-31 09:00"` | `today()`, `timenow()` and `now()` say this |
-| `pretend_sign_in "asha@example.com", "admin"` | `signed_in()` and `must_be` think she's there |
+| `pretend_time "2027-01-31 09:00"` | `today`, `timenow` and `now` say this |
+| `pretend_sign_in "asha@example.com", "admin"` | `signed_in` and `must_be` think she's there |
 | `asked("https://api.bank.com")` | a list of everything the program sent there |
 
 They work for clouds too. The address is what you gave the word: `"s3://my-bucket/"`, `"azure://my-account/"`, `"aws:shop/password"`, the address of a queue,
@@ -68,7 +68,7 @@ They work for clouds too. The address is what you gave the word: `"s3://my-bucke
 
 ```lakerek
 function tell_the_boss total as number =
-  cloud_save "s3://my-bucket/{today()}.txt", "today: {total}"
+  cloud_save "s3://my-bucket/{today}.txt", "today: {total}"
   if total < 100, send_email "boss@example.com", "A quiet day", "Only {total}"
 end function
 
@@ -78,7 +78,7 @@ test "a quiet day"
   pretend "mailto:", ""
   tell_the_boss 40
   expect asked("s3://") = ["PUT s3://my-bucket/2027-01-31.txt today: 40"]
-  expect asked("mailto:")[1] contains "Only 40"
+  expect asked("mailto:")[0] contains "Only 40"
 end test
 ```
 
@@ -133,7 +133,7 @@ This is a check when the program is built, not a cage around it while it runs. W
 
 ## needs lakerek
 
-`needs lakerek 3` at the top. Someone with an older Lakerek then reads "This program needs Lakerek 3" and not a strange mistake. (Lakerek 2.2 and older don't know this line yet.)
+`needs lakerek 4` at the top. Someone with an older Lakerek then reads "This program needs Lakerek 4" and not a strange mistake. (Lakerek 2.2 and older don't know this line yet.)
 What stays the same between versions is in [VERSIONS.md](VERSIONS.md).
 
 ## Audit

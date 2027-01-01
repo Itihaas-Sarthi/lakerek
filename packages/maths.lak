@@ -30,7 +30,7 @@ function average nums = total(nums) / length(nums)
 
 # the largest number in a list
 function biggest nums =
-  best = nums 1
+  best = nums 0
   loop nums
     if item > best, best = item
   end loop
@@ -39,7 +39,7 @@ end function
 
 # the smallest number in a list
 function smallest nums =
-  low = nums 1
+  low = nums 0
   loop nums
     if item < low, low = item
   end loop
@@ -59,7 +59,7 @@ end function
 function factorial n =
   result = 1
   loop n
-    result = result * count
+    result = result * (count + 1)
   end loop
   return result
 end function

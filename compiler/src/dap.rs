@@ -840,7 +840,7 @@ fn read_value(c: &[char], i: &mut usize, deep: usize) -> Option<Value> {
                 *i += 2;
             }
             let name = if open == '[' {
-                format!("[{}]", kids.len() + 1)
+                format!("[{}]", kids.len())
             } else {
                 let z = (*i..c.len().saturating_sub(1)).find(|z| c[*z] == ':' && c[*z + 1] == ' ')?;
                 let n = c[*i..z].iter().collect::<String>();

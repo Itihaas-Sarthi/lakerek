@@ -47,7 +47,7 @@ end function
 function some_letters n from =
   out = ""
   loop n
-    out = out + from[random(1, length(from))]
+    out = out + from[random(1, length(from)) - 1]
   end loop
   return out
 end function
@@ -55,7 +55,7 @@ function whole t =
   if length(t) = 0 or length(t) > 12 or not isnumber(t), return no
   return number(t) = floor(number(t))
 end function
-function clean_text t most = part(trim(replace(replace(t, newline, " "), "|", "/")), 1, most)
+function clean_text t most = part(trim(replace(replace(t, newline, " "), "|", "/")), 0, most)
 
 world_name = tidy_name(world_name, 24)
 if world_name = "", world_name = "Our world"
@@ -73,19 +73,19 @@ changed = no
 function read_world file =
   rows = readlines(file)
   if length(rows) < 5, return no
-  if rows[length(rows)] != "end", return no
+  if rows[length(rows) - 1] != "end", return no
   loop rows
     bits = split(item, " ")
-    k = bits[1]
-    if k = "seed", world_seed = number(bits[2])
-    if k = "mark", world_mark = number(bits[2])
-    if k = "builder", builder = bits[2] = "true"
+    k = bits[0]
+    if k = "seed", world_seed = number(bits[1])
+    if k = "mark", world_mark = number(bits[1])
+    if k = "builder", builder = bits[1] = "true"
     if k = "day"
-      world_day = number(bits[2])
-      days = number(bits[3])
+      world_day = number(bits[1])
+      days = number(bits[2])
     end if
-    if k = "edit", edits[bits[2]] = bits[3]
-    if k = "store", stores[bits[2]] = part(item, length(bits[2]) + 8, length(item))
+    if k = "edit", edits[bits[1]] = bits[2]
+    if k = "store", stores[bits[1]] = part(item, length(bits[1]) + 7, length(item))
   end loop
   return yes
 end function
@@ -146,8 +146,8 @@ function tell_all by what =
   add by to news_by
   if length(news) > most_news
     cut = floor(most_news / 2)
-    news = part(news, cut + 1, length(news))
-    news_by = part(news_by, cut + 1, length(news_by))
+    news = part(news, cut, length(news))
+    news_by = part(news_by, cut, length(news_by))
     news_start += cut
   end if
 end function
@@ -180,12 +180,12 @@ function take_dug g t =
     bits = split(item, " ")
     if length(bits) = 3 and many < 6000
       many += 1
-      spot = split(bits[1], ",")
-      if length(spot) = 2 and whole(bits[2]) and whole(bits[3])
-        i = number(bits[2])
-        b = number(bits[3])
-        if whole(spot[1]) and whole(spot[2]) and i > 256 and i <= 28672 and b >= 0 and b < 100
-          k = number(spot[1]) + "," + number(spot[2])
+      spot = split(bits[0], ",")
+      if length(spot) = 2 and whole(bits[1]) and whole(bits[2])
+        i = number(bits[1])
+        b = number(bits[2])
+        if whole(spot[0]) and whole(spot[1]) and i > 256 and i <= 28672 and b >= 0 and b < 100
+          k = number(spot[0]) + "," + number(spot[1])
           if edits has k
             edits[k] = edits[k] + i + ":" + b + ";"
           else
@@ -211,16 +211,16 @@ function take_kept g t =
   if length(t) = 0, return
   loop split(t, ";")
     bits = split(item, " ")
-    if length(bits) >= 2 and length(bits[1]) < 40
-      spot = split(bits[1], ",")
-      if length(spot) = 3 and whole(spot[1]) and whole(spot[2]) and whole(spot[3])
-        if bits[2] = "gone"
-          stores[bits[1]] = ""
-          tell_all(g.id, "store " + bits[1] + " gone")
+    if length(bits) >= 2 and length(bits[0]) < 40
+      spot = split(bits[0], ",")
+      if length(spot) = 3 and whole(spot[0]) and whole(spot[1]) and whole(spot[2])
+        if bits[1] = "gone"
+          stores[bits[0]] = ""
+          tell_all(g.id, "store " + bits[0] + " gone")
           changed = yes
-        else if length(bits) = 5 and (bits[2] = "2" or bits[2] = "3")
-          if good_list(bits[3]) and good_list(bits[4]) and good_list(bits[5])
-            stores[bits[1]] = part(item, length(bits[1]) + 2, length(item))
+        else if length(bits) = 5 and (bits[1] = "2" or bits[1] = "3")
+          if good_list(bits[2]) and good_list(bits[3]) and good_list(bits[4])
+            stores[bits[0]] = part(item, length(bits[0]) + 1, length(item))
             tell_all(g.id, "store " + item)
             changed = yes
           end if
@@ -337,9 +337,9 @@ when post "/turn" turn t
   end loop
   from = t.upto - news_start
   loop length(news) - from
-    i = from + count
-    loopend if count > 4000
-    if news_by[i] != g.id, add news[i] to rows
+    i = from + count + 1
+    loopend if count > 3999
+    if news_by[i - 1] != g.id, add news[i - 1] to rows
     upto = news_start + i
   end loop
   if length(news) <= from, upto = news_end()
@@ -360,16 +360,16 @@ test "the server"
   save_to = world_file
   world_file = "worlds/just a test.txt"
   me = visit("POST /join", joining("Sam|<b>", code))
-  first_row = split(split(me, newline)[1], " ")
-  expect first_row[4] = "Samb"
-  my_id = number(first_row[2])
-  my_pass = first_row[3]
-  you = split(split(visit("POST /join", joining("Samb", code)), newline)[1], " ")
-  expect you[4] + " " + you[5] = "Samb 2"
+  first_row = split(split(me, newline)[0], " ")
+  expect first_row[3] = "Samb"
+  my_id = number(first_row[1])
+  my_pass = first_row[2]
+  you = split(split(visit("POST /join", joining("Samb", code)), newline)[0], " ")
+  expect you[3] + " " + you[4] = "Samb 2"
   answer = visit("POST /turn", turn(my_id, my_pass, "1 2 3 4 5 6 0 0", "hello", "0,0 300 4;0,0 99999 4;bad;-1,2 500 3", "1,2,3 3 0,0,105 0,0,2 0,0,0", 0, "no"))
   expect answer has "say Samb: hello"
   expect not (answer has "dug 0,0 300 4")
-  answer = visit("POST /turn", turn(number(you[2]), you[3], "9 9 9 0 0 0 0 0", "", "", "", 0, "no"))
+  answer = visit("POST /turn", turn(number(you[1]), you[2], "9 9 9 0 0 0 0 0", "", "", "", 0, "no"))
   expect answer has "dug 0,0 300 4" and answer has "dug -1,2 500 3" and not (answer has "99999")
   expect answer has "store 1,2,3 3 0,0,105 0,0,2 0,0,0"
   expect answer has "at {my_id} 1 2 3 4 5 6 0 0 Samb"

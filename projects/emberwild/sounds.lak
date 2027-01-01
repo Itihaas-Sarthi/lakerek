@@ -28,9 +28,9 @@ function noise_burst secs soft loud fast =
   n = floor(secs * 22050)
   low = 0
   loop n
-    t = count / n
+    t = (count + 1) / n
     low = low * soft + noise_now() * (1 - soft)
-    add low * loud * power(1 - t, fast) * min(1, count / 40) to w
+    add low * loud * power(1 - t, fast) * min(1, (count + 1) / 40) to w
   end loop
   return w
 end function
@@ -40,10 +40,10 @@ function slide secs from to loud fast rough =
   n = floor(secs * 22050)
   a = 0
   loop n
-    t = count / n
+    t = (count + 1) / n
     a += mix(from, to, t) / 22050 * 360
     v = sin(a) + sin(a * 2) * rough + sin(a * 3) * rough * 0.5
-    add v * loud * power(1 - t, fast) * min(1, count / 90) to w
+    add v * loud * power(1 - t, fast) * min(1, (count + 1) / 90) to w
   end loop
   return w
 end function
@@ -52,10 +52,10 @@ function pluck_wave secs hz =
   w = [0]
   n = floor(secs * 22050)
   loop n
-    t = count / 22050
+    t = (count + 1) / 22050
     a = t * hz * 360
     v = sin(a) * 0.62 * power(0.04, t) + sin(a * 3.93) * 0.16 * power(0.0008, t) + sin(a * 2) * 0.14 * power(0.01, t)
-    add v * min(1, count / 60) to w
+    add v * min(1, (count + 1) / 60) to w
   end loop
   return w
 end function
@@ -63,7 +63,7 @@ function pad_wave secs hz =
   w = [0]
   n = floor(secs * 22050)
   loop n
-    t = count / 22050
+    t = (count + 1) / 22050
     k = min(1, min(t / 2.2, (secs - t) / 2.8))
     a = t * hz * 360
     v = sin(a) * 0.4 + sin(a * 1.004 + 40) * 0.35 + sin(a * 2.003) * 0.12 + sin(a * 0.5) * 0.25
@@ -76,7 +76,7 @@ function warble secs hz deep rate loud =
   n = floor(secs * 22050)
   a = 0
   loop n
-    t = count / n
+    t = (count + 1) / n
     a += (hz + sin(t * secs * rate * 360) * deep) / 22050 * 360
     add (sin(a) * 0.7 + sin(a * 2) * 0.2) * loud * sin(t * 180) to w
   end loop
@@ -112,7 +112,7 @@ function sound_at s x y z loud speed =
   far = sqrt(dx * dx + dy * dy + dz * dz)
   if far > 40, return
   side = 0
-  if far > 1, side = (dx * eng_right[1] + dz * eng_right[3]) / far * 0.7
+  if far > 1, side = (dx * eng_right[0] + dz * eng_right[2]) / far * 0.7
   play(s, volume * loud / (1 + far * 0.22), speed, side)
 end function
 function sound_me s loud speed = play(s, volume * loud, speed, 0)
@@ -128,7 +128,7 @@ function music_go dt night =
   music_wait -= dt
   if music_wait > 0, return
   music_step += 1
-  root = music_roots[floor(music_step / 16) % 6 + 1]
+  root = music_roots[floor(music_step / 16) % 6]
   if night > 0.5, root = root * 0.75
   if music_step % 16 = 1
     play(snd_pad, volume * 0.13, root, -0.3)
@@ -136,7 +136,7 @@ function music_go dt night =
     if night < 0.5, play(snd_pad, volume * 0.07, root * 1.25, 0)
   end if
   if random(1, 100) < 62 - night * 24
-    n = music_notes[random(1, 8)]
+    n = music_notes[random(1, 8) - 1]
     play(snd_pluck, volume * (0.10 + random(0, 8) / 100), root * n, random(-6, 6) / 10)
   end if
   music_wait = 0.5

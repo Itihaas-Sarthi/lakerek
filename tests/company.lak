@@ -37,9 +37,9 @@ test "each line of the log is one line"
   lines = readlines("company_test.log")
   delete_file("company_test.log")
   expect length(lines) = 3
-  expect lines[1] contains "info     sale from Asha"
-  expect lines[2] contains "warning  two lines"
-  expect lines[3] ends with "problem  no paper"
+  expect lines[0] contains "info     sale from Asha"
+  expect lines[1] contains "warning  two lines"
+  expect lines[2] ends with "problem  no paper"
 end test
 
 test "sales go in the database, all of them or none"
@@ -59,7 +59,7 @@ test "sales go in the database, all of them or none"
   end all
   rows = db_read(sale, "where total > ? order by total", 100)
   expect length(rows) = 2
-  expect rows[1].customer = "Ravi"
+  expect rows[0].customer = "Ravi"
   expect sum of total in rows = 353.99
   expect biggest of total in rows = 235.99
   expect db_number("select count(*) from sale") = 3

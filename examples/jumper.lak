@@ -21,10 +21,10 @@ thing slime has x, y, dx
 
 saved best = 0
 level = land
-start_at = map_places(land, "P", size)[1]
-flag_at = map_places(land, "F", size)[1]
-x = start_at[1]
-y = start_at[2]
+start_at = map_places(land, "P", size)[0]
+flag_at = map_places(land, "F", size)[0]
+x = start_at[0]
+y = start_at[1]
 fall = 0        # how fast you're going down. Less than 0 is up
 ground = 0      # a few moments after the edge you can still jump
 want_jump = 0   # and a jump pressed just before you land still counts
@@ -36,7 +36,7 @@ slimes = []
 
 function wake_slimes =
   slimes = []
-  loop spot in map_places(land, "S", size), add slime(spot[1], spot[2] + 14, 1.5) to slimes
+  loop spot in map_places(land, "S", size), add slime(spot[0], spot[1] + 14, 1.5) to slimes
 end function
 
 function hurt =
@@ -44,8 +44,8 @@ function hurt =
   effect "hit"
   shake 10
   sparks x + 14 y + 16 red
-  x = start_at[1]
-  y = start_at[2]
+  x = start_at[0]
+  y = start_at[1]
   fall = 0
 end function
 
@@ -54,12 +54,12 @@ function again =
   coins = 0
   lives = 3
   won = no
-  x = start_at[1]
-  y = start_at[2]
-  wake_slimes()
+  x = start_at[0]
+  y = start_at[1]
+  wake_slimes
 end function
 
-wake_slimes()
+wake_slimes
 window 640 440 "Sky jumper"
 
 loop
@@ -95,8 +95,8 @@ loop
       effect "coin"
       float_text x + 14 y "+1" "yellow"
     end if
-    if here = "^" or y > 440, hurt()
-    if distance(x, y, flag_at[1], flag_at[2]) < 40
+    if here = "^" or y > 440, hurt
+    if distance(x, y, flag_at[0], flag_at[1]) < 40
       won = yes
       effect "win"
     end if
@@ -104,9 +104,9 @@ loop
     # slimes turn round at walls and at the edge
     loop s in slimes
       walk = map_go(level, s.x, s.y, s.dx, 0, 32, 26, size, "#")
-      s.x = walk[1]
+      s.x = walk[0]
       front = if s.dx > 0 then s.x + 32 else s.x
-      if walk[3] != 0 or map_at(level, front, s.y + 40, size) != "#", s.dx = 0 - s.dx
+      if walk[2] != 0 or map_at(level, front, s.y + 40, size) != "#", s.dx = 0 - s.dx
       if abs(s.x - x) < 28 and y + 32 > s.y and y < s.y + 26
         if fall > 1
           fall = -9
@@ -114,23 +114,23 @@ loop
           effect "pop"
           remove s from slimes
         else
-          hurt()
+          hurt
         end if
       end if
     end loop
   else if tapped enter
-    again()
+    again
   end if
 
   box 0 0 640 440 "#8fd0f0"
   camera_follow x + 14 230
   draw_map(level, size, colours)
-  loop spot in map_places(level, "o", size), circle spot[1] + 20 spot[2] + 20 + 3 * sin(ticks / 12 + spot[1]) 9 yellow
+  loop spot in map_places(level, "o", size), circle spot[0] + 20 spot[1] + 20 + 3 * sin(ticks / 12 + spot[0]) 9 yellow
   loop spot in map_places(level, "^", size)
-    triangle spot[1] spot[2] + 40 spot[1] + 20 spot[2] + 8 spot[1] + 40 spot[2] + 40 gray
+    triangle spot[0] spot[1] + 40 spot[0] + 20 spot[1] + 8 spot[0] + 40 spot[1] + 40 gray
   end loop
-  box flag_at[1] + 16 flag_at[2] - 30 5 70 brown
-  triangle flag_at[1] + 21 flag_at[2] - 30 flag_at[1] + 52 flag_at[2] - 18 flag_at[1] + 21 flag_at[2] - 6 red
+  box flag_at[0] + 16 flag_at[1] - 30 5 70 brown
+  triangle flag_at[0] + 21 flag_at[1] - 30 flag_at[0] + 52 flag_at[1] - 18 flag_at[0] + 21 flag_at[1] - 6 red
   loop s in slimes
     circle s.x + 16 s.y + 13 14 "#6fbf3a"
     circle s.x + 11 s.y + 9 3 white
@@ -144,5 +144,5 @@ loop
   write 12 10 "Coins {coins}   Most ever {best}   Lives {lives}" black
   if won, write 210 150 "You reached the flag!" black
   if lives <= 0, write 250 150 "Game over" black
-  if (won or lives <= 0) and game_button(220, 200, 200, 50, "Play again"), again()
+  if (won or lives <= 0) and game_button(220, 200, 200, 50, "Play again"), again
 end loop

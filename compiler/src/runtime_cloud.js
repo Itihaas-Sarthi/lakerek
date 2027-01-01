@@ -210,6 +210,7 @@ function web_posted(n) {
   if (v === null || v === undefined) return "";
   return (typeof v === "string" ? v : jshow(v)).replace(/[\r\n\t]/g, " ").trim();
 }
+function w_sent_text() { return $q ? $q.text : ""; }
 function web_header(n) { try { return $heads.get(n) || ""; } catch (e) { return ""; } }
 function as_html(s) { $asHtml = true; return s; }
 // return as_picture(words): what  photo_small  made in the page, sent back as a real picture
@@ -268,7 +269,7 @@ function $take(j, d) {
       const t = typeof j === "string" ? j.toLowerCase() : "?";
       return ["true", "yes", "on", "1"].includes(t) ? true : ["false", "no", "off", "0", ""].includes(t) ? false : no("needs to be true or false");
     }
-    case "l": return Array.isArray(j) ? j.map((x, i) => inside("number " + (i + 1), () => $take(x, d[1]))) : no("needs to be a list");
+    case "l": return Array.isArray(j) ? j.map((x, i) => inside("number " + i, () => $take(x, d[1]))) : no("needs to be a list");
     case "d": return obj ? new Map(Object.entries(j).map(([k, x]) => [k, inside("\"" + k + "\"", () => $take(x, d[1]))])) : no("needs to be a dictionary");
     default: {
       const [name, parts] = $THINGS[d[1]], o = { $t: name }, row = Array.isArray(j) && name.startsWith("row__");
@@ -332,8 +333,9 @@ async function $route(method, path, query, heads, text, own) {
     if (m === "GET" && path === "/openapi.json") return { code: 200, kind: $JSON, body: API_SPEC };
     return other ? $say(405, method + " doesn't work here. Try another way of asking, like GET or POST.") : $say(404, "There's nothing at " + path);
   }
+  const sent = text;
   text = text.trim();
-  const kind = (heads.get("content-type") || "").toLowerCase(), q = { path: hit[1], query: new URLSearchParams(query), body: undefined };
+  const kind = (heads.get("content-type") || "").toLowerCase(), q = { path: hit[1], query: new URLSearchParams(query), body: undefined, text: sent };
   if (text) {
     if (kind.includes("json") || (!kind.includes("form") && /^[{[]/.test(text))) { try { q.body = JSON.parse(text); } catch (e) { return $say(400, "What you sent isn't correct JSON."); } }
     else q.body = Object.fromEntries(new URLSearchParams(text));
@@ -364,12 +366,13 @@ function $kindCode(kind) {
   if (/^(bad|wrong)( |$)/.test(k)) return 400;
   return n >= 400 && n < 500 ? n : 0;
 }
-async function api_visit(what, data, line) {
+async function api_visit(what, data, line, more) {
   const m = /^(\S+)\s+(\S.*)$/.exec(what.trim()), method = m ? m[1].toUpperCase() : data === null ? "GET" : "POST", at = m ? m[2] : what.trim();
   if (at[0] !== "/") die(line, "\"" + what + "\" isn't an address in this program.", "it starts with /  like: visit(\"/hello/Sam\")  or  visit(\"DELETE /players/2\")");
   if (data !== null && /^"[{[]/.test(data)) try { const s = JSON.parse(data); JSON.parse(s); data = s; } catch (e) { }
   const heads = new Headers(data === null ? {} : { "Content-Type": "application/json" }), [path, query] = at.split(/\?(.*)/s);
   if ($jar.size) heads.set("Cookie", [...$jar].map(c => c.join("=")).join("; "));
+  if (more) for (const [k, v] of more) heads.set(k, v);
   const old = $who, given = $given, html = $asHtml;
   $who = "this program";
   const o = await $route(method, path, query || "", heads, data === null ? "" : data, true);

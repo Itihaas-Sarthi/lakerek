@@ -187,12 +187,12 @@ impl<'a> Run<'a> {
                 let i = self.n(i, s)?;
                 self.line = line;
                 let n = match &o { V::L(l) => l.borrow().len(), V::T(t) => t.chars().count(), _ => return Err(Stop::Skip) };
-                if i.fract() != 0.0 || i < 1.0 || i > n as f64 {
+                if i.fract() != 0.0 || i < 0.0 || i >= n as f64 {
                     return self.broken(format!("this looks for number {}, but there {} {}", numtxt(i), if n == 1 { "is only" } else { "are only" }, n));
                 }
                 match o {
-                    V::L(l) => l.borrow()[i as usize - 1].clone(),
-                    V::T(t) => V::T(t.chars().nth(i as usize - 1).unwrap().to_string()),
+                    V::L(l) => l.borrow()[i as usize].clone(),
+                    V::T(t) => V::T(t.chars().nth(i as usize).unwrap().to_string()),
                     _ => unreachable!(),
                 }
             }
@@ -204,10 +204,10 @@ impl<'a> Run<'a> {
                 t.vars.remove("count");
                 t.vars.remove("item");
                 let mut out = *all;
-                for k in 1..=n {
+                for k in 0..n {
                     t.counts.push(k as f64);
                     if let Some(l) = &list {
-                        t.items.push(l[k as usize - 1].clone());
+                        t.items.push(l[k as usize].clone());
                     }
                     let v = self.b(body, &mut t)?;
                     t.counts.pop();
@@ -284,9 +284,9 @@ impl<'a> Run<'a> {
                     ("list", _) => V::L(Rc::new(RefCell::new(a))),
                     ("part", [v, V::N(x), V::N(y)]) => {
                         let cut = |n: usize| {
-                            let p = x.max(1.0).floor().min(n as f64 + 1.0) as usize;
+                            let p = x.max(0.0).floor().min(n as f64) as usize;
                             let q = y.min(n as f64).floor().max(0.0) as usize;
-                            if p > q { (0, 0) } else { (p - 1, q) }
+                            if p >= q { (0, 0) } else { (p, q) }
                         };
                         match v {
                             V::L(l) => { let l = l.borrow(); let (p, q) = cut(l.len()); V::L(Rc::new(RefCell::new(l[p..q].to_vec()))) }
@@ -314,8 +314,8 @@ impl<'a> Run<'a> {
                     ("trim", [V::T(t)]) => V::T(t.trim().to_string()),
                     ("replace", [V::T(x), V::T(y), V::T(z)]) => V::T(if y.is_empty() { x.clone() } else { x.replace(y.as_str(), z) }),
                     ("isnumber", [V::T(t)]) => V::B(t.trim().parse::<f64>().map_or(false, |v| v.is_finite())),
-                    ("find", [V::L(l), v]) => V::N(l.borrow().iter().position(|x| same(x, v)).map_or(0.0, |p| p as f64 + 1.0)),
-                    ("find", [V::T(t), V::T(x)]) => V::N(t.find(x.as_str()).map_or(0.0, |p| t[..p].chars().count() as f64 + 1.0)),
+                    ("find", [V::L(l), v]) => V::N(l.borrow().iter().position(|x| same(x, v)).map_or(-1.0, |p| p as f64)),
+                    ("find", [V::T(t), V::T(x)]) => V::N(t.find(x.as_str()).map_or(-1.0, |p| t[..p].chars().count() as f64)),
                     ("print" | "wait" | "beep" | "sound" | "clear", _) => V::U,
                     _ => return Err(Stop::Skip),
                 }
@@ -408,10 +408,10 @@ impl<'a> Run<'a> {
                 let v = self.ev(e, s)?;
                 let l = self.list(n, s)?;
                 let m = l.borrow().len();
-                if i.fract() != 0.0 || i < 1.0 || i > m as f64 {
+                if i.fract() != 0.0 || i < 0.0 || i >= m as f64 {
                     return self.broken(format!("this changes number {}, but the list only has {}", numtxt(i), m));
                 }
-                l.borrow_mut()[i as usize - 1] = v;
+                l.borrow_mut()[i as usize] = v;
             }
             S::SetField(n, f, e) => {
                 let v = self.ev(e, s)?;
@@ -424,9 +424,9 @@ impl<'a> Run<'a> {
                     None => (f64::INFINITY, None),
                     Some(c) => match self.ev(c, s)? { V::N(x) => (x.trunc(), None), V::L(l) => (0.0, Some(l)), _ => return Err(Stop::Skip) },
                 };
-                let mut k = 1.0;
+                let mut k = 0.0;
                 loop {
-                    let more = match &list { Some(l) => k <= l.borrow().len() as f64, None => k <= n };
+                    let more = match &list { Some(l) => k < l.borrow().len() as f64, None => k < n };
                     if c.is_some() {
                         s.counts.push(k);
                     }
@@ -434,7 +434,7 @@ impl<'a> Run<'a> {
                         if let S::Always(e) = &x.s {
                             if self.spec(e, s) == Some(false) {
                                 self.line = x.line;
-                                let when = if !more { "after the last round".to_string() } else { format!("at the start of round {}", numtxt(k)) };
+                                let when = if !more { "after the last round".to_string() } else { format!("at the start of round {}", numtxt(k + 1.0)) };
                                 return self.broken(format!("{} this isn't true: {}", when, self.src(x.line)));
                             }
                         }
@@ -444,7 +444,7 @@ impl<'a> Run<'a> {
                         break;
                     }
                     if let Some(l) = &list {
-                        let v = l.borrow()[k as usize - 1].clone();
+                        let v = l.borrow()[k as usize].clone();
                         s.items.push(v);
                     }
                     let f = self.block(body, s)?;

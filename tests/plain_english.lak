@@ -5,7 +5,7 @@ test "or, when it isn't there"
   expect (ages["Jo"] or 0) = 0
   expect (ages["Sam"] or 0) = 16
   nums = [4, 5]
-  expect (nums[9] or -1) = -1
+  expect (nums[8] or -1) = -1
   name = ""
   expect (name or "friend") = "friend"
 end test
@@ -53,7 +53,7 @@ test "if and else on one line each"
   end loop
   expect out = "ABC"
   best = 0, at = ""
-  if marks[1] > best, best = marks[1], at = "first"
+  if marks[0] > best, best = marks[0], at = "first"
   expect best = 90 and at = "first"
 end test
 test "pick by a check"
@@ -77,7 +77,7 @@ thing item has name, price or 0
 test "a thing called item"
   shop = [item("Mug", 350), item("Boat", 90)]
   expect sum(shop, item.price) = 440
-  expect sort(shop, item.price)[1].name = "Boat"
+  expect sort(shop, item.price)[0].name = "Boat"
   expect biggest(shop, item.price).name = "Mug"
 end test
 
@@ -96,9 +96,9 @@ test "a list that mixes kinds"
   total = 0
   loop name, qty, price in rows, total += qty * price
   expect total = 790
-  expect rows[1][1] = "Mug" and rows[2][3] + 1 = 91
-  rows[2][3] = 100
-  expect sum(rows, item[2] * item[3]) = 800
+  expect rows[0][0] = "Mug" and rows[1][2] + 1 = 91
+  rows[1][2] = 100
+  expect sum(rows, item[1] * item[2]) = 800
   expect rows contains ["Mug", 2, 350]
   remove ["Mug", 2, 350] from rows
   expect length(rows) = 1
@@ -117,7 +117,7 @@ test "dictionaries with { }"
     {"name": "Boat", "price": 90, "tags": []},
   ]
   expect sum(shop, item.price) = 440
-  expect json(shop[2]) = "{\"name\":\"Boat\",\"price\":90,\"tags\":[]}"
+  expect json(shop[1]) = "{\"name\":\"Boat\",\"price\":90,\"tags\":[]}"
   none_yet = {}
   expect length(none_yet) = 0
 end test
@@ -154,8 +154,8 @@ test "said the plain way, inside text and over more lines"
   expect length(low_stock(rows)) = 1
   expect length(low_stock(rows, 10)) = 2
   best = sort rows by left down
-  expect best[1].sku = "b"
-  expect rows[1].sku = "a"
+  expect best[0].sku = "b"
+  expect rows[0].sku = "a"
   answer = ""
   check 5
     is 1, answer = "one"
@@ -168,7 +168,7 @@ test "contains( ), and sorting by a part"
   expect contains("a@b.c", "@") and not contains([1, 2], 3)
   rows = [shelf_row("a", 3), shelf_row("b", 9)]
   sort rows by left down
-  expect rows[1].sku = "b"
+  expect rows[0].sku = "b"
   words = ["ccc", "a"]
   sort words by length
   expect words = ["a", "ccc"]

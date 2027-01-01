@@ -3,7 +3,7 @@
 picked = 0
 function row_of_buttons =
   loop 3
-    mine = count * 10
+    mine = count * 10 + 10
     button "Pick {mine}", picked = mine
   end loop
 end function

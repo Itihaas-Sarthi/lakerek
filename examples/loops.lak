@@ -8,6 +8,6 @@ print("age is now", age)
 
 total = 0
 loop 100
-  total = total + count
+  total = total + count + 1
 end loop
 print("1 + 2 + ... + 100 =", total)

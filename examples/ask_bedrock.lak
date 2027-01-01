@@ -42,7 +42,7 @@ test "a clear answer"
   expect kind_of("My mug came broken!") = kind.complaint
   expect desk_for(kind.complaint) = "Asha, today"
   # what was sent to the model
-  expect asked("bedrock:")[1] contains "My mug came broken!"
+  expect asked("bedrock:")[0] contains "My mug came broken!"
 end test
 
 test "an answer that makes no sense goes to a person"

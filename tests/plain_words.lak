@@ -1,0 +1,69 @@
+# The same things, said with words and without brackets. Run with:  lakerek test plain_words.lak
+function nothing = 5
+function tidy t = trim t with "-" replaced by " " with "_" replaced by ""
+row = '{"name":"Sam","at":{"town":"Goa"},"tags":["a","b"]}'
+names = list "Sam", "Asha", "Jo"
+
+test "words that take nothing"
+  expect nothing = 5
+  expect nothing() = 5
+  expect length(today) = 10
+  expect "{nothing} {nothing + 1}" = "5 6"
+  expect seconds > 0
+end test
+test "of"
+  expect "name" of row = "Sam"
+  expect "at.town" of row = "Goa"
+  expect all "tags" of row = ["a", "b"]
+  expect item 0 of names = "Sam"
+  expect item -1 of names = "Jo"
+  expect length of item {nothing - 4} of names = 4
+  expect part of "lakerek" from 0 up to 4 = "lake"
+  expect bigger of 3 and 8 = 8
+  expect smaller of 3 and {2 - 1} = 1
+  other = names
+  item 1 of other = "Ravi"
+  expect other[1] = "Ravi"
+end test
+test "replaced, rounded and empty"
+  expect tidy " a-b_" = "a b"
+  expect 2.345 rounded to 1 = 2.3
+  expect length of empty list = 0
+  r = random number from 1 to 6
+  expect r >= 1 and r <= 6
+end test
+test "curly ones"
+  expect {1 + 2} * 3 = 9
+  expect max{2, 7} = 7
+  small = {"a": 1}
+  expect small["a"] = 1
+  expect "{length of {"ab" + "c"}}" = "3"
+  expect "{'name' of row} {{1 + 2} * 3}" = "Sam 9"
+  expect '{"a": {"b": 1}}' has "b"
+  many = list {
+    "x",
+    "y"
+  }
+  expect length(many) = 2
+  # names that are just names
+  item = 4
+  empty = 3
+  expect item + empty = 7
+end test
+
+said = ""
+function tell what times =
+  said = said + what + text(times) + " "
+end function
+function twice n = n * 2
+function more n = twice n + 1
+
+test "a line of its own gives the call everything"
+  said = ""
+  name = "b"
+  tell "a" + name, 3 - 1
+  tell name + "!", twice(4)
+  if name = "b", tell "c" + name, 1
+  expect said = "ab2 b!8 cb1 "
+  expect more(4) = 9
+end test

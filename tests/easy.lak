@@ -19,9 +19,9 @@ end test
 test "count, one loop inside another"
   t = ""
   loop 2
-    x = count
+    x = count + 1
     loop 2
-      t = t + x + count + " "
+      t = t + x + (count + 1) + " "
     end loop
   end loop
   expect t = "11 12 21 22 "
@@ -31,7 +31,7 @@ test "loop name in names"
   t = ""
   loop who in ["Sam", "Jo"]
     loop letter in split(who, "")
-      t = t + who[1] + letter + " "
+      t = t + who[0] + letter + " "
     end loop
   end loop
   expect t = "SS Sa Sm JJ Jo "
@@ -52,9 +52,9 @@ test "loops on one line"
   n = 0
   loop while n < 25, n += 10
   expect n = 30
-  loop 9, n += count
+  loop 9, n += count + 1
   expect n = 75
-  loop part [1, 2, 3, 4], 2, 3
+  loop part [1, 2, 3, 4], 1, 3
     n += item
   end loop
   expect n = 80
@@ -63,11 +63,11 @@ end test
 test "skip"
   t = ""
   loop 9
-    skip if count % 2 = 0
-    if count = 5
+    skip if (count + 1) % 2 = 0
+    if count = 4
       skip
     end if
-    t = t + count
+    t = t + (count + 1)
   end loop
   expect t = "1379"
   n = 0
@@ -87,7 +87,7 @@ test "swap"
   swap a, b
   expect a = 2 and b = 1
   l = ["x", "y", "z"]
-  swap l[1], l[3]
+  swap l[0], l[2]
   expect l == ["z", "y", "x"]
 end test
 
@@ -112,7 +112,7 @@ test "if then else on one line"
   # only the side that's needed is worked out
   none = split("a", "")
   remove "a" from none
-  first = if length(none) > 0 then none[1] else "0"
+  first = if length(none) > 0 then none[0] else "0"
   expect first = "0"
 end test
 
@@ -168,7 +168,7 @@ test "number words"
   expect iseven(4) and isodd(5) and isodd(-3) and not iseven(7)
   found = ""
   loop 20
-    if isprime(count), found = found + count + " "
+    if isprime(count + 1), found = found + (count + 1) + " "
   end loop
   expect found = "2 3 5 7 11 13 17 19 "
   expect factorial(5) = 120 and factorial(0) = 1
@@ -205,7 +205,7 @@ test "days"
   end loop
   expect day = "2002-06-12"
   expect length(today()) = 10 and days_between("2026-01-01", today()) > 300
-  expect length(timenow()) = 5 and part(timenow(), 3, 3) = ":"
+  expect length(timenow()) = 5 and part(timenow(), 2, 3) = ":"
 end test
 
 test "secret and hash"

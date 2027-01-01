@@ -1,6 +1,6 @@
 # a job that ends
 all = 0
 loop 12
-  all = all + count
+  all = all + count + 1
 end loop
 print "12 numbers make {all}"

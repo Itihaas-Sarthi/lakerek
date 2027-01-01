@@ -31,7 +31,7 @@ chat_fresh = no
 # the server says why in words; find them
 function why_not t =
   i = find(t, "{")
-  if i > 0
+  if i >= 0
     if dig(part(t, i, length(t)), "problem") != "", return dig(part(t, i, length(t)), "problem")
   end if
   return "I can't reach the world. Is the server still running?"
@@ -41,8 +41,8 @@ function chat_add t =
   add t to chat_lines
   add 9 to chat_ages
   if length(chat_lines) > 7
-    chat_lines = part(chat_lines, 2, 8)
-    chat_ages = part(chat_ages, 2, 8)
+    chat_lines = part(chat_lines, 1, 8)
+    chat_ages = part(chat_ages, 1, 8)
   end if
 end function
 
@@ -58,8 +58,8 @@ end function
 # somebody else changed a block
 function far_block k i b =
   two = split(k, ",")
-  cx = number(two[1])
-  cz = number(two[2])
+  cx = number(two[0])
+  cz = number(two[1])
   c = chunk_at(cx, cz)
   if c.step > 0
     net_quiet = yes
@@ -73,22 +73,22 @@ function far_block k i b =
 end function
 function store_words s = s.place + " " + s.kind + " " + join(s.ids, ",") + " " + join(s.ns, ",") + " " + join(s.wears, ",")
 function far_store bits =
-  s = find_store(bits[1])
-  if bits[2] = "gone"
+  s = find_store(bits[0])
+  if bits[1] = "gone"
     if s != bag
       if s = screen_store and (screen = "trunk" or screen = "kiln"), back_to_game()
-      lose_store(bits[1])
+      lose_store(bits[0])
     end if
     return
   end if
-  size = length(split(bits[3], ","))
+  size = length(split(bits[2], ","))
   if s = bag
-    s = new_store(bits[1], number(bits[2]), size)
+    s = new_store(bits[0], number(bits[1]), size)
     add s to stores
   end if
-  s.ids = read_numbers(bits[3], size)
-  s.ns = read_numbers(bits[4], size)
-  s.wears = read_numbers(bits[5], size)
+  s.ids = read_numbers(bits[2], size)
+  s.ns = read_numbers(bits[3], size)
+  s.wears = read_numbers(bits[4], size)
   if s = screen_store, net_store_was = store_words(s)
 end function
 
@@ -98,31 +98,31 @@ function net_news t =
   end loop
   loop split(t, newline)
     bits = split(item, " ")
-    k = bits[1]
+    k = bits[0]
     if k = "dug"
-      far_block(bits[2], number(bits[3]), number(bits[4]))
+      far_block(bits[1], number(bits[2]), number(bits[3]))
     else if k = "store"
-      far_store(part(bits, 2, length(bits)))
+      far_store(part(bits, 1, length(bits)))
     else if k = "at" and length(bits) > 10
-      p = find_pal(number(bits[2]))
+      p = find_pal(number(bits[1]))
       p.near = yes
-      p.tx = number(bits[3])
-      p.ty = number(bits[4])
-      p.tz = number(bits[5])
-      p.tturn = number(bits[6])
-      p.look = number(bits[7])
-      p.held = number(bits[8])
-      if number(bits[9]) > 0 and p.swing <= 0, p.swing = 1
-      p.hurt = number(bits[10])
-      p.name = join(part(bits, 11, length(bits)), " ")
+      p.tx = number(bits[2])
+      p.ty = number(bits[3])
+      p.tz = number(bits[4])
+      p.tturn = number(bits[5])
+      p.look = number(bits[6])
+      p.held = number(bits[7])
+      if number(bits[8]) > 0 and p.swing <= 0, p.swing = 1
+      p.hurt = number(bits[9])
+      p.name = join(part(bits, 10, length(bits)), " ")
     else if k = "day"
-      world_day = number(bits[2])
-      days = number(bits[3])
+      world_day = number(bits[1])
+      days = number(bits[2])
       if world_day < 0.1, net_bed = 0
     else if k = "say"
-      chat_add(part(item, 5, length(item)))
+      chat_add(part(item, 4, length(item)))
     else if k = "upto"
-      net_upto = number(bits[2])
+      net_upto = number(bits[1])
     end if
   end loop
   keep = [pal(0, "", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, no)]
@@ -174,7 +174,7 @@ net_lost = no
 function net_job =
   try
     bits = split(fetch("/together"), "|")
-    if length(bits) = 5 and bits[1] = "emberwild"
+    if length(bits) = 5 and bits[0] = "emberwild"
       net_info = bits
       net_here = yes
     end if
@@ -222,26 +222,26 @@ function come_in t =
   net_error = ""
   loop split(t, newline)
     bits = split(item, " ")
-    k = bits[1]
+    k = bits[0]
     if k = "you"
-      net_id = number(bits[2])
-      net_pass = bits[3]
-      net_name = join(part(bits, 4, length(bits)), " ")
+      net_id = number(bits[1])
+      net_pass = bits[2]
+      net_name = join(part(bits, 3, length(bits)), " ")
     end if
-    if k = "name", world_name = part(item, 6, length(item))
-    if k = "upto", net_upto = number(bits[2])
-    if k = "seed", world_seed = number(bits[2])
-    if k = "mark", world_id = number(bits[2])
-    if k = "builder", builder = bits[2] = "true"
+    if k = "name", world_name = part(item, 5, length(item))
+    if k = "upto", net_upto = number(bits[1])
+    if k = "seed", world_seed = number(bits[1])
+    if k = "mark", world_id = number(bits[1])
+    if k = "builder", builder = bits[1] = "true"
     if k = "day"
-      world_day = number(bits[2])
-      days = number(bits[3])
+      world_day = number(bits[1])
+      days = number(bits[2])
     end if
     if k = "edit" and length(bits) > 2
-      edits[bits[2]] = bits[3]
-      if net_info[4] = "0", find_growing(bits[2], bits[3])
+      edits[bits[1]] = bits[2]
+      if net_info[3] = "0", find_growing(bits[1], bits[2])
     end if
-    if k = "store", far_store(part(bits, 2, length(bits)))
+    if k = "store", far_store(part(bits, 1, length(bits)))
   end loop
   seed_world(world_seed)
   mine = load(friend_file(world_id))
@@ -290,7 +290,7 @@ coat_g = [0.42, 0.26, 0.50, 0.40, 0.46, 0.34]
 coat_b = [0.62, 0.42, 0.40, 0.24, 0.26, 0.60]
 # a friend: a hooded lamplighter in a long coat, with a glowing scarf
 function draw_pal p =
-  c = p.id % 6 + 1
+  c = p.id % 6
   r = coat_r[c]
   g = coat_g[c]
   b = coat_b[c]
@@ -340,10 +340,10 @@ function draw_together =
     dx = p.x - eng_px
     dy = p.y + 2.15 - eng_py
     dz = p.z - eng_pz
-    a = dx * eng_ahead[1] + dy * eng_ahead[2] + dz * eng_ahead[3]
+    a = dx * eng_ahead[0] + dy * eng_ahead[1] + dz * eng_ahead[2]
     if a > 0.5 and a < 60
-      sx = dx * eng_right[1] + dy * eng_right[2] + dz * eng_right[3]
-      sy = dx * eng_up[1] + dy * eng_up[2] + dz * eng_up[3]
+      sx = dx * eng_right[0] + dy * eng_right[1] + dz * eng_right[2]
+      sy = dx * eng_up[0] + dy * eng_up[1] + dz * eng_up[2]
       px2 = ui_w / 2 * (1 + sx / (a * eng_lensx))
       py2 = ui_h / 2 * (1 - sy / (a * eng_lensy))
       size = clamp(26 - a * 0.5, 12, 22)
@@ -357,7 +357,7 @@ function draw_together =
   end loop
   y = ui_h - 176
   loop length(chat_lines)
-    i = length(chat_lines) + 1 - count
+    i = length(chat_lines) - count - 1
     showing = chat_ages[i]
     if screen = "chat", showing = 1
     if showing > 0
@@ -386,7 +386,7 @@ function draw_chat =
     if length(chat_text) = 1
       chat_text = ""
     else
-      chat_text = part(chat_text, 1, length(chat_text) - 1)
+      chat_text = part(chat_text, 0, length(chat_text) - 1)
     end if
   else if length(typed()) > 0 and length(chat_text) < 100
     chat_text = chat_text + typed()
@@ -405,10 +405,10 @@ function draw_join =
   roundbox(mid - 240, y, 480, 400, 20, panel)
   words_mid(mid, y + 22, 28, "Play together", ink)
   kind = "survive"
-  if net_info[3] = "true", kind = "build freely"
-  words_mid(mid, y + 60, 15, net_info[2] + ",  " + kind + ",  " + net_info[4] + " here now", soft)
+  if net_info[2] = "true", kind = "build freely"
+  words_mid(mid, y + 60, 15, net_info[1] + ",  " + kind + ",  " + net_info[3] + " here now", soft)
   net_name = typing_box(mid - 200, y + 92, 400, 1, "Your name", net_name, 16)
-  if net_info[5] = "true", net_code = typing_box(mid - 200, y + 176, 400, 2, "The code from whoever started the server", net_code, 8)
+  if net_info[4] = "true", net_code = typing_box(mid - 200, y + 176, 400, 2, "The code from whoever started the server", net_code, 8)
   if net_error != "", words_mid(mid, y + 272, 15, net_error, "#ff9f8a")
   if button_at(mid - 200, y + 314, 250, 52, "Join", yes) or tapped("enter")
     net_error = ""

@@ -105,7 +105,7 @@ test "lists over many lines"
     [1, 2],   # the first row
     [3, 4]
   ]
-  expect rows[2][1] = 3
+  expect rows[1][0] = 3
   ages = dictionary(
     "Sam", 16,
     "Jo", 9
@@ -113,7 +113,7 @@ test "lists over many lines"
   expect ages["Jo"] = 9
   more = [1, 2] + [3]
   add 4 to more
-  expect length(more) = 4 and more[3] = 3
+  expect length(more) = 4 and more[2] = 3
   expect max(1, 9, 4) = 9 and min(5, 2, 8, 3) = 2
 end test
 
@@ -131,7 +131,7 @@ test "text and numbers"
     if long[i] = "a", n += 1
   end loop
   expect n = 10000
-  expect part("héllo", 2, 3) = "él" and length("héé") = 3
+  expect part("héllo", 1, 3) = "él" and length("héé") = 3
   expect not isnumber("nan") and not isnumber("inf")
   price = 3.14159
   expect "{price:2}" = "3.14" and "{price:.2f}" = "3.14" and "{1 / 3:2}" = "0.33"
@@ -158,14 +158,14 @@ test "saved values start from their first value in a test"
   expect kept_score = 3 and length(kept_names) = 0
   kept_score += 1
   add "Sam" to kept_names
-  expect kept_score = 4 and kept_names[1] = "Sam"
+  expect kept_score = 4 and kept_names[0] = "Sam"
 end test
 
 test "JSON as your own things"
   raw = '[{"name":"Tea","price":"40","sold":"yes","tags":["a"]},{"NAME":"Plain","more":1,"price":null}]'
   cakes = read_things(cake, raw)
-  expect length(cakes) = 2 and cakes[1].price = 40 and cakes[1].sold and cakes[1].tags[1] = "a"
-  expect cakes[2].name = "Plain" and cakes[2].price = 5 and not cakes[2].sold
+  expect length(cakes) = 2 and cakes[0].price = 40 and cakes[0].sold and cakes[0].tags[0] = "a"
+  expect cakes[1].name = "Plain" and cakes[1].price = 5 and not cakes[1].sold
   expect json(read_things(cake, json(cakes))) = json(cakes)
   expect length(read_things(cake, "")) = 0
   one = read_thing(cake, '{"name":"One"}')
@@ -177,7 +177,7 @@ test "JSON as your own things"
     why = problem
   end try
   expect why has "needs to be a number" and length(cakes) = 2
-  expect dig_number(raw, "1.price") = 40 and dig_number(raw, "2.price") = 0 and dig_number('{"a":-2.5}', "a") = -2.5
+  expect dig_number(raw, "0.price") = 40 and dig_number(raw, "1.price") = 0 and dig_number('{"a":-2.5}', "a") = -2.5
 end test
 
 test "the first one that fits"
@@ -185,7 +185,7 @@ test "the first one that fits"
   shelf = [cake("Tea", 40, no, []), cake("Plum", 60, yes, []), cake("Rum", 60, no, [])]
   expect first_where(shelf, item.price = 60).name = "Plum"
   expect first_where(shelf, item.price > 100, blank).name = ""
-  expect place_where(shelf, item.price = 60) = 2 and place_where(shelf, item.sold and item.price < 50) = 0
+  expect place_where(shelf, item.price = 60) = 1 and place_where(shelf, item.sold and item.price < 50) = -1
   expect first_where([3, 9, 12], item > 5) = 9 and first_where(["a"], item = "b", "none, )") = "none, )"
   why = ""
   try
@@ -199,8 +199,8 @@ end test
 test "spreadsheets"
   raw = join(["Name;Price;Extra", '"Big; ""mug""";1,200.5;x', "", "=1+2;;"], newline)
   shelf = read_csv(cake, raw)
-  expect length(shelf) = 2 and shelf[1].name = 'Big; "mug"' and shelf[1].price = 1200.5
-  expect shelf[2].name = "=1+2" and shelf[2].price = 5
+  expect length(shelf) = 2 and shelf[0].name = 'Big; "mug"' and shelf[0].price = 1200.5
+  expect shelf[1].name = "=1+2" and shelf[1].price = 5
   sheet = csv(shelf)
   expect starts(sheet, "name,price,sold,tags") and sheet has "'=1+2,5,no"
   expect csv(read_csv(cake, "price,name" + newline + "7,Tea")) = "name,price,sold,tags" + newline + "Tea,7,no,[]"
@@ -215,7 +215,7 @@ test "level maps"
   expect map_hit(cave, 41, 41, 38, 38, 40, "#") = no and map_hit(cave, 35, 41, 20, 20, 40, "#") = yes
   expect map_hit(cave, 40, 40, 40, 40, 40, "#") = no and map_hit(cave, 100, 45, 30, 20, 40, "o#") = yes
   gone = map_change(cave, 125, 45, 40, ".")
-  expect gone[2] = "#P..#" and cave[2] = "#P.o#" and length(map_places(gone, "o", 40)) = 0
+  expect gone[1] = "#P..#" and cave[1] = "#P.o#" and length(map_places(gone, "o", 40)) = 0
 end test
 
 function how_old age =

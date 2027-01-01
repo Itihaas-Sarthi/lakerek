@@ -26,7 +26,7 @@ end function
 function total cart as list of item gives number = sum(cart, item.price * item.qty)
 function best nums as list of number gives number = biggest(nums)
 function greet who as text, loud as yes/no gives text = if loud then upper(who) else who
-function first cart as list of item gives item = cart[1]
+function first cart as list of item gives item = cart[0]
 function untyped x = x + 1
 print(untyped(1))
 "#;
@@ -65,7 +65,7 @@ int main(void) {
     }
     std::fs::write(l.join("t.mjs"), "import { with_tax, total, first } from './prices.mjs';\nconsole.log(with_tax(100), total([{ name: 'Mug', price: 350, qty: 2 }]), first([{ name: 'Mug', price: 1 }]).qty);\nfor (const f of [() => with_tax(-1), () => with_tax('x'), () => total([{ name: 'a' }])]) try { f(); } catch (e) { console.log(e.message); }\n").unwrap();
     if let Some(said) = run("node", &["t.mjs"], &l) {
-        assert_eq!(said, "2\n118 700 1\na price can't be below 0\n`price` needs to be a number, like 5, but it was \"x\".\n`cart` has a mistake: number 1 is missing \"price\", but it was {\"name\":\"a\"}.\n");
+        assert_eq!(said, "2\n118 700 1\na price can't be below 0\n`price` needs to be a number, like 5, but it was \"x\".\n`cart` has a mistake: number 0 is missing \"price\", but it was {\"name\":\"a\"}.\n");
     }
     let _ = std::fs::remove_dir_all(&d);
 }

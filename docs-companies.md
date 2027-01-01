@@ -49,7 +49,7 @@ sign_in_with "https://login.example.com", "stock-app"
 
 when post "/stock/count" text item, number how_many
   must_be "stock, admin"
-  log "{signed_in()} counted {how_many} of {item}"
+  log "{signed_in} counted {how_many} of {item}"
   return "thanks"
 end when
 

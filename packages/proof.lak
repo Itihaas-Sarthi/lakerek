@@ -1,7 +1,7 @@
 # Proves your code is right: needs, promise, always, prove, shrinks, every, some, whole, before
 
 # true if a list goes from smallest to biggest
-function sorted nums = every(length(nums) - 1, nums count <= nums (count + 1))
+function sorted nums = every(length(nums) - 1, nums count <= nums (count + 2))
 
 # true if n is a whole number that isn't negative: 0, 1, 2, 3...
 function counting n = whole(n) and n >= 0

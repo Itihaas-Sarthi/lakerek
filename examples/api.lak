@@ -18,7 +18,7 @@ end when
 # One player, by their place in the list
 when get "/players/{id}"
   if id < 1 or id > length(players), refuse 404 "There's no player number {id}"
-  return players[id]
+  return players[id - 1]
 end when
 
 # Adds a player
@@ -35,7 +35,7 @@ end when
 
 when delete "/players/{number id}"
   if id < 1 or id > length(players), refuse 404 "There's no player number {id}"
-  gone = players[id]
+  gone = players[id - 1]
   remove gone from players
 end when
 

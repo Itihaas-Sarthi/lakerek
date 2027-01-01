@@ -589,23 +589,23 @@ test "snap"
 end test
 
 test "cell_of"
-  expect cell_of(47, 20) = 3
+  expect cell_of(47, 20) = 2
 end test
 
 test "cell_middle"
-  expect cell_middle(3, 20) = 50
+  expect cell_middle(2, 20) = 50
 end test
 
 test "cell_number"
-  expect cell_number(3, 2, 10) = 13
+  expect cell_number(2, 1, 10) = 12
 end test
 
 test "cell_across"
-  expect cell_across(13, 10) = 3
+  expect cell_across(12, 10) = 2
 end test
 
 test "cell_down"
-  expect cell_down(13, 10) = 2
+  expect cell_down(12, 10) = 1
 end test
 
 test "is_dark_square"
@@ -633,7 +633,7 @@ test "blink"
 end test
 
 test "frame_of"
-  expect frame_of(1.5, 4, 4) = 3
+  expect frame_of(1.5, 4, 4) = 2
 end test
 
 test "ease_in"
@@ -964,15 +964,15 @@ test "replace_last"
 end test
 
 test "find_last"
-  expect find_last("a-b-c", "-") = 4
+  expect find_last("a-b-c", "-") = 3
 end test
 
 test "insert_text"
-  expect insert_text("helo", 3, "l") = "hello"
+  expect insert_text("helo", 2, "l") = "hello"
 end test
 
 test "cut_text"
-  expect cut_text("hello", 2, 3) = "hlo"
+  expect cut_text("hello", 1, 3) = "hlo"
 end test
 
 test "before_last"
@@ -1211,7 +1211,7 @@ test "short_code"
 end test
 
 test "letter_at"
-  expect letter_at("hello", 2) = "e"
+  expect letter_at("hello", 1) = "e"
 end test
 
 test "is_blank"
@@ -1359,7 +1359,7 @@ test "is_empty"
 end test
 
 test "pick_from"
-  expect pick_from(["a", "b"], 2) = "b"
+  expect pick_from(["a", "b"], 1) = "b"
 end test
 
 test "get_or"
@@ -1367,7 +1367,7 @@ test "get_or"
 end test
 
 test "get_around"
-  expect get_around(["a", "b", "c"], 4) = "a"
+  expect get_around(["a", "b", "c"], 3) = "a"
 end test
 
 test "next_in"
@@ -1387,11 +1387,11 @@ test "without"
 end test
 
 test "without_place"
-  expect without_place(["a", "b", "c"], 2) = ["a", "c"]
+  expect without_place(["a", "b", "c"], 1) = ["a", "c"]
 end test
 
 test "insert_at"
-  expect insert_at(["a", "c"], 2, "b") = ["a", "b", "c"]
+  expect insert_at(["a", "c"], 1, "b") = ["a", "b", "c"]
 end test
 
 test "add_first"
@@ -1399,11 +1399,11 @@ test "add_first"
 end test
 
 test "swap_places"
-  expect swap_places([1, 2, 3], 1, 3) = [3, 2, 1]
+  expect swap_places([1, 2, 3], 0, 2) = [3, 2, 1]
 end test
 
 test "move_place"
-  expect move_place(["a", "b", "c"], 1, 3) = ["b", "c", "a"]
+  expect move_place(["a", "b", "c"], 0, 2) = ["b", "c", "a"]
 end test
 
 test "replace_in"
@@ -1415,7 +1415,7 @@ test "count_in"
 end test
 
 test "places_of"
-  expect places_of(["a", "b", "a"], "a") = [1, 3]
+  expect places_of(["a", "b", "a"], "a") = [0, 2]
 end test
 
 test "list_has_any"
@@ -1510,7 +1510,7 @@ end test
 
 test "random_place"
   got_random_place = random_place(["a", "b"])
-  expect got_random_place = 1 or got_random_place = 2
+  expect got_random_place = 0 or got_random_place = 1
 end test
 
 test "fill_up"
@@ -1722,11 +1722,11 @@ test "count_below"
 end test
 
 test "biggest_place"
-  expect biggest_place([1, 9, 5]) = 2
+  expect biggest_place([1, 9, 5]) = 1
 end test
 
 test "smallest_place"
-  expect smallest_place([4, 9, 1]) = 3
+  expect smallest_place([4, 9, 1]) = 2
 end test
 
 test "second_biggest"

@@ -15,7 +15,7 @@ function sum_to n =
   promise result = n * (n + 1) / 2
   total = 0
   loop n
-    total += count
+    total += count + 1
   end loop
   return total
 end function
@@ -24,7 +24,7 @@ function largest nums =
   needs length(nums) > 0
   promise every nums, item <= result
   promise some nums, item = result
-  best = nums 1
+  best = nums 0
   loop nums
     if item > best
       best = item
@@ -66,12 +66,12 @@ end function
 # where x is in the list, or 0
 function where_is nums x =
   promise result >= 0 and result <= length(nums)
-  promise result = 0 or nums[result] = x
+  promise result = 0 or nums[result - 1] = x
   promise result > 0 or every(nums, item != x)
   i = 1
   loop
     loopend if i > length(nums)
-    if nums[i] = x
+    if nums[i - 1] = x
       return i
     end if
     i += 1
@@ -82,7 +82,7 @@ end function
 # looking in a sorted list by cutting it in half each time
 function search nums x =
   needs sorted nums
-  promise result = 0 or nums[result] = x
+  promise result = 0 or nums[result - 1] = x
   low = 1
   high = length(nums)
   loop
@@ -90,14 +90,14 @@ function search nums x =
     always whole(low) and whole(high)
     shrinks high - low + 1
     loopend if low > high
-    mid = floor((low + high) / 2)
+    mid = floor((low + high) / 2) - 1
     if nums[mid] = x
-      return mid
+      return mid + 1
     end if
     if nums[mid] < x
-      low = mid + 1
+      low = mid + 2
     else
-      high = mid - 1
+      high = mid
     end if
   end loop
   return 0

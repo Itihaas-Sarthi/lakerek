@@ -17,10 +17,10 @@ end function
 longest = 0
 who = 0
 loop 1000000
-  steps = steps_of(count)
+  steps = steps_of(count + 1)
   if steps > longest
     longest = steps
-    who = count
+    who = count + 1
   end if
 end loop
 print("The longest way to 1 below a million starts at {who:,}: {longest} steps")
@@ -29,17 +29,17 @@ print("The longest way to 1 below a million starts at {who:,}: {longest} steps")
 all = 0
 threes = 0
 loop 3000000
-  all += count
-  if count % 3 = 0, threes += 1
+  all += count + 1
+  if (count + 1) % 3 = 0, threes += 1
 end loop
 print("1 + 2 + 3 ... + 3 million is {all:,}, and {threes:,} of them are in the table of 3")
 
 # adds to a list, and the list stays in order
 squares = []
 loop 500000
-  if count % 1000 = 0, add count * count to squares
+  if (count + 1) % 1000 = 0, add (count + 1) * (count + 1) to squares
 end loop
-print("{length(squares)} squares, from {squares[1]:,} to {squares[-1]:,}")
+print("{length(squares)} squares, from {squares[0]:,} to {squares[-1]:,}")
 
 # this one can't be shared out: every round needs the money from the round before. It's quick anyway
 money = 1000

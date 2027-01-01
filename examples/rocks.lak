@@ -16,11 +16,11 @@ function start_again =
   score = 0
   x = 200
   rocks = []
-  loop 6, new_rock()
+  loop 6, new_rock
 end function
 
 window 400 500 "Dodge the rocks"
-start_again()
+start_again
 
 loop
   if key left, x -= 5
@@ -48,6 +48,6 @@ loop
 
   if hit
     effect "boom"
-    start_again()
+    start_again
   end if
 end loop

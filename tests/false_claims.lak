@@ -14,7 +14,7 @@ function f2 n =
   promise result = n * n / 2
   total = 0
   loop n
-    total += count
+    total += count + 1
   end loop
   return total
 end function
@@ -22,7 +22,7 @@ end function
 # an empty list has no first thing
 function f3 nums =
   promise every nums, item <= result
-  best = nums 1
+  best = nums 0
   loop nums
     if item > best
       best = item
@@ -35,7 +35,7 @@ end function
 function f4 nums =
   needs length(nums) > 0
   promise every nums, item <= result
-  best = nums 1
+  best = nums 0
   loop length(nums) - 1
     if nums[count] > best
       best = nums[count]
@@ -74,7 +74,7 @@ end function
 
 function f9 nums x =
   needs length(nums) > 0
-  promise nums[result] = x
+  promise nums[result - 1] = x
   return 1
 end function
 

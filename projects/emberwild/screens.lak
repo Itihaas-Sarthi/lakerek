@@ -36,32 +36,32 @@ function dot_of layer u v shade out =
   x = clamp(floor(u * 32), 0, 31)
   y = clamp(floor(v * 32), 0, 31)
   i = layer * 4096 + (y * 32 + x) * 4
+  add art_all[i] * shade to out
   add art_all[i + 1] * shade to out
   add art_all[i + 2] * shade to out
-  add art_all[i + 3] * shade to out
-  add art_all[i + 4] to out
+  add art_all[i + 3] to out
 end function
 function block_icon id =
   out = [0]
   out = []
   low = 0
-  if b_shape[id + 1] = 7, low = 9
-  if b_shape[id + 1] = 6, low = 4
+  if b_shape[id] = 7, low = 9
+  if b_shape[id] = 6, low = 4
   loop 2304
-    px2 = (count - 1) % 48
-    py2 = floor((count - 1) / 48)
+    px2 = count % 48
+    py2 = floor(count / 48)
     x = (px2 - 23.5) / 22
     y = (py2 - 12 - low) / 11
     if abs(x) + abs(y) <= 1
-      dot_of(b_top[id + 1], (x + y + 1) / 2, (y - x + 1) / 2, 1.08, out)
+      dot_of(b_top[id], (x + y + 1) / 2, (y - x + 1) / 2, 1.08, out)
     else
       edge = 12 + low + 11 * (1 - abs(x))
       v = (py2 - edge) / 22
       if abs(x) <= 1 and v >= 0 and v <= 1 - low / 22 and py2 > 11 + low
         if x < 0
-          dot_of(b_side[id + 1], x + 1, v, 0.80, out)
+          dot_of(b_side[id], x + 1, v, 0.80, out)
         else
-          dot_of(b_side[id + 1], x, v, 0.60, out)
+          dot_of(b_side[id], x, v, 0.60, out)
         end if
       else
         loop 4
@@ -72,16 +72,16 @@ function block_icon id =
   end loop
   return sprite(out, 48, 48)
 end function
-function flat_icon layer = sprite(part(art_all, layer * 4096 + 1, layer * 4096 + 4096), 32, 32)
+function flat_icon layer = sprite(part(art_all, layer * 4096, layer * 4096 + 4096), 32, 32)
 function make_icons =
   icon_of = fill(200, 0)
   loop length(b_name) - 1
-    id = count
-    if length(b_name[id + 1]) > 0
-      if b_shape[id + 1] = 2
-        icon_of[id] = flat_icon(b_side[id + 1])
+    id = count + 1
+    if length(b_name[id]) > 0
+      if b_shape[id] = 2
+        icon_of[id - 1] = flat_icon(b_side[id])
       else
-        icon_of[id] = block_icon(id)
+        icon_of[id - 1] = block_icon(id)
       end if
     end if
   end loop
@@ -146,7 +146,7 @@ function draw_slot x y s id n wear on =
   if on, fillc = "#5a4058"
   roundbox(x, y, s, s, 9, fillc)
   if id > 0
-    if icon_of[id] > 0, stamp(icon_of[id], x + s * 0.12, y + s * 0.12, s * 0.76, s * 0.76)
+    if icon_of[id - 1] > 0, stamp(icon_of[id - 1], x + s * 0.12, y + s * 0.12, s * 0.76, s * 0.76)
     if n > 1
       letters_from("right")
       words(x + s - 4, y + s - 19, 15, text(n), "#1c1018")
@@ -169,79 +169,79 @@ function slot_touch s i x y size takes =
   ns = s.ns
   wears = s.wears
   hot = over(x, y, size, size)
-  draw_slot(x, y, size, ids[i], ns[i], wears[i], hot)
+  draw_slot(x, y, size, ids[i - 1], ns[i - 1], wears[i - 1], hot)
   if not hot, return
-  if ids[i] > 0 and hand_id = 0, tip_text = thing_name(ids[i])
+  if ids[i - 1] > 0 and hand_id = 0, tip_text = thing_name(ids[i - 1])
   if tapped("click")
     sound_me(snd_click, 0.35, 1.3)
-    if pressed("shift") and ids[i] > 0
+    if pressed("shift") and ids[i - 1] > 0
       # straight to the other side
       left = 0
       if s = bag
         if screen = "trunk"
-          left = store_add(screen_store, ids[i], ns[i], wears[i], 1, 27)
+          left = store_add(screen_store, ids[i - 1], ns[i - 1], wears[i - 1], 1, 27)
         else if screen = "kiln"
-          left = ns[i]
-          if kiln_makes(ids[i]) > 0 and burns_for(ids[i]) = 0
-            left = store_add(screen_store, ids[i], ns[i], wears[i], 1, 1)
-          else if burns_for(ids[i]) > 0
-            left = store_add(screen_store, ids[i], ns[i], wears[i], 2, 2)
+          left = ns[i - 1]
+          if kiln_makes(ids[i - 1]) > 0 and burns_for(ids[i - 1]) = 0
+            left = store_add(screen_store, ids[i - 1], ns[i - 1], wears[i - 1], 1, 1)
+          else if burns_for(ids[i - 1]) > 0
+            left = store_add(screen_store, ids[i - 1], ns[i - 1], wears[i - 1], 2, 2)
           end if
         else if i < 10
-          left = store_add(bag, ids[i], ns[i], wears[i], 10, 36)
+          left = store_add(bag, ids[i - 1], ns[i - 1], wears[i - 1], 10, 36)
         else
-          left = store_add(bag, ids[i], ns[i], wears[i], 1, 9)
+          left = store_add(bag, ids[i - 1], ns[i - 1], wears[i - 1], 1, 9)
         end if
       else
-        left = bag_add(ids[i], ns[i], wears[i])
+        left = bag_add(ids[i - 1], ns[i - 1], wears[i - 1])
       end if
-      ns[i] = left
-      if left = 0, ids[i] = 0
-      if left = 0, wears[i] = 0
+      ns[i - 1] = left
+      if left = 0, ids[i - 1] = 0
+      if left = 0, wears[i - 1] = 0
       return
     end if
-    if hand_id > 0 and not takes and ids[i] != hand_id, return
-    if hand_id > 0 and ids[i] = hand_id and stack_most(hand_id) > 1
+    if hand_id > 0 and not takes and ids[i - 1] != hand_id, return
+    if hand_id > 0 and ids[i - 1] = hand_id and stack_most(hand_id) > 1
       if takes
-        k = min(hand_n, stack_most(hand_id) - ns[i])
-        ns[i] = ns[i] + k
+        k = min(hand_n, stack_most(hand_id) - ns[i - 1])
+        ns[i - 1] = ns[i - 1] + k
         hand_n -= k
       else
-        k = min(ns[i], stack_most(hand_id) - hand_n)
-        ns[i] = ns[i] - k
+        k = min(ns[i - 1], stack_most(hand_id) - hand_n)
+        ns[i - 1] = ns[i - 1] - k
         hand_n += k
-        if ns[i] = 0, ids[i] = 0
+        if ns[i - 1] = 0, ids[i - 1] = 0
       end if
       if hand_n = 0, hand_id = 0
       return
     end if
-    a = ids[i]
-    b = ns[i]
-    c = wears[i]
-    ids[i] = hand_id
-    ns[i] = hand_n
-    wears[i] = hand_wear
+    a = ids[i - 1]
+    b = ns[i - 1]
+    c = wears[i - 1]
+    ids[i - 1] = hand_id
+    ns[i - 1] = hand_n
+    wears[i - 1] = hand_wear
     hand_id = a
     hand_n = b
     hand_wear = c
   else if tapped("rightclick")
     sound_me(snd_click, 0.35, 1.5)
     if hand_id = 0
-      if ids[i] > 0
-        k = ceiling(ns[i] / 2)
-        hand_id = ids[i]
+      if ids[i - 1] > 0
+        k = ceiling(ns[i - 1] / 2)
+        hand_id = ids[i - 1]
         hand_n = k
-        hand_wear = wears[i]
-        ns[i] = ns[i] - k
-        if ns[i] = 0
-          ids[i] = 0
-          wears[i] = 0
+        hand_wear = wears[i - 1]
+        ns[i - 1] = ns[i - 1] - k
+        if ns[i - 1] = 0
+          ids[i - 1] = 0
+          wears[i - 1] = 0
         end if
       end if
-    else if takes and (ids[i] = 0 or (ids[i] = hand_id and ns[i] < stack_most(hand_id)))
-      ids[i] = hand_id
-      ns[i] = ns[i] + 1
-      wears[i] = hand_wear
+    else if takes and (ids[i - 1] = 0 or (ids[i - 1] = hand_id and ns[i - 1] < stack_most(hand_id)))
+      ids[i - 1] = hand_id
+      ns[i - 1] = ns[i - 1] + 1
+      wears[i - 1] = hand_wear
       hand_n -= 1
       if hand_n = 0, hand_id = 0
     end if
@@ -290,13 +290,13 @@ function draw_play =
   ns = bag.ns
   wears = bag.wears
   loop 9
-    x = left + (count - 1) * (s + 6)
+    x = left + count * (s + 6)
     y = top
-    if count = slot_now
+    if count + 1 = slot_now
       y = top - 7
       roundbox(x - 3, y - 3, s + 6, s + 6, 12, ember)
     end if
-    draw_slot(x, y, s, ids[count], ns[count], wears[count], count = slot_now)
+    draw_slot(x, y, s, ids[count], ns[count], wears[count], count + 1 = slot_now)
   end loop
   if name_time > 0 and held_id() > 0
     see_through(min(1, name_time))
@@ -353,22 +353,22 @@ days = 0
 function bag_panel x y s =
   words(x, y - 32, 18, "Bag", ink)
   loop 27
-    i = count + 9
-    slot_touch(bag, i, x + (count - 1) % 9 * (s + 5), y + floor((count - 1) / 9) * (s + 5), s, yes)
+    i = count + 10
+    slot_touch(bag, i, x + count % 9 * (s + 5), y + floor(count / 9) * (s + 5), s, yes)
   end loop
   loop 9
-    slot_touch(bag, count, x + (count - 1) * (s + 5), y + 3 * (s + 5) + 14, s, yes)
+    slot_touch(bag, count + 1, x + count * (s + 5), y + 3 * (s + 5) + 14, s, yes)
   end loop
 end function
 function need_words r =
   out = ""
-  loop split(rc_need[r], " ")
+  loop split(rc_need[r - 1], " ")
     two = split(item, ":")
-    id = number(two[1])
+    id = number(two[0])
     name = "planks (any)"
     if id < 1000, name = thing_name(id)
     if length(out) > 0, out = out + ",  "
-    out = out + two[2] + " " + name + " (you have " + bag_count(id) + ")"
+    out = out + two[1] + " " + name + " (you have " + bag_count(id) + ")"
   end loop
   return out
 end function
@@ -383,20 +383,20 @@ function recipe_panel x y s bench =
       px2 = x + k % 6 * (s + 5)
       py2 = y + floor(k / 6) * (s + 5)
       k += 1
-      fine = can_make(r, bench)
+      fine = can_make(r + 1, bench)
       hot = over(px2, py2, s, s)
       if not fine, see_through(0.38)
       draw_slot(px2, py2, s, rc_out[r], rc_n[r], 0, hot)
       see_through(1)
       if hot
         tip_text = thing_name(rc_out[r])
-        tip_more = need_words(r)
+        tip_more = need_words(r + 1)
         if tapped("click") and fine
           many = 1
           if pressed("shift"), many = 16
           loop many
-            if can_make(r, bench)
-              make_recipe(r)
+            if can_make(r + 1, bench)
+              make_recipe(r + 1)
               left = bag_add(rc_out[r], rc_n[r], 0)
               if left > 0, drop_thing(me_x, me_y + 1.4, me_z, rc_out[r], left, 0)
             end if
@@ -411,10 +411,10 @@ function every_thing_panel x y s =
   words(x, y - 32, 18, "Everything", ink)
   k = 0
   loop 199
-    id = count
+    id = count + 1
     good = no
-    if id < 100 and id < length(b_name), good = length(b_name[id + 1]) > 0 and b_shape[id + 1] != 3 and id != 7 and id != 47 and not (id > 41 and id < 46) and id != 37
-    if id > 100 and id - 99 <= length(i_name), good = length(i_name[id - 99]) > 0
+    if id < 100 and id < length(b_name), good = length(b_name[id]) > 0 and b_shape[id] != 3 and id != 7 and id != 47 and not (id > 41 and id < 46) and id != 37
+    if id > 100 and id - 99 <= length(i_name), good = length(i_name[id - 100]) > 0
     if good
       px2 = x + k % 11 * (s + 4)
       py2 = y + floor(k / 11) * (s + 4)
@@ -472,11 +472,11 @@ function draw_bag =
   else
     words(x + 26, by - 32, 18, "Trunk", ink)
     loop 27
-      slot_touch(screen_store, count, x + 26 + (count - 1) % 6 * (s + 5), by + floor((count - 1) / 6) * (s + 5), s, yes)
+      slot_touch(screen_store, count + 1, x + 26 + count % 6 * (s + 5), by + floor(count / 6) * (s + 5), s, yes)
     end loop
   end if
   if hand_id > 0
-    if icon_of[hand_id] > 0, stamp(icon_of[hand_id], mousex() - 18, mousey() - 18, 38, 38)
+    if icon_of[hand_id - 1] > 0, stamp(icon_of[hand_id - 1], mousex() - 18, mousey() - 18, 38, 38)
     if hand_n > 1, words(mousex() + 8, mousey() + 6, 15, text(hand_n), ink)
     # let go outside the panel to throw it
     if tapped("click") and not over(x, y, w * k, h)
@@ -507,7 +507,7 @@ function show_tip =
   tip_more = ""
 end function
 function throw_thing id n wear =
-  add drop(me_x + eng_ahead[1] * 0.4, me_y + 1.35, me_z + eng_ahead[3] * 0.4, eng_ahead[1] * 6, eng_ahead[2] * 6 + 2, eng_ahead[3] * 6, id, n, wear, -0.6) to drops
+  add drop(me_x + eng_ahead[0] * 0.4, me_y + 1.35, me_z + eng_ahead[2] * 0.4, eng_ahead[0] * 6, eng_ahead[1] * 6 + 2, eng_ahead[2] * 6, id, n, wear, -0.6) to drops
 end function
 
 # ---- menus ----
@@ -522,7 +522,7 @@ function typing_box x y w which label value most =
   if input_which = which
     if tapped("backspace") and length(value) > 0
       if length(value) = 1, return ""
-      return part(value, 1, length(value) - 1)
+      return part(value, 0, length(value) - 1)
     end if
     if length(typed()) > 0 and length(value) < most, return value + typed()
   end if
@@ -594,8 +594,8 @@ function draw_help =
   rows = ["W A S D", "Mouse", "Space", "Double tap W", "Shift", "Left click", "Right click", "1 to 9, wheel", "E", "Q", "T", "F", "Escape"]
   what = ["walk", "look around", "jump, swim up", "run", "sneak, so you don't fall off edges", "hold to dig, tap to hit", "place, use, open, hold to eat", "choose what to hold", "your bag, and making things", "throw what you're holding", "talk, when you play together", "show the numbers", "pause"]
   loop rows
-    words(mid - 260, y + 46 + count * 27, 16, item, ember2)
-    words(mid - 90, y + 46 + count * 27, 16, what[count], ink)
+    words(mid - 260, y + count * 27 + 73, 16, item, ember2)
+    words(mid - 90, y + count * 27 + 73, 16, what[count], ink)
   end loop
   words(mid - 260, y + 430, 15, "Chop a tree first. Hollows come at night, but they fear warm light,", soft)
   words(mid - 260, y + 451, 15, "so make lanterns from charstone and sticks.", soft)
@@ -641,24 +641,24 @@ function draw_worlds =
       colour = panel
       if hot, colour = panel2
       roundbox(mid - 280, y, 460, 62, 14, colour)
-      words(mid - 258, y + 10, 20, bits[2], ink)
+      words(mid - 258, y + 10, 20, bits[1], ink)
       kind = "Survive"
-      if bits[4] = "true", kind = "Build freely"
-      words(mid - 258, y + 36, 14, kind + ",  day " + bits[5], soft)
+      if bits[3] = "true", kind = "Build freely"
+      words(mid - 258, y + 36, 14, kind + ",  day " + bits[4], soft)
       if hot and tapped("click")
         sound_me(snd_click, 0.6, 1)
-        load_world(number(bits[1]))
+        load_world(number(bits[0]))
         return
       end if
       ask_now = "Delete"
-      if delete_sure = number(bits[1]), ask_now = "Sure?"
+      if delete_sure = number(bits[0]), ask_now = "Sure?"
       if button_at(mid + 190, y, 90, 62, ask_now, no)
-        if delete_sure = number(bits[1])
-          delete_world(number(bits[1]))
+        if delete_sure = number(bits[0])
+          delete_world(number(bits[0]))
           delete_sure = 0
           return
         else
-          delete_sure = number(bits[1])
+          delete_sure = number(bits[0])
         end if
       end if
       y += 72

@@ -48,7 +48,7 @@ test "text"
   expect "{name} is {10 + 6}" = "Sam is 16"
   expect length("hello") = 5
   expect text(5) = "5"
-  expect part("lakerek", 1, 4) = "lake"
+  expect part("lakerek", 0, 4) = "lake"
   expect replace("a-b-c", "-", "+") = "a+b+c"
   expect join(split("a b c", " "), ",") = "a,b,c"
   expect isnumber("12")
@@ -59,14 +59,14 @@ test "lists"
   nums = list(5, 3, 9)
   add 1 to nums
   expect length(nums) = 4
-  expect nums 1 = 5
+  expect nums 0 = 5
   sort(nums)
-  expect nums 1 = 1
+  expect nums 0 = 1
   reverse(nums)
-  expect nums 1 = 9
+  expect nums 0 = 9
   remove 9 from nums
   expect length(nums) = 3
-  expect part(list(1, 2, 3, 4), 2, 3) = list(2, 3)
+  expect part(list(1, 2, 3, 4), 1, 3) = list(2, 3)
   sum = 0
   loop nums
     sum = sum + item
@@ -86,8 +86,8 @@ end test
 
 test "dictionaries"
   ages = dictionary("Sam", 16, "Alex", 15)
-  ages "Jo" = 17
-  expect ages "Jo" = 17
+  ages"Jo" = 17
+  expect ages"Jo" = 17
   expect ages has "Sam"
   expect not (ages has "Bob")
   expect length(keys(ages)) = 3
@@ -117,7 +117,7 @@ end test
 test "loops"
   n = 0
   loop 5
-    n = n + count
+    n = n + count + 1
   end loop
   expect n = 15
   m = 0

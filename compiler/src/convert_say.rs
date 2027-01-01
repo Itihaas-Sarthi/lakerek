@@ -440,15 +440,15 @@ impl W {
     }
 
     // ---- places in lists and dictionaries ----
-    pub fn index(&mut self, _a: &X, i: &X) -> Rr<String> {
-        if let Some(k) = whole(i) { return Ok(if k < 0 { k.to_string() } else { (k + 1).to_string() }) }
-        if let X::Un("-", k) = i { let c = self.x(k)?; return Ok(format!("0 - {}", hug(&c, 6))) }
+    pub fn index(&mut self, a: &X, i: &X) -> Rr<String> {
+        if let Some(k) = whole(i) { return Ok(k.to_string()) }
+        if let X::Un("-", k) = i { let (l, c) = (self.x(a)?, self.x(k)?); return Ok(format!("length({}) - {}", l.0, hug(&c, 6))) }
         // items[len(items) - 1]
-        if let X::Bin(o, l, k) = i { if o == "-" && whole(k) == Some(1) && self.is_length(l, _a) { return Ok("-1".into()) } }
+        if let X::Bin(o, l, k) = i { if o == "-" && whole(k) == Some(1) && self.is_length(l, a) { return Ok("-1".into()) } }
         let t = self.ty(i);
         if t == T::Text { return no("a list with a text as the place") }
         if !matches!(t, T::Int | T::Unk) && !self.js { return no("a place that may not be a whole number") }
-        self.plus(i, 1)
+        self.plus(i, 0)
     }
     fn is_length(&self, e: &X, a: &X) -> bool {
         match e {
@@ -734,16 +734,21 @@ impl W {
             Some(-1) if f.is_none() && t.is_none() => return Ok(one(if ty == T::Text { format!("backwards({})", c.0) } else { format!("flipped({})", c.0) })),
             Some(k) if k > 1 && matches!(ty, T::List(_)) && f.map_or(true, |f| whole(f).map_or(false, |f| f >= 0)) && t.is_none() => {
                 let f = f.and_then(whole).unwrap_or(0);
-                let from = if f == 0 { c.0.clone() } else { format!("{}[{} to end]", l, f + 1) };
-                return Ok(one(format!("only({}, count % {} = 1)", from, k)));
+                let from = if f == 0 { c.0.clone() } else { format!("{}[{} to end]", l, f) };
+                return Ok(one(format!("only({}, count % {} = 0)", from, k)));
             }
             _ => return no("a part of a list with steps"),
         }
         if f.is_none() && t.is_none() { return Ok(if ty == T::Text { c } else { one(format!("copy({})", c.0)) }) }
-        let from = match f { None => "1".to_string(), Some(f) => match whole(f) { Some(k) if k < 0 => k.to_string(), _ => { if let X::Un("-", k) = f { let c = self.x(k)?; format!("0 - {}", hug(&c, 6)) } else { self.plus(f, 1)? } } } };
-        let to = match t { None => "end".to_string(), Some(t) => match whole(t) { Some(k) if k < 0 => (k - 1).to_string(), _ => { if let X::Un("-", _) = t { return no("a part that stops at a place counted from the end") } self.plus(t, 0)? } } };
-        for x in [f, t].into_iter().flatten() { if whole(x).is_none() && !self.low(x) && matches!(x, X::Bin(o, ..) if o == "-") { self.worth("if a place here can go under 0, check this line") } }
+        let from = match f { None => "0".to_string(), Some(f) => match whole(f) { Some(k) if k < 0 => k.to_string(), _ => { if let X::Un("-", k) = f { let c = self.x(k)?; format!("length({}) - {}", l, hug(&c, 6)) } else { self.plus(f, 0)? } } } };
+        // names[1:3]  is  part(names, 1, 3) : both stop just before the last number
+        if let (Some(t), false) = (t, from.starts_with('-')) { if whole(t).map_or(!matches!(t, X::Un("-", _)), |k| k >= 0) { let to = self.plus(t, 0)?; self.under_zero(f, Some(t)); return Ok(one(format!("part({}, {}, {})", l, from, to))) } }
+        let to = match t { None => "end".to_string(), Some(t) => match whole(t) { Some(k) if k < 0 => (k - 1).to_string(), _ => { if let X::Un("-", _) = t { return no("a part that stops at a place counted from the end") } self.plus(t, -1)? } } };
+        self.under_zero(f, t);
         Ok(one(format!("{}[{} to {}]", l, from, to)))
+    }
+    fn under_zero(&mut self, f: Option<&X>, t: Option<&X>) {
+        for x in [f, t].into_iter().flatten() { if whole(x).is_none() && !self.low(x) && matches!(x, X::Bin(o, ..) if o == "-") { self.worth("if a place here can go under 0, check this line") } }
     }
     fn compare(&mut self, v: &[X], o: &[String]) -> Rr<C> {
         if v.len() > 2 {
@@ -988,7 +993,7 @@ impl W {
                             let mut n = 0;
                             for e in all { look_x(e, &mut |x| match x { X::Var(m) if m == i => n += 1, X::At(_, k) if uses(k, i) => places += 1, _ => {} }) }
                             if let (Some(s), false) = (start, filter) {
-                                if s == 1 || n == 0 || places * 2 > n { let c = self.plus(&z, -s)?; self.over.push(it(i, int, "count", s - 1, low)); return Ok(c) }
+                                if s == 0 || n == 0 || places * 2 > n { let c = self.plus(&z, -s)?; self.over.push(it(i, int, "count", s, low)); return Ok(c) }
                             }
                             let c = self.numbers(a)?;
                             self.over.push(it(i, int, "item", 0, low));
@@ -1001,7 +1006,7 @@ impl W {
                             let lt = self.ty(&a[0].1);
                             let c = if lt == T::Text { format!("letters_of({})", c) } else { c };
                             let et = self.elem(&lt);
-                            self.over.push(it(i, int, "count", s - 1, true));
+                            self.over.push(it(i, int, "count", s, true));
                             self.over.push(it(x, et, "item", 0, low));
                             return Ok(c);
                         }
@@ -1059,7 +1064,7 @@ impl W {
             if k == -1 { let (x, z) = (self.plus(&z, 1)?, self.plus(&x, 0)?); return Ok(format!("flipped(numbers_between({}, {}))", x, z)) }
             if k < 1 { return no("a list of numbers that goes down in steps") }
             let (x, z) = (self.plus(&x, 0)?, self.plus(&z, -1)?);
-            return Ok(if k == 1 { format!("numbers_between({}, {})", x, z) } else { format!("only(numbers_between({}, {}), count % {} = 1)", x, z, k) });
+            return Ok(if k == 1 { format!("numbers_between({}, {})", x, z) } else { format!("only(numbers_between({}, {}), count % {} = 0)", x, z, k) });
         }
         let (x, z) = (self.plus(&x, 0)?, self.plus(&z, -1)?);
         Ok(format!("numbers_between({}, {})", x, z))
@@ -1608,8 +1613,8 @@ impl W {
                 let c = self.x(&arg(0)?)?;
                 Ok(one(format!("{}({}, {})", w, l.0, c.0)))
             }
-            (T::Text, "find" | "indexOf" | "index") if a.len() == 1 => { let c = self.x(&arg(0)?)?; if m == "index" { self.worth("Python stops with a problem when it isn't there") } Ok((format!("find({}, {}) - 1", l.0, c.0), 5)) }
-            (T::List(_), "index" | "indexOf") if a.len() == 1 => { let c = self.x(&arg(0)?)?; if m == "index" { self.worth("Python stops with a problem when it isn't there") } Ok((format!("find({}, {}) - 1", l.0, c.0), 5)) }
+            (T::Text, "find" | "indexOf" | "index") if a.len() == 1 => { let c = self.x(&arg(0)?)?; if m == "index" { self.worth("Python stops with a problem when it isn't there") } Ok(one(format!("find({}, {})", l.0, c.0))) }
+            (T::List(_), "index" | "indexOf") if a.len() == 1 => { let c = self.x(&arg(0)?)?; if m == "index" { self.worth("Python stops with a problem when it isn't there") } Ok(one(format!("find({}, {})", l.0, c.0))) }
             (T::Text, "count") if a.len() == 1 => { let c = self.x(&arg(0)?)?; Ok((format!("length(split({}, {})) - 1", l.0, c.0), 5)) }
             (T::List(_), "count") => { let c = self.x(&arg(0)?)?; if c.0.contains("item") { return no("a list made inside another one") } Ok(one(format!("count({}, item = {})", l.0, hug(&c, 5)))) }
             (T::Text, "isdigit" | "isnumeric" | "isdecimal") if matches!(o, X::Var(n) if self.chars.contains(n)) => Ok((format!("{} in \"0123456789\"", hug(&l, 5)), 4)),
@@ -1627,8 +1632,8 @@ impl W {
                 match m { "center" if a.len() == 1 => Ok(one(format!("middle({}, {})", l.0, n.0))), "center" => no("words in the middle with other letters around them"), "ljust" | "padEnd" => Ok(one(format!("right_pad({}, {}, {})", l.0, n.0, with))), _ => Ok(one(format!("left_pad({}, {}, {})", l.0, n.0, with))) }
             }
             (T::Text, "repeat") => { let n = self.x(&arg(0)?)?; Ok((format!("{} * {}", hug(&l, 6), hug(&n, 7)), 6)) }
-            (T::Text, "charAt") => { let i = self.plus(&arg(0)?, 1)?; Ok(one(format!("{}[{}]", h, i))) }
-            (T::Text, "charCodeAt" | "codePointAt") => { let i = match a.first() { Some(x) => self.plus(&x.1, 1)?, None => "1".into() }; Ok(one(format!("code({}[{}])", h, i))) }
+            (T::Text, "charAt") => { let i = self.plus(&arg(0)?, 0)?; Ok(one(format!("{}[{}]", h, i))) }
+            (T::Text, "charCodeAt" | "codePointAt") => { let i = match a.first() { Some(x) => self.plus(&x.1, 0)?, None => "0".into() }; Ok(one(format!("code({}[{}])", h, i))) }
             (T::Text, "concat") => { let e = X::Bin("+".into(), b(o.clone()), b(arg(0)?)); self.x(&e) }
             (T::Text | T::List(_), "slice") | (T::Text, "substring") => { let (f, t) = (a.first().map(|x| x.1.clone()), a.get(1).map(|x| x.1.clone())); let f = if f.as_ref().and_then(whole) == Some(0) { None } else { f }; if m == "substring" && f.as_ref().and_then(whole).map_or(false, |k| k < 0) { return no("`substring` with a number under 0") } self.cut(o, f.as_ref(), t.as_ref(), None) }
             (T::Text | T::List(_) | T::Set(_) | T::Unk, "includes" | "has") => self.compare_in(&arg(0)?, o),
@@ -1641,14 +1646,14 @@ impl W {
             (_, "map" | "filter") if self.js => { let e = X::Call(b(X::Dot(b(o.clone()), m.to_string())), a.to_vec()); let x = self.as_each(&e); if matches!(x, X::Each(..)) { self.x(&x) } else { let _ = self.small(&arg(0)?, 1)?; no(format!("this way of using `{}`", m)) } }
             (T::List(_), "some" | "every") => { let (c, y) = self.over_list(o, &arg(0)?, true)?; Ok(one(format!("{}({}, {})", m, c, y.0))) }
             (T::List(e), "find") => { let (c, y) = self.over_list(o, &arg(0)?, true)?; match &**e { T::Obj(_) => Ok(one(format!("first_where({}, {}, nothing)", c, y.0))), T::Text => { self.worth("when nothing is found, this gives an empty text"); Ok(one(format!("first_where({}, {}, \"\")", c, y.0))) } _ => no("`find` that may find nothing, in a list whose things have no class of their own") } }
-            (T::List(_), "findIndex") => { let (c, y) = self.over_list(o, &arg(0)?, true)?; Ok((format!("place_where({}, {}) - 1", c, y.0), 5)) }
+            (T::List(_), "findIndex") => { let (c, y) = self.over_list(o, &arg(0)?, true)?; Ok(one(format!("place_where({}, {})", c, y.0))) }
             (T::List(_), "reduce") => self.reduce(o, a),
             (T::List(_), "copy") => Ok(one(format!("copy({})", l.0))),
             (T::Dict(..), "copy") => Ok(one(format!("copy({})", l.0))),
             (T::List(_), "concat") => { let c = self.x(&arg(0)?)?; if !matches!(self.ty(&arg(0)?), T::List(_)) { return no("`concat` with something that isn't a list") } Ok((format!("{} + {}", hug(&l, 5), hug(&c, 6)), 5)) }
             (T::List(_), "pop") if a.is_empty() => Ok(one(format!("pop({})", l.0))),
             (T::List(_), "pop") => { let i = self.index(o, &arg(0)?)?; Ok(one(format!("take({}, {})", l.0, i))) }
-            (T::List(_), "shift" | "popleft") => Ok(one(format!("take({}, 1)", l.0))),
+            (T::List(_), "shift" | "popleft") => Ok(one(format!("take({}, 0)", l.0))),
             (T::List(_), "toReversed") => { let c = self.x(o)?; Ok(one(format!("flipped({})", c.0))) }
             (T::List(_), "reverse") => match self.fresh(o) { Some(x) => { let c = self.list_of(&x)?; Ok(one(format!("flipped({})", c.0))) } None => no("a list that's turned around in the middle of a line") },
             (T::List(_), "sort" | "toSorted") if self.js => {
@@ -1859,7 +1864,7 @@ impl W {
             (T::Set(_), "discard" | "delete" | "remove") => { let c = self.x(&arg(0)?)?; self.put(format!("remove {} from {}", c.0, l.0)) }
             (T::List(_), "remove") => { let c = self.x(&arg(0)?)?; self.put(format!("remove {} from {}", c.0, l.0)) }
             (T::List(_), "insert") => { let i = self.index(o, &arg(0)?)?; let c = self.want(&arg(1)?, &elem)?; self.put(format!("insert({}, {}, {})", l.0, i, c.0)) }
-            (T::List(_), "unshift" | "appendleft") => { let c = self.want(&arg(0)?, &elem)?; self.put(format!("insert({}, 1, {})", l.0, c.0)) }
+            (T::List(_), "unshift" | "appendleft") => { let c = self.want(&arg(0)?, &elem)?; self.put(format!("insert({}, 0, {})", l.0, c.0)) }
             (T::List(_), "extend") => { let x = arg(0)?; let c = self.list_code(&x)?; let i = self.new_name("one"); self.put(format!("loop {i} in {c}, add {i} to {}", l.0)) }
             (T::List(_), "splice") => match (a.len(), a.get(1).and_then(|x| whole(&x.1))) { (2, Some(1)) => { let i = self.index(o, &arg(0)?)?; self.put(format!("take({}, {})", l.0, i)) } (3, Some(0)) => { let i = self.index(o, &arg(0)?)?; let c = self.want(&arg(2)?, &elem)?; self.put(format!("insert({}, {}, {})", l.0, i, c.0)) } _ => return no("`splice` that takes out or puts in more than one") },
             (T::List(_), "clear") => { let front = self.name_front(o); self.put(format!("{}{} = []", front, l.0)); if !matches!(**o, X::Dot(..)) { self.worth("this makes a new empty list. If another name holds the same list, that one keeps its things") } }

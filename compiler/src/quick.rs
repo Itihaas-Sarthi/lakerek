@@ -728,7 +728,7 @@ fn share(b: &str, kind: &dyn Fn(&str) -> Option<String>, known: &dyn Fn(&str) ->
         let head_end = b[p..].find(" {").map_or(p, |x| p + x);
         let head = &b[p..head_end];
         let parsed = (|| {
-            let (v, r) = head.strip_prefix("for ")?.split_once(" in 1..")?;
+            let (v, r) = head.strip_prefix("for ")?.split_once(" in 0..")?;
             let open = head_end + 2;
             let z = closes(b.as_bytes(), open);
             if z >= b.len() { return None; }
@@ -769,9 +769,9 @@ fn counted(b: &str, p: usize, kind: &dyn Fn(&str) -> Option<String>, known: &dyn
     let body = &body[..last];
     let set = |w: &str| words(body).iter().any(|(a, e)| &body[*a..*e] == w && (body[*e..].starts_with(" = ") || body[..*a].ends_with("&mut ")));
     if set(n) || !words(top).iter().all(|(a, e)| { let w = &top[*a..*e]; w.ends_with("f64") || w.chars().all(|c| c.is_ascii_digit()) || (w.starts_with("l_") || w.starts_with("g.v_")) && !set(w) && kind(w).as_deref() == Some("f64") }) || top.contains('"') || calls_in(top).len() > 0 { return None; }
-    let body = format!("{n} = a0_ + (i0_ as f64 - 1.0) * {step};\n{body}");
+    let body = format!("{n} = a0_ + i0_ as f64 * {step};\n{body}");
     let how = plan(&body, kind, known, alone, &b[z..])?;
-    let made = shared_loop("i0_", "t0_ + 1", "", &body, &how, kind);
+    let made = shared_loop("i0_", "t0_", "", &body, &how, kind);
     Some((format!("{{ let a0_ = {n}; let t0_ = rounds({n}, {top}, {step}, {past});\n{made}\n{n} = a0_ + t0_ as f64 * {step}; }}"), z + 1))
 }
 fn shared_loop(v: &str, range: &str, start: &str, body: &str, how: &Plan, kind: &dyn Fn(&str) -> Option<String>) -> String {

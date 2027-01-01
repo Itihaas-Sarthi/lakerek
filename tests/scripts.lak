@@ -1,0 +1,56 @@
+# Lakerek as the glue between other programs: run one, ask a server, and carry on when it goes wrong.
+
+function no_lines t = if replace(t, "-", "") = "ab" then "yes" else part(t, 0, 2)
+test "a one-line function with a choice and commas"
+  expect no_lines("a-b") = "yes"
+  expect no_lines("xyz") = "xy"
+end test
+test "another program"
+  expect trim(try_command("echo hello")) = "hello"
+  expect command_worked()
+  expect command_mistake() = ""
+  # what it prints before it fails is still there
+  t = try_command("echo first&& exit 3")
+  expect trim(t) = "first"
+  expect not command_worked()
+  # the next one starts clean
+  t = try_command("echo ok")
+  expect command_worked()
+end test
+
+test "giving it something to read"
+  t = try_command("sort", "pear" + newline + "apple" + newline)
+  expect words(t) = ["apple", "pear"]
+end test
+
+test "in another folder"
+  make_folder("lw_folder_test")
+  save("lw_folder_test/inside.txt", "x")
+  look = if computer("system") = "Windows" then "dir /b" else "ls"
+  expect try_command(look, "", "lw_folder_test") has "inside.txt"
+  why = ""
+  try
+    delete_folder("lw_folder_test")
+  if it fails
+    why = problem
+  end try
+  expect why has "isn't empty"
+  delete_file("lw_folder_test/inside.txt")
+  delete_folder("lw_folder_test")
+  expect not is_folder("lw_folder_test")
+end test
+
+test "one that takes too long is stopped"
+  slow = if computer("system") = "Windows" then "ping -n 30 127.0.0.1" else "sleep 30"
+  from = seconds()
+  t = try_command(slow, "", "", 1)
+  expect not command_worked()
+  expect command_mistake() != ""
+  expect seconds() - from < 10
+end test
+
+test "a server that isn't there"
+  t = try_request("GET", "http://127.0.0.1:1/", "", dictionary("accept", "*/*"))
+  expect answer_code() = 0
+  expect answer_header("content-type") = ""
+end test

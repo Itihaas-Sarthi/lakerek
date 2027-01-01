@@ -20,7 +20,7 @@ test "the best one is the first one"
   who = 0
   all = 0
   loop 200000
-    n = count
+    n = count + 1
     s = steps_of(n)
     all = all + s
     if s > best
@@ -34,12 +34,12 @@ test "lists stay in order"
   squares = []
   names = []
   loop 300000
-    i = count
+    i = count + 1
     if i % 3 = 0, add i * i to squares
     add "n{i}" to names
   end loop
-  expect "{length(squares)} {squares[1000]} {squares[100000]}" = "100000 9000000 90000000000"
-  expect "{names[1]} {names[150001]} {length(names)}" = "n1 n150001 300000"
+  expect "{length(squares)} {squares[999]} {squares[99999]}" = "100000 9000000 90000000000"
+  expect "{names[0]} {names[150000]} {length(names)}" = "n1 n150001 300000"
 end test
 test "decimals add up in the same order"
   r = 0
@@ -51,7 +51,7 @@ end test
 test "very big numbers too"
   big = 9000000000000000
   loop 600000
-    i = count
+    i = count + 1
     big = big + i
   end loop
   expect big = 9000180000300000
@@ -61,7 +61,7 @@ test "a value set in some rounds keeps the last one"
   low = 99
   at = 0
   loop 500000
-    i = count
+    i = count + 1
     if i % 7 = 0
       last = i
     end if
@@ -88,7 +88,7 @@ test "a mistake in one round is still found"
   n = 0
   try
     loop 200000
-      i = count
+      i = count + 1
       n = n + floor(risky(i))
     end loop
   if it fails
@@ -100,7 +100,7 @@ test "a part of a loop with nothing better changes nothing"
   best = 1999.5
   who = 7
   loop 20000
-    i = count
+    i = count + 1
     v = i * 0.1
     if v >= best
       best = v
@@ -109,7 +109,7 @@ test "a part of a loop with nothing better changes nothing"
   end loop
   expect "{best} {who}" = "2000 20000"
   loop 20000
-    i = count
+    i = count + 1
     v = sqrt(i)
     if v >= best
       best = v
@@ -118,7 +118,7 @@ test "a part of a loop with nothing better changes nothing"
   end loop
   expect "{best} {who}" = "2000 20000"
   loop 200000
-    i = count
+    i = count + 1
     v = i % 2001
     if v >= best
       best = v

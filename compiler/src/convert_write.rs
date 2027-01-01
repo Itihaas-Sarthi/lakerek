@@ -1371,26 +1371,6 @@ impl W {
         self.close(name);
         Ok(())
     }
-
-    // ---- loops ----
-    // how often a name is a place in a list, and how often it's just a number
-    fn places(&mut self, body: &[S], name: &str) -> (usize, usize) {
-        fn near(e: &X, n: &str) -> bool { match e { X::Var(v) => v == n, X::Bin(o, a, b) => (o == "+" || o == "-") && near(a, n) && matches!(**b, X::Num(..)), _ => false } }
-        let mut all = 0;
-        let mut at: Vec<(X, bool)> = Vec::new();
-        look_all(body, &mut |x| match x {
-            X::Var(v) if v == name => all += 1,
-            X::At(a, i) if near(i, name) => at.push(((**a).clone(), true)),
-            X::Call(f, i) if i.len() == 1 && near(&i[0].1, name) && matches!(&**f, X::Dot(_, m) if m == "charAt" || m == "charCodeAt") => at.push((X::None, true)),
-            X::Cut(a, Some(i), ..) if near(i, name) => at.push(((**a).clone(), true)),
-            // i + 1  is what Lakerek counts with anyway
-            X::Bin(o, a, b) if o == "+" && is_var(a, name) && matches!(&**b, X::Num(n, _) if n == "1") => at.push((X::None, true)),
-            _ => {}
-        });
-        let mut k = 0;
-        for (a, _) in at { if !matches!(self.plain_t(&a), T::Dict(..) | T::Rec(_)) { k += 1 } }
-        (k, all - k.min(all))
-    }
     fn used_later(&self, s: &S, name: &str) -> bool {
         let f = &self.funs[self.cur].f;
         fn go(b: &[S], line: usize, name: &str) -> bool {
@@ -1503,7 +1483,6 @@ impl W {
                 self.round(s, format!("loop {} from {} to {}", code, lo, hi), first, body);
                 return Ok(());
             }
-            let (k, plain) = self.places(body, name);
             let used = uses_b(body, name) || self.used_later(s, name);
             let last = if inclusive { 0 } else { -by.signum() };
             if !used && !flip {
@@ -1513,13 +1492,11 @@ impl W {
                     return Ok(());
                 }
             }
-            let fixed = changes_name(body, name) || self.used_later(s, name);
-            let off = if k > plain && !fixed { 1 } else { 0 };
-            let (lo, hi) = (self.plus(&a, off)?, self.plus(&z, last + off)?);
+            let (lo, hi) = (self.plus(&a, 0)?, self.plus(&z, last)?);
             let (code, first) = self.loop_name(s, name, body);
             let head = if flip { format!("loop {} from {} down to {}", code, hi, lo) } else if by > 0 { format!("loop {} from {} to {}", code, lo, hi) } else { format!("loop {} from {} down to {}", code, lo, hi) };
             let head = if by.abs() > 1 { format!("{} by {}", head, by.abs()) } else { head };
-            if first.is_empty() { self.over.push(Here { name: name.clone(), t: if self.js { T::Real } else { T::Int }, code, off: -off, low }) }
+            if first.is_empty() { self.over.push(Here { name: name.clone(), t: if self.js { T::Real } else { T::Int }, code, off: 0, low }) }
             self.round(s, head, first, body);
             return Ok(());
         }
@@ -1550,7 +1527,7 @@ impl W {
                 X::Tuple(v) => { let r = self.new_name("row"); for (k, x) in v.iter().enumerate() { let X::Var(x) = x else { return no("a list of names inside another one") }; let _ = k; if let T::Tup(ts) = &et { if ts.len() != v.len() { return no("rows that aren't all as long") } } let _ = x; } let l: Rr<Vec<String>> = v.iter().map(|x| self.target(x)).collect(); first.push(format!("{} = {}", l?.join(", "), r)); r }
                 _ => return no("this way of giving names to a list"),
             };
-            if bad { let front = self.set_front(&v(i)); first.insert(0, format!("{}{} = {}", front, self.name(i), if from == 1 { icode.clone() } else { format!("{} {} {}", icode, if from > 1 { "+" } else { "-" }, (from - 1).abs()) })) } else { self.over.push(Here { name: i.clone(), t: if self.js { T::Real } else { T::Int }, code: icode.clone(), off: from - 1, low: true }) }
+            if bad { let front = self.set_front(&v(i)); first.insert(0, format!("{}{} = {}", front, self.name(i), if from == 0 { icode.clone() } else { format!("{} {} {}", icode, if from > 0 { "+" } else { "-" }, from.abs()) })) } else { self.over.push(Here { name: i.clone(), t: if self.js { T::Real } else { T::Int }, code: icode.clone(), off: from, low: true }) }
             self.round(s, format!("loop {}, {} in {}", icode, xcode, c), first, body);
             return Ok(());
         }
@@ -1561,7 +1538,7 @@ impl W {
                 let i = self.new_name("place");
                 let first: Rr<Vec<String>> = ts.iter().zip(&codes).map(|(t, c)| Ok(format!("{} = {}[{}]", self.target(t)?, c, i))).collect();
                 let many = codes[1..].iter().fold(format!("length({})", codes[0]), |a, c| format!("min({}, length({}))", a, c));
-                self.round(s, format!("loop {} from 1 to {}", i, many), first?, body);
+                self.round(s, format!("loop {} from 0 to {} - 1", i, many), first?, body);
                 return Ok(());
             }
         }
@@ -1711,7 +1688,7 @@ impl W {
                 let c = self.list_code(o)?;
                 let xn = self.name(&x);
                 self.over.push(Here { name: x.clone(), t: et, code: xn.clone(), off: 0, low: false });
-                let head = match ps.get(skip + 1) { Some(i) => { let i2 = self.name(i); self.over.push(Here { name: i.clone(), t: T::Real, code: i2.clone(), off: -1, low: true }); format!("loop {}, {} in {}", i2, xn, c) } None => format!("loop {} in {}", xn, c) };
+                let head = match ps.get(skip + 1) { Some(i) => { let i2 = self.name(i); self.over.push(Here { name: i.clone(), t: T::Real, code: i2.clone(), off: 0, low: true }); format!("loop {}, {} in {}", i2, xn, c) } None => format!("loop {} in {}", xn, c) };
                 let was = self.back.replace((xn, acc, how));
                 self.put(head);
                 let last = body.pop();

@@ -32,10 +32,10 @@ lakerek time shop.lak
 It says how long the program ran, without the time to build it. Run it a few times, because the first time is often slower. For one part of a program:
 
 ```lakerek
-began = seconds()
+began = seconds
 total = 0
 loop 5000000, total += count % 7
-print("{total} in {seconds() - began:.2f} seconds")
+print("{total} in {seconds - began:.2f} seconds")
 ```
 
 ## Loops on every core
@@ -56,10 +56,10 @@ end function
 best = 0
 who = 0
 loop 1000000
-  steps = steps_of(count)
+  steps = steps_of(count + 1)
   if steps > best
     best = steps
-    who = count
+    who = count + 1
   end if
 end loop
 print(who, best)
@@ -102,7 +102,7 @@ can't see through, like one that asks many web addresses. It's in [the README](R
 
 ## When it's too slow
 
-1. **Measure first.** Put `seconds()` around the parts. It's nearly always one of them.
+1. **Measure first.** Put `seconds` around the parts. It's nearly always one of them.
 2. **Ask the database for less.** `db_read(order, "where day = ?", day)` is much quicker than reading everything and using `only`. An index helps when the table is big.
 3. **Look for a loop inside a loop** over the same big list. A dictionary finds something at once.
 4. **Give a function kinds**, like `n as number gives number`. It's clearer too.

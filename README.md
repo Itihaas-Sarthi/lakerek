@@ -48,6 +48,24 @@ More pages: [at work](docs-companies.md), [servers](docs-servers.md), [clouds](d
 [tests and safety](docs-tests-and-safety.md), [moving to Lakerek](docs-moving-to-lakerek.md), [editors](docs-editors.md),
 [every easy word](WORDS.md), [what changed](CHANGELOG.md), [what stays the same](VERSIONS.md) and [reporting a safety problem](SECURITY.md).
 
+## New in 4.0
+
+**Counting starts at 0**, like in Python, JavaScript, Rust and nearly every other language. The first thing in a list is `names[0]`, and `count` goes
+0, 1, 2 and up. Programs written for Lakerek 3 need a small change: [what to change](CHANGELOG.md#40).
+
+```lakerek
+names = ["Sam", "Asha", "Jo"]
+print(names[0], "is first")
+loop names, print(count, item)       # 0 Sam    1 Asha    2 Jo
+```
+
+**No empty brackets.** A word that takes nothing is just the word: `today`, `seconds`, `print_page`, and your own functions too. Words that take
+something keep theirs: `print("hi")`, `int.input("how old are you? ")`. `today()` still works, and `lakerek plain my_program.lak` takes the
+empty ones out for you.
+
+Some things can be said in words: `"town" of order`, `item 0 of names`, `part of line from 0 up to 5`, `name with "-" replaced by " "`,
+`price rounded to 2` and `bigger of a and b`. `{ }` works wherever `( )` does: `{a + b} * 2`.
+
 ## New in 3.0
 
 **One line to install.** Paste it, and everything Lakerek needs comes with it, on Windows, Linux or a Mac. [Get it](#get-it)
@@ -93,7 +111,7 @@ open_database setting("DATABASE", "notes.db")
 sign_in_with "https://accounts.google.com", "my-app"
 health_pages
 when get "/notes"
-  who = signed_in()
+  who = signed_in
   return db_read(note)
 end when
 serve 8080
@@ -110,7 +128,7 @@ cloud_save "s3://my-bucket/today.txt", "all well"
 **Trust.** Say what a program may touch, make small slips count as mistakes, see how much your tests ran, and put a stand-in where the internet was.
 [Tests and safety](docs-tests-and-safety.md)
 ```lakerek
-needs lakerek 3
+needs lakerek 4
 strict rules
 allow internet
 function rupees_for dollars as number gives number = return dollars * dig_number(fetch("https://rates.example.com/usd"), "rate")
@@ -146,7 +164,7 @@ lakerek play                        # the playground: write, run and learn in yo
 lakerek play game.lak               # open your own file in it (Ctrl+S saves)
 lakerek share examples/live_chat.lak  # let phones and friends on your wifi join, with a QR code
 lakerek run examples/hello.lak      # compile + run (reruns are instant, it caches)
-lakerek run tidy.lak photos fast    # words after the file go to args()
+lakerek run tidy.lak photos fast    # words after the file go to args
 lakerek build examples/hello.lak    # makes hello.exe you can share
 lakerek web examples/hello.lak      # makes hello.html that runs in any browser
 lakerek prove examples/proven.lak   # prove the promises in a file
@@ -244,7 +262,7 @@ It also knows a lot of Python and JavaScript, so a small program from another la
 
 | you wrote | it becomes |
 |---|---|
-| `for i in range(1, 11):` &nbsp; `for (let i = 1; i <= 10; i++) {` | `loop 10`, and `count` is the number |
+| `for i in range(10):` &nbsp; `for (let i = 0; i < 10; i++) {` | `loop 10`, and `count` is the number |
 | `while x > 0:` &nbsp; `while (x > 0) {` | `loop while x > 0` |
 | `def add(a, b):` &nbsp; `function add(a, b) {` | `function add a, b =` |
 | `elif x == 5:` &nbsp; `} else if (x === 5 && !done) {` | `else if x = 5` &nbsp; `else if x = 5 and not done` |
@@ -255,7 +273,8 @@ It also knows a lot of Python and JavaScript, so a small program from another la
 | `class Dog:` with `def __init__(self, name):` | `thing Dog has name`, and its functions |
 | `break` &nbsp; `continue` &nbsp; `except:` | `loopend` &nbsp; `skip` &nbsp; `if it fails` |
 
-Lakerek counts places from 1 and those languages count from 0, so it lists the lines with `names[i]` for you to check.
+Lakerek counts from 0, like those languages do, so `names[i]` means the same thing.
+Words inside text are never changed, also when a quote mark is missing. `null` and `None` become `nothing` where a thing goes.
 
 In VS Code it's **Fix the mistakes in this Lakerek program** (Ctrl+Shift+P).
 
@@ -284,7 +303,7 @@ else
 end if
 
 loop 5                      # runs 5 times
-  print("hi", count)        # count goes 1, 2, 3, 4, 5
+  print("hi", count)        # count goes 0, 1, 2, 3, 4
 end loop
 
 loop                        # runs forever...
@@ -297,8 +316,8 @@ loop 10
   print(count)              # 1, 3, 5, 7, 9
 end loop
 
-loop 5, print(6 - count)                           # backwards: 5, 4, 3, 2, 1
-loop 4, print(count * 25)                          # in steps: 25, 50, 75, 100
+loop 5, print(5 - count)                           # backwards: 5, 4, 3, 2, 1
+loop 4, print(count * 25)                          # in steps: 0, 25, 50, 75
 
 loop friend in ["Sam", "Jo"], print("hey " + friend)
 loop while age < 25, age += 1                      # also:  loop until age = 25
@@ -394,24 +413,24 @@ In words: `x is 5`, `x is not 5`, `x isn't 5`, `x is over 5`, `x is under 5`, `x
 | `sin(x)` `cos(x)` | angles, in degrees: `sin(30)` is 0.5 |
 | `length(x)` | how many letters are in some text |
 | `wait(2)` | pauses for 2 seconds |
-| `quit()` | ends the program right here |
+| `quit` | ends the program right here |
 | `list(...)` `pick(list)` | make a list, choose a random thing from it |
-| `save(file, x)` `load(file)` | write to a file (missing folders are made for you), read it back |
-| `red(x)` ... `cyan(x)` `clear()` `beep()` `sound(hz, secs)` | colours and sounds |
+| `save(file, x)` `load(file)` | write to a file (missing folders are made for you), read it back (without the empty lines at its end) |
+| `red(x)` ... `cyan(x)` `clear` `beep` `sound(hz, secs)` | colours and sounds |
 | `split(t, ",")` `replace(t, "a", "b")` `isnumber(t)` `safe(t)` | text helpers (`safe` makes text OK to put in a web page) |
-| `append(file, t)` `readlines(file)` `now()` | add a line to a file, read all lines, the date and time |
+| `append(file, t)` `readlines(file)` `now` | add a line to a file, read all lines, the date and time |
 | `window` `circle` `box` `line` `write` `pressed` `mousex` `mousey` `click` `rightclick` | game window |
 | `camera` `cube` | 3D |
 | `listen` `visitor` `method` `posted` `reply` `reply_file` `notfound` | web server |
 | `dictionary(...)` `keys(d)` | dictionaries |
-| `part(x, 2, 4)` | a piece of text or a list, from the 2nd to the 4th |
+| `part(x, 1, 4)` | a piece of text or a list, from place 1 up to place 4, without place 4 itself |
 | `sort(list)` `reverse(list)` `join(list, ", ")` | sort or flip a list, stick it together as text |
 | `sum(list)` `average(list)` `biggest(list)` `smallest(list)` | maths on a list of numbers |
 | `unique(list)` `shuffle(list)` | a list without repeats, mix a list up |
 | `min(a, b)` `max(a, b)` `power(2, 10)` `ceiling(2.1)` | more maths |
 | `upper(t)` `lower(t)` `trim(t)` `starts(t, "a")` `ends(t, "a")` | more text helpers |
-| `find(x, "Sam")` | the place of something in a list or text, 0 if it isn't there |
-| `seconds()` | the clock in seconds, for timing and moving things |
+| `find(x, "Sam")` | the place of something in a list or text, -1 if it isn't there |
+| `seconds` | the clock in seconds, for timing and moving things |
 | `json(x)` `dig(t, "player.name")` `dig_all(t, "players.name")` | make JSON, take one thing out of JSON, take a list out |
 | `dig_number(t, "price")` | a number out of JSON, 0 if it isn't there |
 | `read_things(cake, t)` `read_thing(cake, t)` | [JSON as a list of your own things](#json-as-your-own-things), or one of them |
@@ -419,7 +438,11 @@ In words: `x is 5`, `x is not 5`, `x isn't 5`, `x is over 5`, `x is under 5`, `x
 | `fetch(url, key)` `send(url, x, key)` | the same, with a secret key for servers that ask for one, like an AI model. Only in programs, never in a page |
 | `request("PATCH", url, x, headers)` | <a id="request"></a>any way of asking (GET, POST, PUT, PATCH, DELETE), with your own headers: `dictionary("apikey", key)`. Use `""` when there's nothing to send |
 | `mix(a, b, 0.5)` `clamp(x, 0, 100)` `fill(50, 0)` | halfway from a to b, keep x between 0 and 100, a list of 50 zeros |
-| `args()` `env("NAME")` `files("folder")` `exists("a.txt")` `command("dir")` | the computer (exe only, `exists` works everywhere) |
+| `args` `env("NAME")` `files("folder")` `exists("a.txt")` `command("dir")` | the computer (exe only, `exists` works everywhere) |
+| `make_folder("photos/2026")` `is_folder(f)` `delete_folder(f)` `move_file(a, b)` `delete_file(f)` `file_age(f)` | folders and files. `delete_folder` only takes an empty folder, `move_file` never writes over another file, and `file_age` is in seconds |
+| `try_command("git pull", give, folder, 60)` `command_worked` `command_mistake` | run another program and carry on when it fails. Everything after the command can be left out: what it reads, its folder, and how many seconds it gets |
+| `try_request("GET", url, x, headers)` `answer_code` `answer_header("location")` | ask a server and carry on whatever it says. `answer_code` is 200, 404 and so on, and 0 when nobody answered |
+| `ask_yes("Save it? ")` `quit(1)` | a yes or no question, and ending the program. `quit(1)` tells whatever started it that something went wrong |
 
 If your program already uses one of the newer words (from `sum` down) as its own name, your name wins.
 
@@ -442,12 +465,12 @@ program only carries the ones it uses. A name of your own always wins.
 | `percent(45, 60)` | 75 |
 | `iseven(4)` `isodd(5)` `isprime(7)` `sign(-4)` `factorial(5)` | true, true, true, -1, 120 |
 | `binary(10)` `hex(255)` `frombinary("1010")` `fromhex("FF")` | "1010", "FF", 10, 255 |
-| `chance(30)` `dice(6)` `coin()` | true 30 times out of 100, 1 to 6, "heads" or "tails" |
+| `chance(30)` `dice(6)` `coin` | true 30 times out of 100, 1 to 6, "heads" or "tails" |
 | `distance(x, y, x2, y2)` `touching(x, y, r, x2, y2, r2)` | how far apart, are two circles touching |
 | `approach(x, 100, 5)` `smooth(0.3)` | moves x up to 5 closer to 100, a gentle start and stop from 0 to 1 |
-| `today()` `timenow()` | "2026-12-23", "14:05" on your own clock |
+| `today` `timenow` | "2026-12-23", "14:05" on your own clock |
 | `weekday(d)` `nicedate(d)` | "Wednesday", "23 December 2026" |
-| `add_days(d, 7)` `days_between(today(), "2027-01-01")` | another day, how many days |
+| `add_days(d, 7)` `days_between(today, "2027-01-01")` | another day, how many days |
 | `yesno("Again?")` `menu("What now?", ["Play", "Quit"])` | asks until the answer makes sense |
 | `say("hello")` | the computer says it out loud |
 | `secret(12)` | 12 letters and digits nobody can guess, for passwords and codes |
@@ -471,22 +494,23 @@ names = list("Sam", "Alex")
 add "Jo" to names
 remove "Alex" from names
 print(names)              # [Sam, Jo]
-print(names 1)            # the first one: Sam
-names 1 = "Samuel"        # change the first one
+print(names 0)            # the first one: Sam
+names 0 = "Samuel"        # change the first one
 print(length(names))      # how many
 if names has "Jo", print("Jo is here")
 print(pick(names))        # a random one
 
 loop names                # goes through each thing
-  print(count, item)      # count = its number, item = the thing
+  print(count, item)      # count = its place, item = the thing
 end loop
 
 scores = []               # an empty list, same as list()
 add 10 to scores
 ```
-Square brackets work too: `names = ["Sam", "Alex"]`, `names[1]`, `names[1] = "Bo"`, `split(line, ",")[2]`.
+Square brackets work too: `names = ["Sam", "Alex"]`, `names[0]`, `names[0] = "Bo"`, `split(line, ",")[1]`. The first one is number 0, like in
+most other languages, and the last one is `names[-1]`.
 A long list can go over many lines, with a comma after each thing. `names + ["Bo"]` makes a new, longer list.
-A list holds one kind of thing (all numbers, or all text). `word 1` gives the
+A list holds one kind of thing (all numbers, or all text). `word 0` gives the
 first letter of some text, and `word has "a"` checks inside text too.
 
 ### Lists of anything
@@ -495,14 +519,14 @@ Lists can hold lists, things and dictionaries, as deep as you like.
 thing friend has name, score, bag
 team = [friend("Sam", 4, ["map"]), friend("Asha", 9, [])]
 
-add "rope" to team[1].bag          # change something deep inside
-team[2].score += 5
+add "rope" to team[0].bag          # change something deep inside
+team[1].score += 5
 loop p in team                     # name what the loop goes through
   print(p.name, length(p.bag))
 end loop
 
 board = grid(3, 3, "")             # 3 across, 3 down, all empty
-board[2][3] = "X"                  # row 2, place 3
+board[1][2] = "X"                  # the second row, the third place
 ages = dictionary("Sam", [4, 5])   # lists inside a dictionary
 ```
 Words that look at a whole list. After the comma, `item` is each thing in turn:
@@ -513,10 +537,10 @@ if every(team, item.score > 0), print("Everyone scored")
 if some(team, item.name = "Sam"), print("Sam is here")
 sam = first_where(team, item.name = "Sam")           # the first one that fits
 sam = first_where(team, item.name = "Sam", nobody)   # or `nobody`, one of your own things, when none does
-n = place_where(team, item.name = "Sam")             # its place in the list, 0 when none does
+n = place_where(team, item.name = "Sam")             # its place in the list, -1 when none does
 sort team by item.score down           # best first. Leave out  down  for smallest first
-card = take(cards, 1)                  # takes it out of the list and gives it to you
-insert(names, 1, "Jo")                 # puts it at place 1
+card = take(cards, 0)                  # takes the first one out of the list and gives it to you
+insert(names, 0, "Jo")                 # puts it in front
 mine = copy(team)                      # a list of its own, so changes don't touch the first
 ```
 More small words: `tan(45)`, `code("A")` is 65, `letter(65)` is A, and colours are values
@@ -530,7 +554,7 @@ live votes = 0
 
 page "Vote"
   text "Votes: {votes}" big
-  text "People here: {people()}"
+  text "People here: {people}"
   button "Vote", votes += 1
 end page
 ```
@@ -600,7 +624,7 @@ fixed cave = ["#######", "#P..o.#", "#######"]
 draw_map(cave, 40, dictionary("#", "gray"))      # a square of 40 for each letter that has a colour
 if map_hit(cave, x, y, 24, 24, 40, "#"), x = 0   # is this box touching a wall?
 here = map_at(cave, x, y, 40)                    # the letter under a spot
-start_at = map_places(cave, "P", 40)[1]          # where the P is: [across, down]
+start_at = map_places(cave, "P", 40)[0]          # where the P is: [across, down]
 ```
 `map_change(level, x, y, 40, ".")` gives back the level with that square changed, like a coin that's gone.
 `examples/treasure.lak` is a whole game made this way.
@@ -625,8 +649,8 @@ best = load("best.txt")     # gives back text ("" if the file isn't there yet)
 ### Colours + sounds
 ```
 print(red("game over"))     # also green, yellow, blue, purple, cyan
-clear()                     # wipes the screen
-beep()
+clear                     # wipes the screen
+beep
 sound(440, 0.5)             # a 440 Hz note for half a second. The program waits for it
 effect "coin"               # a short game sound, while the game goes on
 ```
@@ -652,7 +676,7 @@ end loop
 - In a forever `loop`, the screen wipes and shows the new picture by itself each time round.
   Counting loops (`loop 40`) don't wipe, so you can draw lots of things at once.
 - Without a forever loop, your picture just stays on screen. Closing the window ends the program.
-- `mousex()`, `mousey()` and `click()` read the mouse.
+- `mousex`, `mousey` and `click` read the mouse.
 - `sparks x y orange` throws out a burst of dots that fly apart and go out by themselves. Write it once, when something blows up.
 - `triangle 50 10 20 60 80 60 green` joins three corners. `camera_follow hero.x hero.y` keeps that spot in the middle of the window,
   for a world bigger than the window. Draw the score after `camera_off`.
@@ -661,9 +685,9 @@ end loop
 - <a id="games-on-a-phone"></a>On a phone or tablet, a game made with `lakerek web` gets buttons on the screen for the keys it uses,
   by itself: a pad for left, right, up and down (and one for W A S D), and a button for each other key.
   A tap on the picture is a click. The buttons go away when someone uses a keyboard.
-  In a `bigscreen` game that uses `grab_mouse()`, dragging looks around, a tap clicks, and keeping a finger still holds the
+  In a `bigscreen` game that uses `grab_mouse`, dragging looks around, a tap clicks, and keeping a finger still holds the
   button down. "use" is the right button, "next" is the wheel, and shift and ctrl stay down until the next tap.
-  Where the game asks what was `typed()`, "Aa" opens the phone's keyboard.
+  Where the game asks what was `typed`, "Aa" opens the phone's keyboard.
 
 See `examples/game.lak` (a catch game), `examples/rocks.lak` (dodge the rocks, with a best score that stays), `examples/treasure.lak` (a cave to explore) and `examples/stars.lak` (a picture).
 
@@ -692,7 +716,7 @@ so thousands are fine. In an exe the processor draws the same picture, so keep i
 ```
 window 800 480
 loop
-  t = seconds()
+  t = seconds
   camera 0 3 -7 0 -20
   light 4 8 -4                  # a lamp at this place
   fog 25 60                     # starts to fade at 25 away, gone at 60
@@ -713,11 +737,11 @@ that fill the whole screen, or make their own 3D, pictures and sounds. `projects
 
 | word | what it does |
 |---|---|
-| `bigscreen "My game"` `screenwide()` `screentall()` | a window as big as the page, and its size right now |
-| `tapped space` `typed()` `wheel()` | pressed just now (once, not held), letters typed, mouse wheel |
-| `frametime()` | seconds since the last picture. Multiply speeds by it and things move the same on every screen |
-| `grab_mouse()` `free_mouse()` `movedx()` `movedy()` | hide the mouse and look around with it |
-| `wipe()` `see_through 0.5` `roundbox x y w h r red` | clear the picture, see-through drawing, a box with round corners |
+| `bigscreen "My game"` `screenwide` `screentall` | a window as big as the page, and its size right now |
+| `tapped space` `typed` `wheel` | pressed just now (once, not held), letters typed, mouse wheel |
+| `frametime` | seconds since the last picture. Multiply speeds by it and things move the same on every screen |
+| `grab_mouse` `free_mouse` `movedx` `movedy` | hide the mouse and look around with it |
+| `wipe` `see_through 0.5` `roundbox x y w h r red` | clear the picture, see-through drawing, a box with round corners |
 | `letter_size 24` `letters_from "middle"` `textwide(t)` | how writing looks, and how wide it is |
 | `sprite(pixels, 16, 16)` `stamp(picture, x, y, w, h)` | make a picture from numbers, draw it |
 | `image "ship.png" x y 64 64` | a picture from a file next to your program: across, down, width, height. `lakerek web` puts it inside the page |
@@ -725,8 +749,8 @@ that fill the whole screen, or make their own 3D, pictures and sounds. `projects
 | `image_frame "walk.png" 3 8 x y 64 64` | the 3rd of 8 pictures standing side by side in one file. Count up slowly and it walks |
 | `music "happy"` | plays softly again and again while the game goes on: happy, calm, danger, night or race, your own notes (`music "C4 E4 G4 -"`), or a file (`music "song.mp3" 0.5`). `music ""` stops it |
 | `play_file "boom.mp3" 0.5` | a sound from a file, half as loud. The game doesn't wait |
-| `if game_button(220, 200, 200, 50, "Play"), start()` | draws a button, and is yes the moment it's clicked. A colour can go at the end |
-| `if every_seconds(2), add_bat()` | yes once every 2 seconds |
+| `if game_button(220, 200, 200, 50, "Play"), start_game` | draws a button, and is yes the moment it's clicked. A colour can go at the end |
+| `if every_seconds(2), add_bat` | yes once every 2 seconds |
 | `shake 8` | the picture shakes for a moment, and a phone or controller that can shakes too |
 | `float_text x y "+10" "yellow"` | words that rise and fade by themselves |
 | `make_sound(wave)` `play(boom)` | make a sound from numbers, play it |
@@ -843,7 +867,7 @@ There's nothing to update by hand: when a variable changes, the page redraws the
 | `countdown "2027-01-01" "The sale ends in"` | how long until that day, ticking. `"2027-01-01 18:00"` gives it a time too |
 | `fold "How long does it take?"` ... `end fold` | a question that opens to show what's inside |
 | `share_it "Look at this mug!"` | a phone's share menu, with this page's link. Elsewhere it copies them |
-| `print_page()` | print the page, without its buttons |
+| `print_page` | print the page, without its buttons |
 | `table orders "ref total"` | <a id="tables"></a>a table with a row for each thing. Leave out the names to show every part. A click on a heading sorts by it. Lists of lists and dictionaries work too |
 | `notice "Added to your cart"` | a short message at the bottom that goes away by itself. `notice("Sold out", "red")` gives it a colour |
 | `progress score 100 "Next level"` | how far along something is |
@@ -873,7 +897,7 @@ filled in, so Google and people with slow phones see the words straight away. Ad
 the pages in with what your own server says.
 
 ```
-style "/look.css"
+style "look.lak"
 menu_open = no
 email = ""
 
@@ -897,13 +921,18 @@ end page
 | `tag "h2.big#top[lang=en]" "words"` | any piece of a page. `**bold**` and `[words](/address)` work in its words. A block ends with `end tag` |
 | `set "name" value` `on "click", ...` | inside a tag: one of its settings, and what happens |
 | `field name "input.wide"` | a box, tick or list that changes a variable |
-| `style "/look.css"` `head '<meta ...>'` `drawing "icons/cart.svg"` | a style sheet, a line for the top of the page, a drawing you can colour |
+| `style "look.lak"` `head '<meta ...>'` `drawing "icons/cart.svg"` | [how the page looks](#looks), from a file (a `.css` file works too), a line for the top of the page, a drawing you can colour |
 | `[seen=class]` `[scrolled=class]` `[scrolled=class down]` `[counts]` | add a class when it's seen, or after scrolling, or while scrolling down. Count a number up |
 | `reveal("h2, .card", "rise")` | adds a class to each one as it comes on screen |
+| `come_in("h2", "rise, blur")` `lean(".big")` `tilt(".photo")` `press_rings("button")` | pieces come in with a movement, lean or turn towards the mouse, and a soft ring where you press |
+| `page_progress(".bar")` `soft_wheel` `scroll_move(".card", "img", "move 0 -6% to 0 6%", "top 100%", "bottom 0%")` | a bar that grows as you go down, a gliding mouse wheel, and something that moves along with the page |
+| `has_mouse` `no_tracking` `this_page` `this_site` `world_time` `hash_parts` `hide_hash` | what the browser knows: a mouse or a touch screen, a visitor who asks not to be followed, the address, the time, and what's after the `#` |
+| `browser_save("colour", "red")` `browser_load("colour")` `browser_forget("colour")` `tab_save("step", "2")` | keep something in the visitor's browser, or only until this tab closes |
+| `mark_page("mood", "calm")` `share_link("My mug", address)` `on "saved_elsewhere cart", ...` | put `data-mood` on the page for your style sheet, open the phone's share window, and notice a change made in another tab |
 | `address_part("id")` `go_to("/cart.html")` `for_address(t)` | reads `?id=5`, opens another page, makes text safe for an address |
 | `scroll_to("#prices")` `scroll_down("#messages")` `focus_on("#name")` `copy_text(t)` | small page helpers |
-| `on_phone()` `online()` | true or false |
-| `can_install()` `install_it()` | "button", "share" (iPhone) or "". With a `manifest.json` in the folder the site also opens without internet |
+| `on_phone` `online` | true or false |
+| `can_install` `install_it` | "button", "share" (iPhone) or "". With a `manifest.json` in the folder the site also opens without internet |
 | `save_file(name, t)` `file_size(f)` `file_url(f)` `photo_small(f, 800)` | downloads and chosen files |
 | `read_shape(f)` `measure_shape(s)` `save_stl(name, s)` `model s "words" orange yes` | 3D files. Add `wires` to draw only the lines |
 | `qr("https://...")` `robot_check token "site key"` | a QR code, and Cloudflare's "are you human" box (`human(token)` checks it on the server) |
@@ -911,6 +940,47 @@ end page
 
 A `_headers` or `_redirects` file in the folder is used online. `{code in /page.html}` in `_headers` becomes the
 fingerprints of that page's scripts, for a strict safety rule.
+
+### Looks
+A `look` says how a part of the page looks. Write it in the page, or in a file of its own with `style "look.lak"` in the page.
+
+```
+ink = #222
+orange = #ff6b00
+
+look "h1"
+  text size 40
+  text color {orange}
+end look
+
+look ".card"
+  background white
+  text color {ink}
+  padding 12 20
+  round 8
+  shadow 0 2 10 rgba(0, 0, 0, .2)
+  look "&:hover", background {orange}
+  look "img", width 100%
+end look
+
+when screen up to 600
+  look ".card", padding 8
+end when
+
+movement appear
+  at 0, opacity 0
+  at 100, opacity 1
+end movement
+```
+
+- After `look` comes which parts: `"h1"` every heading, `".card"` everything with that class, `"#menu"` the one with that name.
+  A look inside a look is for what's inside it, and `&` is the outer one itself.
+- Each line is what to change and its value. Every CSS word works, with spaces in place of the `-`: `border radius 8`. The ones you
+  use most have a short name: `text color`, `text size`, `text weight`, `round`, `shadow` and `layer`.
+- A plain number is a number of dots on the screen. `50%`, `2em` and `100vh` work too. `important` at the end wins from other looks.
+- `orange = #ff6b00` gives a value a name, and `{orange}` uses it.
+- `when` can be: `screen up to 600`, `screen from 900`, `screen 600 to 900`, `less motion`, `touch`, `mouse`, `dark`, `printing`, and more of them with `and`.
+- `lakerek convert style.css` turns a CSS file into looks, and keeps its comments.
 
 ### Put it online
 A server program can run on Cloudflare for free, so your computer can be off:
@@ -933,10 +1003,10 @@ and tells the pages where the server is:
 lakerek files server.lak web-files --server https://my-shop.me.workers.dev
 ```
 
-In the pages, `server_address()` is that address, or `""` when they're together. So write
-`fetch(server_address() + "/players")` and it works both ways. The folder has a `firebase.json` with the rules from your
+In the pages, `server_address` is that address, or `""` when they're together. So write
+`fetch(server_address + "/players")` and it works both ways. The folder has a `firebase.json` with the rules from your
 `_headers` and `_redirects`. Add `--hidden` to keep a test copy out of search engines. Cookies don't travel between two
-addresses, so send a login along yourself: `request("GET", server_address() + "/me", "", dictionary("Authorization", "Bearer " + pass))`.
+addresses, so send a login along yourself: `request("GET", server_address + "/me", "", dictionary("Authorization", "Bearer " + pass))`.
 <!-- /Websites -->
 
 ### Web server
@@ -944,10 +1014,10 @@ For full control, answer every visitor yourself:
 ```
 listen(8080)
 loop
-  page = visitor()                  # waits for someone to open a page
+  page = visitor                  # waits for someone to open a page
   if page = "/"
     reply("<h1>hello!</h1>")
-  else if page = "/hi" and method() = "POST"
+  else if page = "/hi" and method = "POST"
     reply("hi " + safe(posted("name")))
   else
     reply_file("site" + page)       # sends a file; paths with .. are refused
@@ -1023,16 +1093,16 @@ print(fib(80))
 | `at the end, print("bye")` | runs when the function finishes, however it finishes |
 | `unless tired, print("run")` | the opposite of `if`. It can also be a block with `end unless` |
 | `lives--` `score++` | one less, one more |
-| `loop 10 down` | `count` goes 10, 9, 8 ... 1 |
+| `loop 10 down` | `count` goes 9, 8, 7 ... 0 |
 | `loop food, price in prices` | the key and the value of a dictionary. On a list: the place and the thing |
 | `is 1 to 9` `is over 90` `is under 0` | in a `check` |
 | `if 3 in nums` `if x not in nums` `if 0 < x < 10` | checks |
-| `names[-1]` `names[2 to 4]` `names[3 to end]` | the last one, a piece, the rest. Works on text too |
+| `names[-1]` `names[1 to 3]` `names[2 to end]` | the last one, places 1, 2 and 3, and everything from place 2. Works on text too |
 | `names.sorted().first()` `"  sam ".trim().upper()` | any word can go after a dot |
 | `"{price:2}"` `"{n:,}"` `"{share:%}"` `"{name:>10}"` `"{n:03}"` | 2.50, 1,234,567, 45%, lined up on the right, 007 |
 | `"ha" * 3` `2 ** 10` `7 // 2` | "hahaha", 1024, 3 |
 | `0xff` `0b101` `1.5e3` | 255, 5, 1500 |
-| `if changed(score), beep()` | true only when it's different from last time |
+| `if changed(score), beep` | true only when it's different from last time |
 | `seed 5` | makes `random` give the same numbers every time |
 | `function spot.plus other =` | makes `a + b` work for your thing. Also `minus` `times` `over` `same` `less` |
 | `function spot.text =` | the words `print` shows for your thing |
@@ -1232,7 +1302,7 @@ open_database "shop.db"
 db_add(order(0, "Sam", 250))                               # gives its number back
 big = db_read(order, "where total > ? order by id", 100)    # a list of orders
 all or nothing                                             # if any line in here fails, none of it happened
-  db_change(big[1])
+  db_change(big[0])
   db_run("update stock set left = left - 1 where name = ?", "mug")
 end all
 ```
@@ -1241,7 +1311,7 @@ There's also `db_remove`, `db_number` and `db_text`. In a test, every test gets 
 
 **Exact money.** `exact decimals` at the top makes `0.1 + 0.2 = 0.3` true, the way a spreadsheet does, to 15 digits.
 
-**Kinds of problems.** `fail("no order 7", "missing")` can be told apart later with `problem_kind()`. In a web API the visitor
+**Kinds of problems.** `fail("no order 7", "missing")` can be told apart later with `problem_kind`. In a web API the visitor
 gets the right answer number: `missing` is 404, `not allowed` 403, `not signed in` 401, `taken` 409, `bad` anything 400, or give a number yourself.
 `if it fails "missing"` catches only that kind. Write one for each kind you expect, and a plain `if it fails` last for the rest.
 A kind nobody catches goes on to whoever called the function. `always` before `end try` starts a part that runs whether it worked or not.
