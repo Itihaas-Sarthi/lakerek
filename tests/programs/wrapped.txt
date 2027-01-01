@@ -1,0 +1,21 @@
+one 17573 36 39 0 0
+seven 15608 36 39 0 0
+half 21438 0 0 0 21
+nearly all 17573 36 39 0 0
+all 20132 21 0 45 39
+ring 24442500
+moved 549000 750 1048 50 848
+few 1625 50 75
+last 54 99
+width 1 0
+width 2 45
+width 7 269
+width 8 319
+width 9 360
+width 64 2471
+width 100 4455
+
+Problem while running, line 62
+   62 | if count < 62 or at < 64, bad[at] = count
+  This list has 64 things, and the first one is number 0, so there's no number 64.
+  What to do: the last one is number 63.

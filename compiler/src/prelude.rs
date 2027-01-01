@@ -4,23 +4,12 @@ use std::cell::{Cell, RefCell};
 use std::io::{BufRead, Write};
 
 thread_local! {
-    static OUT: RefCell<(std::io::BufWriter<std::io::Stdout>, std::time::Instant)> =
-        RefCell::new((std::io::BufWriter::with_capacity(1 << 16, std::io::stdout()), std::time::Instant::now()));
+    static OUT: RefCell<(std::io::BufWriter<std::io::Stdout>, u64)> = // and when it was last shown
+        RefCell::new((std::io::BufWriter::with_capacity(1 << 16, std::io::stdout()), ticks()));
     static SEED: Cell<u64> = Cell::new(0);
     static NOBODY: Cell<u32> = Cell::new(0); // how many times in a row there was no answer
 }
 
-fn say(s: String) {
-    OUT.with(|o| {
-        let mut o = o.borrow_mut();
-        let _ = o.0.write_all(s.as_bytes());
-        let _ = o.0.write_all(b"\n");
-        if o.1.elapsed().as_millis() >= 30 {
-            let _ = o.0.flush();
-            o.1 = std::time::Instant::now();
-        }
-    });
-}
 
 fn flush_out() {
     OUT.with(|o| {
@@ -116,6 +105,7 @@ fn die(line: usize, msg: String, fix: &str) -> ! {
     // inside one of Lakerek's own words, the line to show is the one that used it
     let mut calls = calls_here().all();
     let more = calls_here().many() - calls.len();
+    if let Some(l) = leaf_call(line) { calls.push(l); }
     let mut line = line;
     while line > SRC.len() && !SRC.is_empty() && !calls.is_empty() {
         line = calls.pop().unwrap() as usize;
@@ -146,7 +136,8 @@ fn die(line: usize, msg: String, fix: &str) -> ! {
     std::process::exit(1)
 }
 
-fn numtxt(x: f64) -> String {
+// numbers with a long part after the point, and very big or very small ones (see put_num)
+fn after_point(x: f64) -> String {
     if x.is_finite() && x.fract() == 0.0 && x.abs() < 1e15 {
         (x as i64).to_string()
     } else if x.is_finite() && (x.abs() >= 1e21 || x.abs() < 1e-12) {
@@ -168,7 +159,7 @@ fn booltxt(b: bool) -> String {
     if b { "true".to_string() } else { "false".to_string() }
 }
 
-fn tonum(s: &str, line: usize) -> f64 {
+fn odd_number(s: &str, line: usize) -> f64 {
     match s.trim().parse::<f64>() {
         Ok(v) if v.is_finite() => v,
         _ if s.contains(',') && s.replace(',', "").trim().parse::<f64>().is_ok() => die(line, format!("\"{}\" has a comma in it, so I can't read it as a number.", s), "write it without commas, or take them out first:  number(replace(answer, \",\", \"\"))"),
@@ -196,7 +187,8 @@ fn rem(a: f64, b: f64, line: usize) -> f64 {
     if b == 0.0 { die(line, "You can't use % with zero.".to_string(), "check the number after % isn't 0 first.") }
     rem_by(a, b)
 }
-// whole numbers: a division and a times are much faster than the slow decimal remainder, and just as exact below 2^50
+// whole numbers: a division and a times are much faster than the slow decimal remainder, and just as exact below 2^52
+const TWO_52: f64 = 4503599627370496.0;
 // both are known to be whole numbers
 #[inline(always)]
 fn rem_whole(a: f64, b: f64, line: usize) -> f64 {
@@ -205,7 +197,7 @@ fn rem_whole(a: f64, b: f64, line: usize) -> f64 {
 }
 #[inline(always)]
 fn rem_by_whole(a: f64, b: f64) -> f64 {
-    if a.abs() < 1e15 && b.abs() < 1e15 {
+    if a > -1e15 && a < TWO_52 && b.abs() < 1e15 {
         let q = unsafe { (a / b).to_int_unchecked::<i64>() };
         return a - q as f64 * b;
     }
@@ -213,7 +205,7 @@ fn rem_by_whole(a: f64, b: f64) -> f64 {
 }
 #[inline(always)]
 fn rem_by(a: f64, b: f64) -> f64 {
-    if a.abs() < 1e15 && b.abs() < 1e15 {
+    if a > -1e15 && a < TWO_52 && b.abs() < 1e15 {
         let (x, y) = unsafe { (a.to_int_unchecked::<i64>(), b.to_int_unchecked::<i64>()) };
         if x as f64 == a && y as f64 == b {
             let q = unsafe { (a / b).to_int_unchecked::<i64>() };
@@ -252,20 +244,18 @@ fn newlst<T>(v: Vec<T>) -> Lst<T> {
 }
 trait Show {
     fn show(&self) -> String;
+    fn put(&self, to: &mut String) { to.push_str(&self.show()) }
 }
 impl Show for f64 {
     fn show(&self) -> String { numtxt(*self) }
+    fn put(&self, to: &mut String) { put_num(to, *self) }
 }
 impl Show for String {
     fn show(&self) -> String { self.clone() }
+    fn put(&self, to: &mut String) { to.push_str(self) }
 }
 impl Show for bool {
     fn show(&self) -> String { booltxt(*self) }
-}
-fn ltxt<T: Show>(l: &Lst<T>) -> String {
-    let v = l.borrow();
-    let parts: Vec<String> = v.iter().map(|x| x.show()).collect();
-    format!("[{}]", parts.join(", "))
 }
 #[inline(always)]
 fn spot(i: f64, n: usize, line: usize, what: &str) -> usize {
@@ -330,6 +320,69 @@ fn lset_at<T>(l: &Lst<T>, i: f64, x: T, line: usize) {
     let old = std::mem::replace(unsafe { v.get_unchecked_mut(k) }, x);
     drop(old);
 }
+// the same, for a place that's worked out with whole numbers
+#[inline(always)]
+fn spot_whole(i: i64, n: usize, line: usize) -> usize { if (i as u64) < n as u64 { i as usize } else { no_spot(i as f64, n, line, "list") } }
+#[inline(always)]
+fn lget_whole<T: Clone>(l: &Lst<T>, i: i64, line: usize) -> T {
+    let v = l.seen();
+    let k = spot_whole(i, v.len(), line);
+    unsafe { v.get_unchecked(k) }.clone()
+}
+#[inline(always)]
+fn lget_whole_into<T: Clone>(l: &Lst<T>, i: i64, line: usize, to: &mut T) {
+    let v = l.seen();
+    let k = spot_whole(i, v.len(), line);
+    to.clone_from(unsafe { v.get_unchecked(k) });
+}
+#[inline(always)]
+fn lget_whole_seen<T>(l: &Lst<Th<T>>, i: i64, line: usize, to: &mut std::mem::ManuallyDrop<Th<T>>) {
+    let v = l.seen();
+    let k = spot_whole(i, v.len(), line);
+    unsafe { std::ptr::copy_nonoverlapping(v.get_unchecked(k), &mut **to, 1) } // only looked at: it's never let go
+}
+#[inline(always)]
+fn lset_whole<T>(l: &Lst<T>, i: i64, x: T, line: usize) {
+    let v = unsafe { &mut *l.as_ptr() };
+    let k = spot_whole(i, v.len(), line);
+    let old = std::mem::replace(unsafe { v.get_unchecked_mut(k) }, x);
+    drop(old);
+}
+// a list in a list, only looked at
+#[inline(always)]
+fn lrow<T>(l: &Lst<T>, i: f64, line: usize) -> &T { let v = l.seen(); let k = spot(i, v.len(), line, "list"); unsafe { v.get_unchecked(k) } }
+#[inline(always)]
+fn lrow_at<T>(l: &Lst<T>, i: f64, line: usize) -> &T { let v = l.seen(); let k = spot_at(i, v.len(), line); unsafe { v.get_unchecked(k) } }
+#[inline(always)]
+fn lrow_whole<T>(l: &Lst<T>, i: i64, line: usize) -> &T { let v = l.seen(); let k = spot_whole(i, v.len(), line); unsafe { v.get_unchecked(k) } }
+// lists in a loop that can't change how long they are: where the numbers are, and how many
+#[inline(always)]
+fn near<T>(l: &Lst<T>) -> (*mut T, usize) { let v = unsafe { &mut *l.as_ptr() }; (v.as_mut_ptr(), v.len()) }
+#[inline(always)]
+fn nget<T: Copy>(q: *mut T, n: usize, i: f64, line: usize) -> T { let k = spot(i, n, line, "list"); unsafe { *q.add(k) } }
+#[inline(always)]
+fn nget_at<T: Copy>(q: *mut T, n: usize, i: f64, line: usize) -> T { let k = spot_at(i, n, line); unsafe { *q.add(k) } }
+#[inline(always)]
+fn nget_whole<T: Copy>(q: *mut T, n: usize, i: i64, line: usize) -> T { let k = spot_whole(i, n, line); unsafe { *q.add(k) } }
+#[inline(always)]
+fn nset<T: Copy>(q: *mut T, n: usize, i: f64, x: T, line: usize) { let k = spot(i, n, line, "list"); unsafe { *q.add(k) = x } }
+#[inline(always)]
+fn nset_at<T: Copy>(q: *mut T, n: usize, i: f64, x: T, line: usize) { let k = spot_at(i, n, line); unsafe { *q.add(k) = x } }
+#[inline(always)]
+fn nset_whole<T: Copy>(q: *mut T, n: usize, i: i64, x: T, line: usize) { let k = spot_whole(i, n, line); unsafe { *q.add(k) = x } }
+// are the first and the last place a loop looks at both there? Then all those in between are
+#[inline(always)]
+fn reach(n: usize, f: impl Fn(i64) -> i64, a: i64, z: i64) -> bool { (f(a) as u64) < n as u64 && (f(z - 1) as u64) < n as u64 }
+#[inline(always)]
+fn small(x: i64) -> bool { x.unsigned_abs() < 1 << 28 }
+#[inline(always)]
+fn peek_row<T>(l: &Lst<T>, i: i64) -> Option<&T> { l.seen().get(usize::try_from(i).ok()?) }
+#[inline(always)]
+fn llen_whole<T>(l: &Lst<T>) -> i64 { l.seen().len() as i64 }
+#[inline(always)]
+fn fits_whole(x: f64) -> bool { x.abs() <= 9007199254740992.0 && x == unsafe { x.to_int_unchecked::<i64>() } as f64 }
+#[inline(always)]
+fn to_whole(x: f64) -> i64 { unsafe { x.to_int_unchecked::<i64>() } }
 // Looking at a list or a thing for a moment, to copy one part out of it. Nothing else runs in between, so it can't change meanwhile
 trait Seen<T> { fn seen(&self) -> &T; }
 impl<T> Seen<T> for std::rc::Rc<RefCell<T>> {
@@ -340,7 +393,10 @@ fn lget_or<T: Clone>(l: &Lst<T>, i: f64, other: T) -> T {
     let v = l.seen();
     if i >= 0.0 && i < v.len() as f64 { v[i as usize].clone() } else { other }
 }
-fn treverse(t: &str) -> String { t.chars().rev().collect() }
+fn treverse(t: &str) -> String {
+    if t.is_ascii() { return unsafe { String::from_utf8_unchecked(t.bytes().rev().collect()) }; }
+    t.chars().rev().collect()
+}
 fn or_text(a: String, b: String) -> String { if a.trim().is_empty() { b } else { a } }
 // these let go of the list before anything else happens, so  names[length(names)] = "Jo"  works
 #[inline(always)]
@@ -353,17 +409,9 @@ fn lset<T>(l: &Lst<T>, i: f64, x: T, line: usize) {
     let old = std::mem::replace(unsafe { v.get_unchecked_mut(k) }, x);
     drop(old);
 }
+#[inline(always)]
 fn lpush<T>(l: &Lst<T>, x: T) {
-    l.borrow_mut().push(x);
-}
-fn lremove<T: PartialEq>(l: &Lst<T>, x: &T) {
-    let mut v = l.borrow_mut();
-    if let Some(p) = v.iter().position(|e| e == x) {
-        v.remove(p);
-    }
-}
-fn lhas<T: PartialEq>(l: &Lst<T>, x: &T) -> bool {
-    l.borrow().contains(x)
+    unsafe { &mut *l.as_ptr() }.push(x); // x is worked out before this
 }
 fn lpick<T: Clone>(l: &Lst<T>, line: usize) -> T {
     let n = l.borrow().len();
@@ -372,7 +420,6 @@ fn lpick<T: Clone>(l: &Lst<T>, line: usize) -> T {
     }
     lget(l, rnd(0.0, n as f64 - 1.0), line)
 }
-fn tlen(s: &str) -> f64 { s.chars().count() as f64 }
 // where the letter with this place (counted from 0) starts, without looking at every letter one by one
 fn letter_at(s: &str, k: usize) -> Option<usize> {
     let b = s.as_bytes();
@@ -390,18 +437,6 @@ fn letter_at(s: &str, k: usize) -> Option<usize> {
         at = end;
     }
     if left == 0 { Some(b.len()) } else { None }
-}
-fn tget(s: &str, i: f64, line: usize) -> String {
-    if i >= 0.0 && i.fract() == 0.0 {
-        if let Some(c) = letter_at(s, i as usize).and_then(|p| s[p..].chars().next()) {
-            return c.to_string();
-        }
-    }
-    spot(i, s.chars().count(), line, "text");
-    String::new()
-}
-fn thas(a: &str, b: &str) -> bool {
-    a.contains(b)
 }
 
 // ---- files ----
@@ -824,19 +859,6 @@ fn fappend(p: &str, s: &str, line: usize) {
         Err(e) => die(line, format!("I couldn't add to \"{}\" ({}).", p, e), "check the file name, and that the folder exists."),
     }
 }
-fn freadlines(p: &str) -> Lst<String> {
-    let s = read_words(p);
-    newlst(s.lines().filter(|l| !l.trim().is_empty()).map(String::from).collect())
-}
-fn tsplit(s: &str, sep: &str) -> Lst<String> {
-    if sep.is_empty() {
-        return newlst(s.chars().map(|c| c.to_string()).collect());
-    }
-    newlst(s.split(sep).map(String::from).collect())
-}
-fn treplace(s: &str, a: &str, b: &str) -> String {
-    if a.is_empty() { s.to_string() } else { s.replace(a, b) }
-}
 fn tsafe(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&#39;")
 }
@@ -878,14 +900,8 @@ fn take_problem() -> String {
 impl<T: Show> Show for Lst<T> {
     fn show(&self) -> String { ltxt(self) }
 }
-fn lsort<T: PartialOrd>(l: &Lst<T>) {
-    l.borrow_mut().sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-}
 fn lreverse<T>(l: &Lst<T>) {
     l.borrow_mut().reverse();
-}
-fn ljoin<T: Show>(l: &Lst<T>, sep: &str) -> String {
-    l.borrow().iter().map(|x| x.show()).collect::<Vec<_>>().join(sep)
 }
 // from a up to b, and b itself isn't in it (the first one is 0), cut down to what's really there
 fn crange(n: usize, a: f64, b: f64) -> (usize, usize) {
@@ -897,126 +913,6 @@ fn lpart<T: Clone>(l: &Lst<T>, a: f64, b: f64) -> Lst<T> {
     let v = l.borrow();
     let (s, e) = crange(v.len(), a, b);
     newlst(v[s..e].to_vec())
-}
-fn tpart(s: &str, a: f64, b: f64) -> String {
-    // most of the time only the letters up to b matter, so there's no need to count them all
-    let n = if b >= 0.0 && b < s.len() as f64 && letter_at(s, b as usize).is_some() { b.floor() as usize } else { s.chars().count() };
-    let (x, y) = crange(n, a, b);
-    match (letter_at(s, x), letter_at(s, y)) {
-        (Some(p), Some(q)) if p < q => s[p..q].to_string(),
-        _ => String::new(),
-    }
-}
-
-// ---- dictionaries: keys are text, kept in the order they were added ----
-type Dct<T> = std::rc::Rc<RefCell<(Vec<(String, T)>, std::collections::HashMap<String, usize, Mixer>)>>;
-// how a dictionary finds its words. Every run mixes them in its own secret way, so nobody can send words that all end up in one place
-#[derive(Clone)]
-struct Mixer(u64, u64);
-impl Default for Mixer {
-    fn default() -> Mixer {
-        static SECRET: std::sync::OnceLock<(u64, u64)> = std::sync::OnceLock::new();
-        let s = SECRET.get_or_init(|| {
-            use std::hash::{BuildHasher, Hasher};
-            let one = || std::collections::hash_map::RandomState::new().build_hasher().finish();
-            (one() | 1, one() | 1)
-        });
-        Mixer(s.0, s.1)
-    }
-}
-struct Mix { at: u64, a: u64, b: u64 }
-#[inline(always)]
-fn fold(a: u64, b: u64) -> u64 { let r = a as u128 * b as u128; r as u64 ^ (r >> 64) as u64 }
-impl std::hash::BuildHasher for Mixer {
-    type Hasher = Mix;
-    #[inline(always)]
-    fn build_hasher(&self) -> Mix { Mix { at: self.0, a: self.0, b: self.1 } }
-}
-impl std::hash::Hasher for Mix {
-    #[inline]
-    fn write(&mut self, t: &[u8]) {
-        let n = t.len();
-        let r8 = |i: usize| u64::from_le_bytes(t[i..i + 8].try_into().unwrap());
-        let r4 = |i: usize| u32::from_le_bytes(t[i..i + 4].try_into().unwrap()) as u64;
-        self.at ^= n as u64;
-        if n > 16 {
-            let mut i = 0;
-            while i + 16 < n {
-                self.at = fold(r8(i) ^ self.at, r8(i + 8) ^ self.b);
-                i += 16;
-            }
-            self.at = fold(r8(n - 16) ^ self.at, r8(n - 8) ^ self.b);
-        } else {
-            let (x, y) = if n >= 8 { (r8(0), r8(n - 8)) } else if n >= 4 { (r4(0), r4(n - 4)) } else if n > 0 { ((t[0] as u64) << 16 | (t[n / 2] as u64) << 8 | t[n - 1] as u64, 0) } else { (0, 0) };
-            self.at = fold(x ^ self.at, y ^ self.b);
-        }
-    }
-    #[inline(always)]
-    fn write_u8(&mut self, _: u8) {}
-    #[inline(always)]
-    fn finish(&self) -> u64 { fold(self.at, self.a) }
-}
-fn newdct<T>(v: Vec<(String, T)>) -> Dct<T> {
-    let d: Dct<T> = std::rc::Rc::new(RefCell::new((Vec::new(), std::collections::HashMap::default())));
-    for (k, x) in v {
-        dset(&d, k, x);
-    }
-    d
-}
-fn dset<T, K: AsRef<str> + Into<String>>(d: &Dct<T>, k: K, x: T) {
-    let mut b = d.borrow_mut();
-    let m = &mut *b;
-    match m.1.get(k.as_ref()) {
-        Some(&i) => m.0[i].1 = x,
-        None => {
-            let k: String = k.into();
-            m.1.insert(k.clone(), m.0.len());
-            m.0.push((k, x));
-        }
-    }
-}
-fn dget<T: Clone>(d: &Dct<T>, k: &str, line: usize) -> T {
-    let m = d.borrow();
-    match m.1.get(k) {
-        Some(&i) => m.0[i].1.clone(),
-        None => die(line, format!("This dictionary has nothing called \"{}\".", k), &format!("check first, like: if ages has \"{0}\"   or say what to use then:  ages[\"{0}\"] or 0", k)),
-    }
-}
-fn dget_or<T: Clone>(d: &Dct<T>, k: &str, other: T) -> T {
-    let m = d.borrow();
-    m.1.get(k).map_or(other, |&i| m.0[i].1.clone())
-}
-fn dempty<T>(d: &Dct<T>) {
-    let mut m = d.borrow_mut();
-    m.0.clear();
-    m.1.clear();
-}
-fn dhas<T>(d: &Dct<T>, k: &str) -> bool {
-    d.borrow().1.contains_key(k)
-}
-fn dremove<T>(d: &Dct<T>, k: &str) {
-    let mut b = d.borrow_mut();
-    let m = &mut *b;
-    if let Some(i) = m.1.remove(k) {
-        m.0.remove(i);
-        for v in m.1.values_mut() {
-            if *v > i { *v -= 1; }
-        }
-    }
-}
-fn dkeys<T>(d: &Dct<T>) -> Lst<String> {
-    newlst(d.borrow().0.iter().map(|p| p.0.clone()).collect())
-}
-fn dlen<T>(d: &Dct<T>) -> f64 {
-    d.borrow().0.len() as f64
-}
-fn dtxt<T: Show>(d: &Dct<T>) -> String {
-    let m = d.borrow();
-    let parts: Vec<String> = m.0.iter().map(|(k, v)| format!("{}: {}", k, v.show())).collect();
-    format!("{{{}}}", parts.join(", "))
-}
-impl<T: Show> Show for Dct<T> {
-    fn show(&self) -> String { dtxt(self) }
 }
 
 // ---- more ways to change lists ----
@@ -1033,16 +929,6 @@ fn linsert<T>(l: &Lst<T>, i: f64, x: T, line: usize) {
     let k = spot(i, v.len() + 1, line, "list");
     v.insert(k, x);
 }
-fn lsort_by<T: Clone, K: PartialOrd>(l: &Lst<T>, keys: Lst<K>, down: bool) {
-    let k = keys.borrow();
-    let mut order: Vec<usize> = (0..k.len()).collect();
-    order.sort_by(|a, b| {
-        let o = k[*a].partial_cmp(&k[*b]).unwrap_or(std::cmp::Ordering::Equal);
-        if down { o.reverse() } else { o }
-    });
-    let old = l.borrow().clone();
-    *l.borrow_mut() = order.into_iter().filter_map(|i| old.get(i).cloned()).collect();
-}
 // copy(x): lists inside are copied too, things inside stay the same things
 trait Dup: Sized {
     fn dup(&self) -> Self;
@@ -1052,9 +938,6 @@ impl Dup for bool { fn dup(&self) -> Self { *self } }
 impl Dup for String { fn dup(&self) -> Self { self.clone() } }
 impl<T: Dup> Dup for Lst<T> {
     fn dup(&self) -> Self { newlst(self.borrow().iter().map(|x| x.dup()).collect()) }
-}
-impl<T: Dup> Dup for Dct<T> {
-    fn dup(&self) -> Self { newdct(self.borrow().0.iter().map(|(k, x)| (k.clone(), x.dup())).collect()) }
 }
 impl<T> Dup for Th<T> {
     fn dup(&self) -> Self { self.clone() }
@@ -1066,15 +949,35 @@ fn lgrid<T: Dup>(w: f64, h: f64, v: T, line: usize) -> Lst<Lst<T>> {
     newlst((0..w as usize).map(|_| newlst((0..h as usize).map(|_| v.dup()).collect())).collect())
 }
 fn tan_deg(a: f64) -> f64 { a.to_radians().tan() }
-fn code_of(s: &str, line: usize) -> f64 {
+#[inline(always)]
+fn code_of(s: &str, line: usize) -> f64 { code_whole(s, line) as f64 }
+#[inline(always)]
+fn code_whole(s: &str, line: usize) -> i64 {
+    match s.as_bytes().first() { Some(b) if *b < 0x80 => *b as i64, _ => code_far(s, line) }
+}
+#[inline(never)]
+fn code_far(s: &str, line: usize) -> i64 {
     match s.chars().next() {
-        Some(c) => c as u32 as f64,
+        Some(c) => c as u32 as i64,
         None => die(line, "This text is empty, so it has no first letter.".to_string(), "check it first, like: if length(word) > 0"),
     }
 }
-fn letter_of(n: f64, line: usize) -> String {
+fn letter_of(n: f64, line: usize) -> String { letter_numbered(n, line).to_string() }
+#[inline(always)]
+fn letter_numbered(n: f64, line: usize) -> char {
+    if n >= 0.0 && n < 128.0 {
+        let k = unsafe { n.to_int_unchecked::<i32>() };
+        if k as f64 == n { return k as u8 as char; }
+    }
+    letter_far(n, line)
+}
+fn letter_of_whole(n: i64, line: usize) -> String { letter_numbered_whole(n, line).to_string() }
+#[inline(always)]
+fn letter_numbered_whole(n: i64, line: usize) -> char { if n >= 0 && n < 128 { n as u8 as char } else { letter_far(n as f64, line) } }
+#[inline(never)]
+fn letter_far(n: f64, line: usize) -> char {
     match char::from_u32(n as u32).filter(|_| n >= 0.0 && n.fract() == 0.0) {
-        Some(c) => c.to_string(),
+        Some(c) => c,
         None => die(line, format!("There's no letter number {}.", numtxt(n)), "use a whole number, like: letter(65)"),
     }
 }
@@ -1181,28 +1084,14 @@ fn ceiling(a: f64) -> f64 { let c = a.ceil(); if c == 0.0 { 0.0 } else { c } }
 fn seconds() -> f64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0)
 }
-fn tupper(s: &str) -> String { s.to_uppercase() }
-fn tlower(s: &str) -> String { s.to_lowercase() }
 fn ttrim(s: &str) -> String { s.trim().to_string() }
 fn no_numbers(what: &str, line: usize) -> ! {
     die(line, format!("There's nothing in this list, so it has no {} number.", what), "check it isn't empty first, like: if length(scores) > 0")
 }
-fn lsum(l: &Lst<f64>, _line: usize) -> f64 { l.borrow().iter().fold(0.0, |a, b| a + b) }
 fn laverage(l: &Lst<f64>, line: usize) -> f64 {
     let n = l.borrow().len();
     if n == 0 { no_numbers("average", line) }
     lsum(l, line) / n as f64
-}
-fn lbiggest(l: &Lst<f64>, line: usize) -> f64 { l.borrow().iter().copied().reduce(max2).unwrap_or_else(|| no_numbers("biggest", line)) }
-fn lsmallest(l: &Lst<f64>, line: usize) -> f64 { l.borrow().iter().copied().reduce(min2).unwrap_or_else(|| no_numbers("smallest", line)) }
-fn lunique<T: PartialEq + Clone>(l: &Lst<T>) -> Lst<T> {
-    let mut out: Vec<T> = Vec::new();
-    for x in l.borrow().iter() {
-        if !out.contains(x) {
-            out.push(x.clone());
-        }
-    }
-    newlst(out)
 }
 fn lshuffle<T>(l: &Lst<T>) {
     let mut v = l.borrow_mut();
@@ -1210,9 +1099,6 @@ fn lshuffle<T>(l: &Lst<T>) {
         let j = rnd(1.0, i as f64 + 1.0) as usize - 1;
         v.swap(i, j);
     }
-}
-fn lfind<T: PartialEq>(l: &Lst<T>, x: &T) -> f64 {
-    l.borrow().iter().position(|y| y == x).map_or(-1.0, |p| p as f64)
 }
 fn tfind(s: &str, x: &str) -> f64 {
     s.find(x).map_or(-1.0, |p| s[..p].chars().count() as f64)
@@ -1264,6 +1150,14 @@ fn utc_now() -> String {
     let s = unix_secs();
     let ((y, m, d), r) = (day_parts(s.div_euclid(86400)), s.rem_euclid(86400));
     format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z", y, m, d, r / 3600, r % 3600 / 60, r % 60)
+}
+static LEAF_LINES: std::sync::OnceLock<&'static [u32]> = std::sync::OnceLock::new();
+#[inline(always)]
+fn used_at(g: &G, line: u32) { unsafe { (*std::ptr::read_volatile(&g.k_).0).leaf = line; } }
+// is this line in a small function? Then this is the line that used it
+fn leaf_call(line: usize) -> Option<usize> {
+    let leaf = unsafe { (*calls_here().0).leaf } as usize;
+    if leaf > 0 && leaf != line && LEAF_LINES.get().map_or(false, |l| l.contains(&(line as u32))) { Some(leaf) } else { None }
 }
 fn call_line(line: usize) -> usize { calls_here().all().last().copied().unwrap_or(line) }
 
@@ -1467,6 +1361,7 @@ thread_local! {
 }
 // the lines of the calls that are still going on: how many, and the last 1024 of them. Each thread has its own
 struct CallList {
+    leaf: u32, // the line that last used a small function, one that calls nothing itself
     n: usize,
     end: usize, // a function that keeps calling itself fills the computer's memory for calls. This is where that has to stop, with a message
     lines: [u32; 1024],
@@ -1476,7 +1371,7 @@ struct Calls(*mut CallList);
 fn calls_here() -> Calls {
     CALLS.with(|c| {
         if c.get().is_null() {
-            c.set(Box::into_raw(Box::new(CallList { n: 0, end: 0, lines: [0; 1024] })));
+            c.set(Box::into_raw(Box::new(CallList { leaf: 0, n: 0, end: 0, lines: [0; 1024] })));
         }
         Calls(c.get())
     })
@@ -1511,7 +1406,8 @@ fn stack_room(size: usize) {
 }
 #[cold]
 fn too_deep(line: usize) -> ! {
-    die(line, format!("Your functions called each other {} times without finishing, so I stopped.", calls_here().many()), "a function that calls itself needs a line that stops it, like: if n = 0, return 0")
+    let many = calls_here().many();
+    die(line, format!("Your functions called each other {} times without finishing, so I stopped.", if many < 1000 { "too many".to_string() } else { many.to_string() }), "a function that calls itself needs a line that stops it, like: if n = 0, return 0")
 }
 struct Cs(Calls);
 impl Cs {
@@ -1527,6 +1423,38 @@ impl Cs {
         c.n += 1;
         Cs(k)
     }
+}
+// the same look at how much room is left, for functions that can't go wrong in any other way
+#[inline(always)]
+fn deep_enough(g: &G, line: usize) {
+    let k = unsafe { std::ptr::read_volatile(&g.k_) };
+    let here = 0u8;
+    if (&here as *const u8 as usize) < unsafe { (*k.0).end } { too_deep(line); }
+}
+// answers a function gave before
+trait Bits { fn bits(self) -> u64; fn back(b: u64) -> Self; }
+impl Bits for f64 { fn bits(self) -> u64 { self.to_bits() } fn back(b: u64) -> f64 { f64::from_bits(b) } }
+impl Bits for i64 { fn bits(self) -> u64 { self as u64 } fn back(b: u64) -> i64 { b as i64 } }
+impl Bits for bool { fn bits(self) -> u64 { self as u64 } fn back(b: u64) -> bool { b != 0 } }
+#[derive(Clone, Copy)]
+struct Row<const N: usize> { k: [u64; N], v: u64, on: bool }
+struct Known<const N: usize> { rows: std::cell::UnsafeCell<[Row<N>; 512]>, looks: std::cell::Cell<u32>, hits: std::cell::Cell<u32>, off: std::cell::Cell<bool> }
+impl<const N: usize> Known<N> {
+    const fn new() -> Self { Known { rows: std::cell::UnsafeCell::new([Row { k: [0; N], v: 0, on: false }; 512]), looks: std::cell::Cell::new(0), hits: std::cell::Cell::new(0), off: std::cell::Cell::new(false) } }
+    #[inline(always)]
+    fn spot(k: &[u64; N]) -> usize { let mut h = 0u64; for x in k { h = (h.rotate_left(23) ^ x).wrapping_mul(0x9E3779B97F4A7C15); } (h >> 55) as usize }
+    #[inline(always)]
+    fn look(&self, k: &[u64; N]) -> Option<u64> {
+        if self.off.get() { return None; }
+        let r = unsafe { &(&*self.rows.get())[Self::spot(k)] };
+        self.looks.set(self.looks.get() + 1);
+        if r.on && r.k == *k { self.hits.set(self.hits.get() + 1); return Some(r.v); }
+        // it doesn't help here
+        if self.looks.get() == 20000 { if self.hits.get() < 2500 { self.off.set(true) } self.looks.set(0); self.hits.set(0); }
+        None
+    }
+    #[inline(always)]
+    fn put(&self, k: &[u64; N], v: u64) { if !self.off.get() { unsafe { (&mut *self.rows.get())[Self::spot(k)] = Row { k: *k, v, on: true }; } } }
 }
 impl Drop for Cs {
     #[inline(always)]
@@ -1651,8 +1579,87 @@ impl<F> SendBox<F> { fn it(&self) -> &F { &self.0 } }
 // Runs the rounds of a loop in pieces, on every core, and gives back what each piece found, in order. It starts with a few rounds on
 // this core to see how long they take: a short loop isn't worth waking the others for. When something goes wrong in a piece it
 // gives back nothing, and the loop runs one by one, so the message is about the round that comes first.
+// threads that wait for work, so a loop that's shared out doesn't have to start new ones each time
+struct Crew { turn: std::sync::Mutex<Turn>, bell: std::sync::Condvar, done: std::sync::Condvar, round: std::sync::atomic::AtomicU64, busy: std::sync::atomic::AtomicBool }
+struct Turn { work: Option<SendBox<*const (dyn Fn() + Sync)>>, left: usize, inside: usize }
+static CREW: std::sync::OnceLock<Crew> = std::sync::OnceLock::new();
+fn crew_member(c: &'static Crew) {
+    use std::sync::atomic::Ordering::*;
+    stack_room(64 << 20);
+    let _room = room_join();
+    BESIDE.with(|b| b.set(true));
+    let mut seen = 0;
+    loop {
+        // the next loop often comes at once, so it looks around a moment before it goes to sleep
+        let t = std::time::Instant::now();
+        while c.round.load(Acquire) == seen && t.elapsed().as_micros() < 40 { std::hint::spin_loop() }
+        let mut j = c.turn.lock().unwrap_or_else(|e| e.into_inner());
+        while c.round.load(Acquire) == seen { j = c.bell.wait(j).unwrap_or_else(|e| e.into_inner()); }
+        seen = c.round.load(Acquire);
+        if j.left == 0 { continue; }
+        j.left -= 1;
+        j.inside += 1;
+        let w = j.work.as_ref().map(|w| w.0);
+        drop(j);
+        if let Some(w) = w { unsafe { (*w)() } }
+        let mut j = c.turn.lock().unwrap_or_else(|e| e.into_inner());
+        j.inside -= 1;
+        if j.inside == 0 { c.done.notify_all(); }
+    }
+}
+// does this work here and on up to this many others, until all of them are finished
+// how many cores a loop may use. One in a server (it has many visitors at the same time) and when LAKEREK_ONE was set
+fn cores_here() -> usize { if ONE_CORE { 1 } else { std::thread::available_parallelism().map_or(4, |n| n.get()) } }
+fn with_crew(helpers: usize, work: &dyn Fn()) {
+    if helpers == 0 || ONE_CORE { return work(); }
+    use std::sync::atomic::Ordering::*;
+    let c = CREW.get_or_init(|| Crew { turn: std::sync::Mutex::new(Turn { work: None, left: 0, inside: 0 }), bell: std::sync::Condvar::new(), done: std::sync::Condvar::new(), round: std::sync::atomic::AtomicU64::new(0), busy: std::sync::atomic::AtomicBool::new(false) });
+    static STARTED: std::sync::Once = std::sync::Once::new();
+    STARTED.call_once(|| for _ in 1..cores_here() { let _ = std::thread::Builder::new().stack_size(64 << 20).spawn(move || crew_member(c)); });
+    // somebody else's loop has them
+    if c.busy.swap(true, AcqRel) { work(); return; }
+    {
+        let mut j = c.turn.lock().unwrap_or_else(|e| e.into_inner());
+        // they're all finished with it before this function ends
+        j.work = Some(SendBox(unsafe { std::mem::transmute::<*const dyn Fn(), *const (dyn Fn() + Sync)>(work as *const dyn Fn()) }));
+        j.left = helpers;
+        c.round.fetch_add(1, AcqRel);
+    }
+    c.bell.notify_all();
+    work();
+    let mut j = c.turn.lock().unwrap_or_else(|e| e.into_inner());
+    j.left = 0;
+    while j.inside > 0 { j = c.done.wait(j).unwrap_or_else(|e| e.into_inner()); }
+    j.work = None;
+    drop(j);
+    c.busy.store(false, Release);
+}
+// Which places of a list a round of a loop can use: a * round + (from lo to hi)
+#[derive(Clone, Copy, PartialEq)]
+struct Reach { a: i128, lo: i128, hi: i128, ok: bool }
+impl Reach {
+    fn round() -> Reach { Reach { a: 1, lo: 0, hi: 0, ok: true } }
+    fn from(lo: i64, hi: i64) -> Reach { Reach { a: 0, lo: lo as i128, hi: hi as i128, ok: true } }
+    fn more(self, o: Reach) -> Reach { Reach { a: self.a + o.a, lo: self.lo + o.lo, hi: self.hi + o.hi, ok: self.ok && o.ok } }
+    fn less(self, o: Reach) -> Reach { Reach { a: self.a - o.a, lo: self.lo - o.hi, hi: self.hi - o.lo, ok: self.ok && o.ok } }
+    fn times(self, o: Reach) -> Reach {
+        let big = |r: &Reach| r.a.abs().max(r.lo.abs()).max(r.hi.abs()) > 1 << 60;
+        let ok = self.ok && o.ok && !big(&self) && !big(&o) && (self.a == 0 || o.a == 0 && o.lo == o.hi) && (o.a == 0 || self.a == 0 && self.lo == self.hi);
+        if !ok { return Reach { a: 0, lo: 0, hi: 0, ok: false }; }
+        let p = [self.lo * o.lo, self.lo * o.hi, self.hi * o.lo, self.hi * o.hi];
+        Reach { a: if self.a != 0 { self.a * o.lo } else { o.a * self.lo }, lo: *p.iter().min().unwrap(), hi: *p.iter().max().unwrap(), ok }
+    }
+    // the rounds of a loop inside, from this up to just before that
+    fn to(self, end: Reach) -> Reach { Reach { a: 0, lo: self.lo, hi: (end.hi - 1).max(self.lo), ok: self.ok && end.ok && self.a == 0 && end.a == 0 } }
+}
+// does every round have places of its own?
+fn apart(all: &[Reach]) -> bool {
+    let a = all[0].a;
+    a != 0 && all.iter().all(|r| r.ok && r.a == a) && all.iter().map(|r| r.hi).max().unwrap() - all.iter().map(|r| r.lo).min().unwrap() < a.abs()
+}
+fn same_list<A, B>(a: &Lst<A>, b: &Lst<B>) -> bool { std::rc::Rc::as_ptr(a) as *const u8 == std::rc::Rc::as_ptr(b) as *const u8 }
 fn every_core<R: Send, F: Fn(i64, i64) -> R>(end: i64, part: &SendBox<&F>) -> Option<Vec<R>> {
-    let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let cores = cores_here();
     let part = &part;
     BESIDE.with(|b| b.set(true));
     let tried = |a: i64, z: i64| {
@@ -1673,7 +1680,8 @@ fn every_core<R: Send, F: Fn(i64, i64) -> R>(end: i64, part: &SendBox<&F>) -> Op
         match tried(at, z) { Some(r) => out.push(r), None => { fine = false; break; } }
         at = z;
         let spent = began.elapsed().as_nanos() as f64;
-        if spent > 100_000.0 && cores > 1 && spent / at as f64 * (end - at) as f64 > 400_000.0 { break; }
+        let (some, lots) = if CREW.get().is_some() { (30_000.0, 120_000.0) } else { (100_000.0, 400_000.0) };
+        if spent > some && cores > 1 && spent / at as f64 * (end - at) as f64 > lots { break; }
         size = (size * 2).min(1 << 40);
     }
     if fine && at < end {
@@ -1692,12 +1700,7 @@ fn every_core<R: Send, F: Fn(i64, i64) -> R>(end: i64, part: &SendBox<&F>) -> Op
                 None => wrong.store(true, std::sync::atomic::Ordering::Relaxed),
             }
         };
-        std::thread::scope(|s| {
-            for _ in 1..cores.min(many) {
-                let _ = std::thread::Builder::new().stack_size(64 << 20).spawn_scoped(s, || { stack_room(64 << 20); BESIDE.with(|b| b.set(true)); work() });
-            }
-            work();
-        });
+        with_crew(cores.min(many) - 1, &work);
         fine = !wrong.load(std::sync::atomic::Ordering::Relaxed);
         if fine { out.extend(found.into_inner().unwrap_or_else(|e| e.into_inner()).into_iter().flatten()); }
     }
@@ -1712,7 +1715,7 @@ fn lfill<T: Clone>(n: f64, v: T, line: usize) -> Lst<T> {
     if !(n >= 0.0 && n <= 100_000_000.0) {
         die(line, "`fill` needs how many things to make, from 0 to 100 million.".to_string(), "like: fill(100, 0)");
     }
-    newlst(vec![v; n as usize])
+    newlst(filled(v, n as usize))
 }
 // ---- small helpers for the shorter ways to write things ----
 fn lcat<T: Clone>(a: &Lst<T>, b: &Lst<T>) -> Lst<T> {

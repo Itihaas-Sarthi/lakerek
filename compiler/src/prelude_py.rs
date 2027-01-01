@@ -320,7 +320,7 @@ fn py_lst<T: ToPy>(l: &Lst<T>) -> Py {
 
 fn py_dict<T: ToPy + Clone>(d: &Dct<T>) -> Py {
     let b = py_import("builtins", 0);
-    let ks = newlst(d.borrow().0.iter().map(|p| p.0.clone()).collect::<Vec<String>>());
+    let ks = newlst(d.borrow().0.iter().map(|p| p.0.to_string()).collect::<Vec<String>>());
     let vs = newlst(d.borrow().0.iter().map(|p| p.1.clone()).collect::<Vec<T>>());
     let z = py_call(&py_get(&b, "zip", 0), vec![py_lst(&ks), py_lst(&vs)], 0);
     py_call(&py_get(&b, "dict", 0), vec![z], 0)

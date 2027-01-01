@@ -1,0 +1,1 @@
+fn main() { let room = std::hint::black_box(20000usize); let mut best = vec![0u32; room + 1]; for i in 0..2000usize { let w = i * 37 % 191 + 5; let v = (i * 101 % 503 + 10) as u32; for r in (w..=room).rev() { let o = best[r - w] + v; if o > best[r] { best[r] = o; } } } println!("{}", best[room]); }

@@ -1,0 +1,1 @@
+use std::fmt::Write; fn main() { let mut o = String::with_capacity(48 << 20); for i in 0..3_000_000 { writeln!(o, "line {}", i).unwrap(); } let mut n = 0; for w in o.split('\n') { if w.ends_with('7') { n += w.len() } } println!("{} {}", o.len(), n); }

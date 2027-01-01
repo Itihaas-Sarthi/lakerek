@@ -1,0 +1,19 @@
+n = 11
+function place row n columns down up =
+  if row = n, return 1
+  found = 0
+  loop n
+    c = count
+    if not columns[c] and not down[row + c] and not up[row - c + n]
+      columns[c] = true
+      down[row + c] = true
+      up[row - c + n] = true
+      found += place(row + 1, n, columns, down, up)
+      columns[c] = false
+      down[row + c] = false
+      up[row - c + n] = false
+    end if
+  end loop
+  return found
+end function
+print(place(0, n, fill(n, false), fill(2 * n, false), fill(2 * n + 1, false)))

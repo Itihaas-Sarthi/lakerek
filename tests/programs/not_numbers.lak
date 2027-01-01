@@ -1,0 +1,32 @@
+# sorting lists with things in them that aren't numbers, like endless minus endless
+big = 10
+loop 12, big = big * big
+odd = big - big
+print(big, odd)
+names = []
+x = 5
+loop 400
+  x = (x * 7919 + 13) % 1009
+  if x % 7 = 0
+    add odd to names
+  else
+    add x to names
+  end if
+end loop
+s = sorted(names)
+fine = 0
+loop 399
+  if s[count] <= s[count + 1], fine += 1
+end loop
+print(length(s), s[0], s[1], s[-1], fine)
+sort names
+print(names[0], names[-1])
+thing card has n, who
+cards = []
+loop n in s, add card(n, "c{count}") to cards
+sort cards by n
+print(cards[0].who, cards[-1].n)
+sort cards by n down
+print(cards[0].n, cards[-1].who)
+few = [3, odd, 1, odd, 2]
+print(sorted(few))

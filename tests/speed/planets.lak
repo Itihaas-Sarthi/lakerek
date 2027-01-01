@@ -1,0 +1,49 @@
+# the sun and four planets pull at each other
+thing planet has x, y, z, vx, vy, vz, mass
+function energy all =
+  e = 0
+  loop i from 0 to length(all) - 1
+    a = all[i]
+    e += 0.5 * a.mass * (a.vx * a.vx + a.vy * a.vy + a.vz * a.vz)
+    loop j in all
+      if count > i
+        dx = a.x - j.x
+        dy = a.y - j.y
+        dz = a.z - j.z
+        e -= a.mass * j.mass / sqrt(dx * dx + dy * dy + dz * dz)
+      end if
+    end loop
+  end loop
+  return e
+end function
+function move all, dt =
+  n = length(all)
+  loop i from 0 to n - 1
+    a = all[i]
+    j = i + 1
+    loop while j < n
+      b = all[j]
+      dx = a.x - b.x
+      dy = a.y - b.y
+      dz = a.z - b.z
+      far = dx * dx + dy * dy + dz * dz
+      pull = dt / (far * sqrt(far))
+      a.vx -= dx * b.mass * pull
+      a.vy -= dy * b.mass * pull
+      a.vz -= dz * b.mass * pull
+      b.vx += dx * a.mass * pull
+      b.vy += dy * a.mass * pull
+      b.vz += dz * a.mass * pull
+      j += 1
+    end loop
+  end loop
+  loop p in all
+    p.x += dt * p.vx
+    p.y += dt * p.vy
+    p.z += dt * p.vz
+  end loop
+end function
+all = [planet(0, 0, 0, 0, -0.01, 0, 39.5), planet(4.8, -1.2, -0.1, 0.6, 2.8, -0.02, 0.04), planet(8.3, 4.1, -0.4, -1, 1.8, 0.01, 0.01), planet(12.9, -15.1, -0.2, 1, 0.9, -0.01, 0.002), planet(15.4, -25.9, 0.2, 1, 0.6, -0.03, 0.002)]
+print(round(energy(all), 9))
+loop 3000000, move(all, 0.001)
+print(round(energy(all), 9))

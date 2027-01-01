@@ -2,6 +2,27 @@
 
 The newest version is at the top. What's promised between versions is in [VERSIONS.md](VERSIONS.md).
 
+## 4.1
+
+**About as quick as tuned Rust.** There are 21 small programs in [`tests/speed`](tests/speed), each one in Lakerek and in Rust that was written to be quick, and [the speed page](docs-speed.md) has all the numbers, also where Lakerek loses. You don't have to change anything in your programs:
+
+- Numbers that are always whole run as whole numbers, which computers are much quicker at. A function that isn't sure tries it that way first, and starts again with
+  decimals when a number gets too big.
+- Tables that are multiplied, grids, and loops that fill a list run on every core, and many places at a time.
+- Text, `split`, `join`, sorting, dictionaries, things and JSON are quicker. Ten of those programs were also measured with 4.0: each one runs 2 to 60 times quicker now, and one
+  that counts the words of a long text went from 20 seconds to 0.14.
+- A function that calls itself more than once remembers its last answers, when it only uses what it's given.
+- A very small program is ready to run in 1.1 seconds, which was 1.5. For bigger ones it's about the same as before.
+
+Mistakes that are gone:
+
+- A total that got bigger than 9,007,199,254,740,992 (the biggest number where every whole number still fits) could end a little different when a loop ran on every core.
+- `expect {"a": 1}["a"] = 1` works, and so do `{ }` after `if`, `and` and `not`.
+- Sorting a list that has something in it that isn't a number, like endless minus endless, could stop the program. Those come last now.
+- Stopping `lakerek run` also stops the program it started.
+
+Speed never changes an answer: `node tests/odd_programs.mjs` makes up programs nobody would write, runs them the quick way and the plain way, and compares what they say.
+
 ## 4.0.1
 
 Two mistakes that gave wrong answers. Please update if you have 4.0.

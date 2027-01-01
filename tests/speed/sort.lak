@@ -1,0 +1,10 @@
+names = []
+x = 12345
+loop 3000000
+  x = (x * 1664525 + 12345) % 2147483647
+  add x to names
+end loop
+s = sorted(names)
+t = 0
+loop v in s, t = (t * 31 + v) % 1000003
+print(t, s[0], s[-1])

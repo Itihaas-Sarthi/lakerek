@@ -1,0 +1,18 @@
+n = 30000000
+gone = fill(n + 1, no)
+i = 2
+loop while i * i <= n
+  if not gone[i]
+    j = i * i
+    loop while j <= n
+      gone[j] = yes
+      j += i
+    end loop
+  end if
+  i += 1
+end loop
+total = 0
+loop k from 2 to n
+  if not gone[k], total += 1
+end loop
+print(total)

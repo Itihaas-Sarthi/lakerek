@@ -7,6 +7,7 @@ mod maybe;
 mod library;
 mod packs;
 mod live;
+mod child;
 mod logic;
 mod play;
 mod prove;
@@ -30,7 +31,11 @@ mod native;
 mod tools;
 mod work;
 mod names;
+mod slim;
+mod beside;
+mod numbers;
 mod quick;
+mod tables;
 mod convert;
 mod convert_js;
 mod convert_kinds;
@@ -57,7 +62,7 @@ fn keep_file() -> String {
     let n = PROGRAM.lock().unwrap_or_else(|e| e.into_inner()).clone();
     format!("{}_saved.json", if n.is_empty() { "program" } else { &n })
 }
-const VERSION: &str = "4.0.1";
+const VERSION: &str = "4.1.0";
 // `lakerek debug`: stop before every line
 // the playground's Watch button: note every line that runs, with what every variable holds
 static WATCH_MODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -177,7 +182,7 @@ fn twice_ok(c: &str) -> bool {
 fn js_get(l: &str, i: &str, ln: usize) -> String {
     if twice_ok(l) && twice_ok(i) { format!("({l}[{i}] ?? lget({l}, {i}, {ln}))") } else { format!("lget({l}, {i}, {ln})") }
 }
-const PRELUDE: &str = include_str!("prelude.rs");
+const PRELUDE: &str = concat!(include_str!("prelude.rs"), include_str!("prelude_text.rs"), include_str!("prelude_room.rs"), include_str!("prelude_lists.rs"));
 const PRELUDE_PY: &str = include_str!("prelude_py.rs");
 const PRELUDE_WIN: &str = include_str!("prelude_win.rs");
 const PRELUDE_UNIX_WIN: &str = include_str!("prelude_unix_win.rs");
@@ -191,7 +196,7 @@ fn target_windows() -> bool {
     }
 }
 const PRELUDE_WEB: &str = include_str!("prelude_web.rs");
-const PRELUDE_NET: &str = include_str!("prelude_net.rs");
+const PRELUDE_NET: &str = concat!(include_str!("prelude_net.rs"), include_str!("prelude_json.rs"));
 const PRELUDE_API: &str = include_str!("prelude_api.rs");
 const API_DOCS: &str = include_str!("api_docs.html");
 const NET_WORDS: &[&str] = &["json", "dig", "dig_all", "read_thing", "read_things", "read_csv", "csv", "fetch", "send", "request", "env", "setting", "write_log", "log_to", "args", "files", "exists", "command", "try_command", "command_worked", "command_mistake", "try_request", "answer_code", "answer_header", "human", "send_email", "open_database", "close_database", "db_add", "db_change", "db_remove", "db_read", "db_run", "db_number", "db_text", "db_begin"];
@@ -5467,7 +5472,7 @@ impl C {
                     (Ty::Text, if self.js {
                         format!("(await web_request({}, {}, {}, {}, {}))", how, u, data, heads.1, self.ln)
                     } else {
-                        format!("{{ let m = {}; let u = {}; let d = {}; let h: Vec<(String, String)> = {{ let h: Dct<String> = {}; let k = dkeys(&h); let k = k.borrow().clone(); k.into_iter().map(|k| {{ let v = h.borrow().0.iter().find(|p| p.0 == k).map(|p| p.1.clone()).unwrap_or_default(); (k, v) }}).collect() }}; let away = Away::go(true); let r = {}(&m, &u, &d, &h, {}); away.back(g); r }}", how, u, data, heads.1, if n == "try_request" { "try_request" } else { "web_request" }, self.ln)
+                        format!("{{ let m = {}; let u = {}; let d = {}; let h: Vec<(String, String)> = {{ let h: Dct<String> = {}; let k = dkeys(&h); let k = k.borrow().clone(); k.into_iter().map(|k| {{ let v = h.borrow().0.iter().find(|p| *p.0 == *k).map(|p| p.1.clone()).unwrap_or_default(); (k, v) }}).collect() }}; let away = Away::go(true); let r = {}(&m, &u, &d, &h, {}); away.back(g); r }}", how, u, data, heads.1, if n == "try_request" { "try_request" } else { "web_request" }, self.ln)
                     })
                 }
                 "env" => (Ty::Text, format!("env_get({r}{})", self.txt(one(&mut a))?)),
@@ -5646,7 +5651,7 @@ impl C {
                         return Ok(Some((Ty::Text, format!("(await api_visit({}, {}, {}, {}))", u, d, self.ln, heads.map_or("null".into(), |h| h.1)))));
                     }
                     let d = if a.is_empty() { "None".to_string() } else { format!("Some(({}).js())", one(&mut a).1) };
-                    (Ty::Text, format!("{{ let u = {}; let d = {}; {} api_visit(g, &u, d, h, {}) }}", u, d, heads.map_or("let h = vec![];".into(), |h| format!("let h: Dct<String> = {}; let h: Vec<(String, String)> = h.borrow().0.iter().cloned().collect();", h.1)), self.ln))
+                    (Ty::Text, format!("{{ let u = {}; let d = {}; {} api_visit(g, &u, d, h, {}) }}", u, d, heads.map_or("let h = vec![];".into(), |h| format!("let h: Dct<String> = {}; let h: Vec<(String, String)> = h.borrow().0.iter().map(|p| (p.0.to_string(), p.1.clone())).collect();", h.1)), self.ln))
                 }
                 "number" => (Ty::Num, self.num(one(&mut a))?),
                 "text" => (Ty::Text, self.txt(one(&mut a))?),
@@ -6999,8 +7004,8 @@ impl C {
             let v = self.ex(x)?;
             let Some(v) = self.need(v)? else { return Ok(None) };
             let c = self.txt(v)?;
-            if c.contains("(g") {
-                return Ok(None); // one of the program's own functions could change it halfway
+            if c.replace("(g.", "(").contains("(g") || c.contains(", g)") || c.contains(", g,") {
+                return Ok(None); // one of the program's own functions could change it halfway.  (g.v_seed  is only a look at a variable
             }
             out.push_str(&format!("let t{k} = {c}; "));
             puts.push_str(&format!("{to}.push_str(&t{k}); "));
@@ -8058,7 +8063,9 @@ fn dict_marks(lines: Vec<String>) -> Vec<String> {
                 } else {
                     o.push_str(&w);
                 }
-                last = if matches!(w.as_str(), "return" | "in" | "or" | "add" | "print" | "then") { '=' } else { 'a' };
+                // a value comes after these. (`else {` with nothing behind it is JavaScript's, and has no dictionary)
+                let value = matches!(w.as_str(), "return" | "in" | "or" | "add" | "print" | "then" | "expect" | "if" | "not" | "and" | "is" | "while" | "until" | "unless") || w == "else" && c[z..].iter().collect::<String>().trim() != "{";
+                last = if value { '=' } else { 'a' };
                 i = z;
                 continue;
             }
@@ -8070,7 +8077,7 @@ fn dict_marks(lines: Vec<String>) -> Vec<String> {
                 i += 1;
                 continue;
             }
-            if ch == '{' && matches!(last, '=' | '(' | ',' | '[' | ':' | '+') || ch == '{' && last == '{' {
+            if ch == '{' && (matches!(last, '=' | '(' | ',' | '[' | ':' | '+' | '<' | '{') || last == '>' && !o.trim_end().ends_with("=>")) {
                 let next = c[i + 1..].iter().position(|x| !x.is_whitespace()).map(|k| i + 1 + k);
                 let yes = match next {
                     Some(k) => c[k] == '}' || key(c, k),
@@ -8896,6 +8903,7 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
                 }
                 fn_code.push_str(&api_code(&c, &routes, &raw, &alone));
             }
+            let code_from = out.len();
             out.push_str(&format!("static SRC: &[&str] = &[{}];\nstatic WHERE: &[&str] = &[];\n\n", src_list.join(", ")));
             for (i, (tn, parts)) in c.things.iter().enumerate() {
                 let tys = &c.tf[i];
@@ -8924,17 +8932,16 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
                 out.push_str(&format!("impl T{i} {{ fn parts(&self) -> Self {{ T{i} {{ {} }} }} }}\n", dups.join(", ")));
                 if uses_net {
                     let py = |t: &Option<Ty>| *t == Some(Ty::Py);
-                    let js: Vec<String> = parts.iter().zip(tys).map(|(p, t)| if py(t) { "String::from(\"null\")".to_string() } else { format!("self.f_{}.js()", rid(p)) }).collect();
-                    let holes: Vec<String> = parts.iter().map(|p| if row { "{}".into() } else { format!("\\\"{}\\\":{{}}", p) }).collect();
+                    let js: String = parts.iter().zip(tys).enumerate().map(|(k, (p, t))| format!("o.push_str({:?}); {} ", format!("{}{}", if k > 0 { "," } else { "" }, if row { String::new() } else { format!("\"{}\":", p) }), if py(t) { "o.push_str(\"null\");".to_string() } else { format!("self.f_{}.js_to(o);", rid(p)) })).collect();
                     let takes: Vec<String> = parts.iter().zip(tys).map(|(p, t)| if py(t) { format!("f_{}: py_none()", rid(p)) } else { match (sugar::ready(plain(tn), p), t) {
                         (Some(sugar::Ready::Num(n)), Some(Ty::Num)) => format!("f_{}: part_or(j, {:?}, {:?})?", rid(p), p, n),
                         (Some(sugar::Ready::Text(s)), Some(Ty::Text)) => format!("f_{}: part_or(j, {:?}, {:?}.to_string())?", rid(p), p, s),
                         (Some(sugar::Ready::Bool(b)), Some(Ty::Bool)) => format!("f_{}: part_or(j, {:?}, {})?", rid(p), p, b),
                         _ => format!("f_{}: part_of(j, {:?})?", rid(p), p),
                     } }).map(|x| if c.said.contains(&format!("thing {}", plain(tn))) { x.replacen(": part_or(j,", ": part_left(j,", 1) } else { x }).collect();
-                    out.push_str(&format!("impl Js for T{i} {{ fn js(&self) -> String {{ format!(\"{}\", {}) }} }}\n", if row { format!("[{}]", holes.join(",")) } else { format!("{{{{{}}}}}", holes.join(",")) }, js.join(", ")).replacen("{ format!(", &format!("{{ {}format!(", seen.replace(".show()", ".js()")), 1));
+                    out.push_str(&format!("impl Js for T{i} {{ fn js_to(&self, o: &mut String) {{ {}o.push('{}'); {}o.push('{}'); }} }}\n", seen.replace(".show()", ".js_to(o)"), if row { '[' } else { '{' }, js, if row { ']' } else { '}' }));
                     if !tys.iter().any(py) {
-                        out.push_str(&format!("impl Take for T{i} {{ fn take(j: &J) -> Result<Self, String> {{ Ok(T{i} {{ {} }}) }} fn what() -> String {{ \"{}\".into() }} }}\n", takes.join(", "), if row { format!("a list of {}", parts.len()) } else { format!("a {} with {}", plain(tn), parts.join(", ")) }));
+                        out.push_str(&format!("impl Take for T{i} {{ fn take(j: &J) -> Result<Self, String> {{ Ok(T{i} {{ {} }}) }} fn what() -> String {{ \"{}\".into() }}{} }}\n", takes.join(", "), if row { format!("a list of {}", parts.len()) } else { format!("a {} with {}", plain(tn), parts.join(", ")) }, if row || face { String::new() } else { quick::lists::quick_take(i, parts) }));
                     }
                 }
             }
@@ -8946,7 +8953,7 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
                 out.push_str("fn keep(_: &G) {}\n\n");
             }
             out.push_str(&format!(
-                "fn program() {{\n    {}\n    let mut g = G {{ k_: calls_here(), {}}};\n    g_here(&mut g);\n    {}run(&mut g);\n    {}flush_out();\n    {}\n    {}\n}}\n{}\n\n",
+                "fn program() {{\n    room_open();\n    {}\n    let mut g = G {{ k_: calls_here(), {}}};\n    g_here(&mut g);\n    {}run(&mut g);\n    {}flush_out();\n    {}\n    {}\n}}\n{}\n\n",
                 if c.debug { "STEP.with(|s| s.set(true)); eprintln!(\"Debugging: Enter = run the next line, v = show variables, c = keep running, q = stop\");" } else { "" },
                 inits,
                 if c.keeping() { "keep_start(&g);\n    " } else { "" },
@@ -8963,7 +8970,15 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
                     "fn main() {\n    enable_vt();\n    match std::thread::Builder::new().stack_size(256 << 20).spawn(|| { stack_room(256 << 20); program() }) {\n        Ok(t) => if t.join().is_err() { std::process::exit(101) },\n        Err(_) => program(),\n    }\n}"
                 }
             ));
-            let (main_code, fn_code) = quick::both(&main_code, &fn_code, &fields);
+            out.push_str(&format!("const ONE_CORE: bool = {};\n", !quick::share_out(&main_code, &fn_code)));
+            let (main_code, fn_code) = {
+                // may the program's own variables live in its lines, and not where everything can get to them?
+                let mine = !c.debug && !c.keeping() && !uses_api && !TEST_MODE.load(std::sync::atomic::Ordering::Relaxed) && !main_code.contains("dbg_") && !fn_code.contains("dbg_") && !main_code.contains("tasks_begin()");
+                // what a test file sets up first uses the functions too
+                let setup = if TEST_MODE.load(std::sync::atomic::Ordering::Relaxed) { &setup[..] } else { "" };
+                quick::both(&main_code, &fn_code, &fields, mine, &format!("{}{}", &out[code_from..], setup))
+            };
+            out.push_str(&tables::extra(&main_code, &fn_code));
             out.push_str(&format!("fn run(g: &mut G) {{\n{}}}\n\n", main_code));
             if TEST_MODE.load(std::sync::atomic::Ordering::Relaxed) {
                 let around_test = |n: &str| if around.contains(&n) { format!("Some(|g: &mut G| {{ let _ = f_{}(g); }})", n) } else { "None".to_string() };
@@ -9770,9 +9785,9 @@ fn to_json(src: &str, ds: &[Diag]) -> String {
 // ----------------------------------------------------------------- command line
 
 fn rustc() -> PathBuf {
-    if Command::new("rustc").arg("--version").output().map_or(false, |o| o.status.success()) {
-        return PathBuf::from("rustc");
-    }
+    // only looking where it is: starting it to ask takes as long as making a small program
+    let name = if cfg!(windows) { "rustc.exe" } else { "rustc" };
+    if let Some(p) = std::env::var_os("PATH").and_then(|p| std::env::split_paths(&p).map(|d| d.join(name)).find(|f| f.is_file())) { return p; }
     let home = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).unwrap_or_default();
     std::env::var("CARGO_HOME").map_or_else(|_| Path::new(&home).join(".cargo"), PathBuf::from).join("bin").join("rustc")
 }
@@ -9959,7 +9974,10 @@ fn native(code: &str, rs: &Path, exe: &Path) -> Result<(), String> {
     native_as(code, rs, exe, &[])
 }
 fn native_as(code: &str, rs: &Path, exe: &Path, more: &[&str]) -> Result<(), String> {
-    std::fs::write(rs, code).map_err(|e| format!("Couldn't write {}: {}", rs.display(), e))?;
+    // the ready-made code a program doesn't use is left out first, so Rust has less to read
+    let less = if std::env::var("LAKEREK_WHOLE").is_ok() { code.to_string() } else { slim::slim(code) };
+    std::fs::write(rs, &less).map_err(|e| format!("Couldn't write {}: {}", rs.display(), e))?;
+    if let Ok(p) = std::env::var("LAKEREK_KEEP_RUST") { let _ = std::fs::write(format!("{}.less", p), &less); let _ = std::fs::write(p, code); } // to look at what was made
     let make = || Command::new(rustc())
         .envs(which_rust())
         .args(if code.contains("catch_unwind") { vec![] } else { vec!["-C", "panic=abort"] })
@@ -9971,13 +9989,20 @@ fn native_as(code: &str, rs: &Path, exe: &Path, more: &[&str]) -> Result<(), Str
         .output()
         .map_err(|_| "Lakerek needs Rust to make programs, and it isn't here.\nWhat to do: run Lakerek's installer again. It gets Rust for you. Or get it from https://rustup.rs".to_string());
     let mut out = make()?;
-    if !out.status.success() {
-        // the quicker way didn't fit this program: use the plain one
-        if let Some(plain) = quick::plain(code) {
+    if !out.status.success() && less != code {
+        if std::env::var("LAKEREK_STRICT").is_ok() { eprintln!("SLIM {}", String::from_utf8_lossy(&out.stderr)); }
+        std::fs::write(rs, code).map_err(|e| format!("Couldn't write {}: {}", rs.display(), e))?;
+        out = make()?;
+    }
+    let mut code = code.to_string();
+    while !out.status.success() {
+        // the quicker way didn't fit this program: use the one before it, and at last the plain one
+        if let Some(plain) = quick::plain(&code) {
             if std::env::var("LAKEREK_STRICT").is_ok() { eprintln!("QUICK {}", String::from_utf8_lossy(&out.stderr)); }
+            code = plain.clone();
             std::fs::write(rs, plain).map_err(|e| format!("Couldn't write {}: {}", rs.display(), e))?;
             out = make()?;
-        }
+        } else { break; }
     }
     if !out.status.success() {
         // a mistake in a .rs file of the program's own
@@ -10728,7 +10753,7 @@ fn read_src(file: &str) -> Result<(PathBuf, String), String> {
     Ok((p, src))
 }
 
-const USAGE: &str = "Lakerek 4.0.1
+const USAGE: &str = "Lakerek 4.1.0
 
   lakerek play              write and run programs in your browser, with lessons (or: lakerek play file.lak)
   lakerek run   file.lak    check, compile and run it (words after the file go to args())
@@ -11143,7 +11168,7 @@ fn run_cmd(args: &[String]) -> Result<i32, String> {
             let mut go = Command::new(&exe);
             go.args(&given).env("LAKEREK_FILE", path.display().to_string());
             if testing && std::env::var("LAKEREK_COVER_LIST").is_ok() { go.env("LAKEREK_COVER", &ran); }
-            let st = go.status().map_err(|e| e.to_string())?;
+            let st = child::run(&mut go).map_err(|e| e.to_string())?;
             if let (true, Ok(list), Ok(got)) = (testing, std::env::var("LAKEREK_COVER_LIST"), std::fs::read_to_string(&ran)) {
                 let _ = std::fs::remove_file(&ran);
                 trust::keep(&got, &list, &joined, &path);

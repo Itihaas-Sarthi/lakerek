@@ -705,8 +705,12 @@ fn hear_stop() {
 #[cfg(unix)]
 fn hear_stop() {
     extern "C" { fn signal(n: i32, f: usize) -> usize; }
+    // a second time means right now. Within a second it's the same one: the computer told both this program and the one that started it
+    static FIRST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     extern "C" fn told(_: i32) {
-        if STOPPING.swap(true, std::sync::atomic::Ordering::SeqCst) { std::process::abort(); }
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+        if !STOPPING.swap(true, std::sync::atomic::Ordering::SeqCst) { FIRST.store(now, std::sync::atomic::Ordering::SeqCst); }
+        else if now.abs_diff(FIRST.load(std::sync::atomic::Ordering::SeqCst)) > 1000 { std::process::abort(); }
     }
     unsafe { signal(2, told as usize); signal(15, told as usize); }
 }

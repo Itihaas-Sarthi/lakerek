@@ -1,0 +1,1 @@
+fn main() { let n = 30_000_000usize; let mut g = vec![false; n + 1]; let mut i = 2; while i * i <= n { if !g[i] { let mut j = i * i; while j <= n { g[j] = true; j += i } } i += 1 } println!("{}", g[2..].iter().filter(|x| !**x).count()); }

@@ -1,6 +1,12 @@
 // Takes the waste out of the Rust code Lakerek makes. Nothing a program does changes: it's only faster.
 // If the quicker code were ever refused by the Rust compiler, the plain code is used instead (see native_as).
 use super::*;
+#[path = "texts.rs"]
+mod texts;
+#[path = "things.rs"]
+mod things;
+#[path = "lists.rs"]
+pub mod lists;
 
 // a name in the made code:  l_total  g.v_names  it1  v1
 fn name_at(s: &[u8], i: usize) -> Option<usize> {
@@ -19,7 +25,7 @@ fn past_text(s: &[u8], mut i: usize) -> usize {
     (i + 1).min(s.len())
 }
 // from inside a bracket to the ) that closes it
-fn closes(s: &[u8], mut i: usize) -> usize {
+pub fn closes(s: &[u8], mut i: usize) -> usize {
     let mut deep = 0;
     while i < s.len() {
         match s[i] {
@@ -256,9 +262,10 @@ fn fixed_parts(code: &str) -> String {
     out
 }
 
-// functions that can't go wrong and never call themselves don't need to be written down when they're called
-fn calm(code: &str) -> String {
-    const SAFE: &[&str] = &["if", "for", "while", "match", "sqrt", "abs", "floor", "ceil", "round", "sin", "cos", "tan", "min", "max", "clamp3", "mix3", "rem_by", "trunc", "powi", "powf", "exp", "ln", "atan2", "to_radians", "to_degrees", "clone", "is_empty", "newlst", "new", "upto"];
+// functions that can't go wrong don't need to be written down when they're called. Ones that call themselves only need a look at
+// how much room is left
+const SAFE: &[&str] = &["if", "for", "while", "match", "sqrt", "abs", "floor", "ceil", "round", "sin", "cos", "tan", "min", "max", "clamp3", "mix3", "rem_by", "trunc", "powi", "powf", "exp", "ln", "atan2", "to_radians", "to_degrees", "clone", "is_empty", "newlst", "new", "upto"];
+fn calm(code: &str, outside: &str) -> String {
     let mut bodies: Vec<(String, Vec<String>)> = Vec::new();
     for part in code.split("\nfn f_").skip(1) {
         let Some(name) = part.split('(').next() else { continue };
@@ -287,7 +294,36 @@ fn calm(code: &str) -> String {
         if more.is_empty() { break; }
         ok.extend(more);
     }
+    // and the ones that only call themselves, each other, or those
+    let mut round: HashSet<String> = bodies.iter().map(|b| b.0.clone()).collect();
+    loop {
+        let bad: Vec<String> = bodies.iter().filter(|(n, c)| round.contains(n) && !c.iter().all(|x| x == "at" || round.contains(x))).map(|x| x.0.clone()).collect();
+        if bad.is_empty() { break; }
+        for b in bad { round.remove(&b); }
+    }
+    // a function that calls nothing that has to be written down, and that's only used in the plain way, leaves a note of who used it last
+    let mut lines: Vec<u32> = Vec::new();
+    let mut leaf: HashSet<String> = HashSet::new();
+    if !library::on() {
+        let mut used: HashMap<&str, usize> = HashMap::new();
+        for (p, to) in words(code) { if code[p..to].starts_with("f_") { *used.entry(&code[p..to]).or_default() += 1; } }
+        let mut plain: HashMap<&str, usize> = HashMap::new();
+        for (p, _) in code.match_indices("let _c = Cs::at(g, ") { if let Some(q) = code[p..].find("); ") { *plain.entry(code[p + q + 3..].split('(').next().unwrap_or("")).or_default() += 1; } }
+        for part in code.split("\nfn f_").skip(1) {
+            let (Some(name), Some(open)) = (part.split('(').next(), part.find("{\n")) else { continue };
+            let name = format!("f_{}", name);
+            if ok.contains(&name) || round.contains(&name) { continue; }
+            let b = &part[open..closes(part.as_bytes(), open + 1)];
+            let inner = words(b).iter().any(|(p, to)| b[*p..*to].starts_with("f_") && !ok.contains(&b[*p..*to]));
+            if inner || b.contains("call_line(") || outside.contains(&name) || used.get(&name[..]).copied() != plain.get(&name[..]).map(|n| n + 1) { continue; }
+            // its lines: the numbers at the end of the calls in it
+            let mine: Vec<u32> = b.match_indices(')').filter_map(|(z, _)| { let t = &b[..z]; let d = t.trim_end_matches(|c: char| c.is_ascii_digit()); if d.ends_with(", ") { t[d.len()..].parse().ok() } else { None } }).collect();
+            lines.extend(mine);
+            leaf.insert(name);
+        }
+    }
     let mut out = String::with_capacity(code.len());
+    if !leaf.is_empty() { lines.sort(); lines.dedup(); out.push_str(&format!("let _ = LEAF_LINES.set(&{:?});\n", lines)); }
     let mut rest = code;
     while let Some(p) = rest.find("let _c = Cs::at(g, ") {
         out.push_str(&rest[..p]);
@@ -295,30 +331,113 @@ fn calm(code: &str) -> String {
         let Some(q) = after.find("); ") else { break };
         let call = &after[q + 3..];
         let name = call.split('(').next().unwrap_or("");
-        out.push_str(if ok.contains(name) { "" } else { &after[..q + 3] });
+        let line = &after["let _c = Cs::at(g, ".len()..q];
+        if ok.contains(name) {} else if round.contains(name) { out.push_str(&format!("deep_enough(g, {}); ", line)); }
+        else if leaf.contains(name) && !lines.contains(&line.parse().unwrap_or(0)) { out.push_str(&format!("used_at(g, {}); ", line)); } else { out.push_str(&after[..q + 3]); }
         rest = call;
     }
     out.push_str(rest);
     out
 }
 
-thread_local! { static WAS: std::cell::RefCell<Vec<(String, String)>> = std::cell::RefCell::new(Vec::new()); }
+thread_local! { static WAS: std::cell::RefCell<Vec<Vec<(String, String)>>> = std::cell::RefCell::new(Vec::new()); }
+// A function that only works something out from a few numbers, and calls itself more than once, often works the same thing out again
+// and again. It remembers its last answers, and stops doing that when it doesn't help.
+fn remember(fns: &str) -> Option<String> {
+    if std::env::var("LAKEREK_FORGET").is_ok() || library::on() { return None; }
+    let text = format!("\n{}", fns);
+    let (mut made, mut at) = (String::new(), 0);
+    for f in funs("", fns).iter().skip(1) {
+        let fits = |k: &str| matches!(k, "f64" | "i64" | "bool");
+        if f.params.is_empty() || f.params.len() > 4 || !f.params.iter().all(|p| fits(&p.1)) || !fits(&f.gives) || f.body.contains("g.") || f.body.contains('"') { continue; }
+        let calls = calls_in(&f.body);
+        if calls.iter().filter(|c| c.1 == f.name).count() < 2 || !calls.iter().all(|c| c.1 == f.name || SAFE.contains(&&c.1[..]) || matches!(&c.1[..], "deep_enough" | "rem" | "rem_whole" | "rem_by_whole" | "div" | "at" | "to_whole")) { continue; }
+        let Some(p) = text[at..].find(&format!("\nfn {}(", f.name)).map(|p| p + at) else { continue };
+        let Some(b) = text[p..].find("{\n").map(|b| p + b) else { continue };
+        let n = f.params.len();
+        let list = |w: &str| f.params.iter().map(|q| format!("{}{}", q.0, w)).collect::<Vec<_>>().join(", ");
+        made.push_str(&text[at..p]);
+        made.push_str(&text[p..b].replace("mut l_", "l_"));
+        made.push_str(&format!("{{\nthread_local! {{ static KNOWN: Known<{n}> = const {{ Known::new() }}; }}\nlet k_ = [{keys}];\nlet r_ = KNOWN.with(|k| k.look(&k_));\nif let Some(v) = r_ {{ return Bits::back(v); }}\nlet v = {name}_work(g, {all});\nKNOWN.with(|k| k.put(&k_, v.bits()));\nv\n}}\n", keys = list(".bits()"), name = f.name, all = list("")));
+        made.push_str(&text[p..b].replacen(&format!("fn {}(", f.name), &format!("fn {}_work(", f.name), 1));
+        at = b;
+    }
+    if at == 0 { return None; }
+    made.push_str(&text[at..]);
+    Some(made[1..].to_string())
+}
+// numbers that are always whole become real whole numbers
+fn with_whole(main: &str, fns: &str, fields: &str, mine: bool, outside: &str) -> Option<(String, String)> {
+    if std::env::var("LAKEREK_DECIMALS").is_ok() || library::on() { return None; }
+    let all: Vec<numbers::Part> = funs(main, fns).into_iter().map(|f| numbers::Part { name: f.name, params: f.params, gives: f.gives, body: f.body }).collect();
+    let (new, extra) = numbers::whole(&all, fields, mine, outside)?;
+    let text = format!("\n{}", fns);
+    let (mut at, mut made) = (0, String::with_capacity(text.len() + 1000));
+    for (f, n) in all.iter().zip(&new).skip(1) {
+        let Some((params, gives, body)) = n else { continue };
+        let Some(p) = text[at..].find(&format!("\nfn {}(", f.name)).map(|p| p + at) else { return None };
+        let b = text[p..].find("{\n").map(|b| p + b)?;
+        let end = closes(text.as_bytes(), b + 1);
+        if end >= text.len() { return None; }
+        let mut head = text[p..b].to_string();
+        for (q, w) in params.iter().zip(&f.params) { if q.1 != w.1 { head = head.replacen(&format!("{}: {}", w.0, w.1), &format!("{}: {}", q.0, q.1), 1); } }
+        if *gives != f.gives { let k = head.rfind("->")?; head.truncate(k); head.push_str(&format!("-> {} ", gives)); }
+        made.push_str(&text[at..p]);
+        made.push_str(&head);
+        made.push_str("{\n");
+        made.push_str(body.trim_end());
+        made.push('\n');
+        at = end;
+    }
+    made.push_str(&text[at..]);
+    made.push_str(&extra);
+    Some((new[0].as_ref()?.2.clone(), made[1..].to_string()))
+}
 // the main program and its functions
-pub fn both(main: &str, fns: &str, fields: &str) -> (String, String) {
+pub fn both(main: &str, fns: &str, fields: &str, mine: bool, outside: &str) -> (String, String) {
+    let (a, b) = first_ones(main, fns, fields, mine, outside);
+    if WAS.with(|w| w.borrow().is_empty()) { return (a, b); }
+    let (c, d) = (lists::quicker(&a, fields), lists::quicker(&b, fields));
+    if c != a || d != b { WAS.with(|w| w.borrow_mut().push(vec![(c.clone(), a), (d.clone(), b)])); }
+    let (e, f) = things::quicker(&c, &d);
+    if e != c || f != d { WAS.with(|w| w.borrow_mut().push(vec![(e.clone(), c), (f.clone(), d)])); }
+    (e, f)
+}
+fn first_ones(main: &str, fns: &str, fields: &str, mine: bool, outside: &str) -> (String, String) {
+    WAS.with(|w| w.borrow_mut().clear());
     if std::env::var("LAKEREK_PLAIN").is_ok() || DEBUG_MODE.load(std::sync::atomic::Ordering::Relaxed) { return (main.to_string(), fns.to_string()); }
     const CUT: &str = "\n/*FUNCTIONS*/\n";
-    let all = calm(&fixed_parts(&lend(&format!("{}{}{}", main, CUT, fns))));
+    let all = calm(&fixed_parts(&lend(&format!("{}{}{}", main, CUT, fns))), outside);
     let Some((a, b)) = all.split_once(CUT) else { return (main.to_string(), fns.to_string()) };
     let (a, b) = faster(a, b, fields);
-    WAS.with(|w| *w.borrow_mut() = vec![(a.clone(), main.to_string()), (b.clone(), fns.to_string())]);
-    (a, b)
+    let mut was = vec![vec![(a.clone(), main.to_string()), (b.clone(), fns.to_string())]];
+    let (mut c, mut d) = (a, b);
+    if let Some((e, f)) = with_whole(&c, &d, fields, mine, outside) {
+        was.push(vec![(e.clone(), c), (f.clone(), d)]);
+        (c, d) = (e, f);
+    }
+    if let Some(f) = remember(&d) {
+        was.push(vec![(f.clone(), d)]);
+        d = f;
+    }
+    let (e, f) = texts::quicker(&c, &d, fields, outside);
+    if e != c || f != d {
+        was.push(vec![(e.clone(), c), (f.clone(), d)]);
+        (c, d) = (e, f);
+    }
+    let (e, f) = tables::quick(&c, &d, fields);
+    if e != c || f != d { was.push(vec![(e.clone(), c), (f.clone(), d)]); }
+    WAS.with(|w| *w.borrow_mut() = was);
+    (e, f)
 }
 // the same program without any of this
 pub fn plain(code: &str) -> Option<String> {
-    let was = WAS.with(|w| std::mem::take(&mut *w.borrow_mut()));
+    let was = WAS.with(|w| w.borrow_mut().pop()).unwrap_or_default();
     let mut out = code.to_string();
     for (quick, plain) in was {
-        if !quick.trim().is_empty() { out = out.replacen(quick.trim_end(), plain.trim_end(), 1); }
+        // /*PROOF*/ at the end has something else in its place by now
+        let own = |t: &str| t.trim_end().trim_end_matches("/*PROOF*/").trim_end().to_string();
+        if !quick.trim().is_empty() { out = out.replacen(&own(&quick), &own(&plain), 1); }
     }
     if out != code { Some(out) } else { None }
 }
@@ -408,7 +527,7 @@ fn whole(e: &str, known: &dyn Fn(&str) -> bool) -> bool {
     known(e)
 }
 // the parts between the commas
-fn cut(inside: &str) -> Vec<&str> {
+pub fn cut(inside: &str) -> Vec<&str> {
     let b = inside.as_bytes();
     let (mut k, mut from, mut out) = (0, 0, Vec::new());
     while k < b.len() {
@@ -558,17 +677,19 @@ fn use_whole(b: &str, known: &dyn Fn(&str) -> bool) -> String {
 // ---- sharing a loop out ----
 const FINE: &[&str] = &[
     "if", "for", "while", "loop", "match", "Some", "sqrt", "abs", "floor", "ceil", "round", "sin", "cos", "tan", "min", "max", "clamp3", "mix3", "rem", "rem_by", "rem_whole", "rem_by_whole", "div", "trunc", "powi", "powf", "exp", "ln", "atan2",
-    "to_radians", "to_degrees", "is_empty", "upto", "span", "span_at", "llen", "tlen", "from", "cat", "numtxt", "new", "clone", "starts_with", "ends_with", "contains", "round_to", "at",
+    "to_radians", "to_degrees", "is_empty", "upto", "span", "span_at", "llen", "tlen", "from", "cat", "numtxt", "new", "clone", "starts_with", "ends_with", "contains", "round_to", "at", "used_at", "deep_enough",
 ];
-const FINE_INSIDE: &[&str] = &["newlst", "lpush", "lset", "lset_at", "lget", "lget_at", "lget_into", "lget_at_into", "push_str", "push", "get", "get_mut", "Th", "newdct", "dset", "dget", "dhas", "dget_or", "borrow", "len", "tsplit", "lfill", "to_string", "chars", "to_uppercase", "to_lowercase", "trim", "vec"];
+const FINE_INSIDE: &[&str] = &["newlst", "lpush", "lset", "lset_at", "lget", "lget_at", "lget_into", "lget_at_into", "push_str", "push", "get", "get_mut", "Th", "newdct", "dset", "dget", "dhas", "dget_or", "borrow", "len", "tsplit", "lfill", "mkth", "to_string", "chars", "to_uppercase", "to_lowercase", "trim", "vec"];
 const PLAIN_KIND: &[&str] = &["f64", "bool", "String"];
 
 fn calls_in(b: &str) -> Vec<(usize, String)> {
     words(b).into_iter().filter(|(p, e)| (b[*e..].starts_with('(') || b[*e..].starts_with("!(") || b[*e..].starts_with("![")) && !b[..*p].ends_with("let ")).map(|(p, e)| (p, b[p..e].to_string())).collect()
 }
+// values, lists and things, without functions or anything from outside in them. What a round makes itself is only its own
+fn own_kind(k: &str) -> bool { words(k).iter().all(|(a, z)| { let w = &k[*a..*z]; matches!(w, "f64" | "i64" | "bool" | "String" | "Lst" | "Dct" | "Th") || w.starts_with('T') && w.len() > 1 && w[1..].bytes().all(|c| c.is_ascii_digit()) }) }
 // functions that only use what they're given: they can run beside each other
 fn alone_funs(all: &[Fun]) -> Names {
-    let mut ok: Names = all.iter().filter(|f| f.name.starts_with("f_") && f.params.iter().all(|p| PLAIN_KIND.contains(&p.1.as_str())) && PLAIN_KIND.contains(&f.gives.as_str()) && !words(&f.body).iter().any(|(a, z)| f.body[*a..*z].starts_with("g.v_"))).map(|f| f.name.clone()).collect();
+    let mut ok: Names = all.iter().filter(|f| f.name.starts_with("f_") && f.params.iter().all(|p| own_kind(&p.1)) && own_kind(&f.gives) && !words(&f.body).iter().any(|(a, z)| f.body[*a..*z].starts_with("g.v_"))).map(|f| f.name.clone()).collect();
     loop {
         let no: Vec<String> = all.iter().filter(|f| ok.contains(&f.name) && !calls_in(&f.body).iter().all(|(_, c)| FINE.contains(&c.as_str()) || FINE_INSIDE.contains(&c.as_str()) || ok.contains(c))).map(|f| f.name.clone()).collect();
         if no.is_empty() { return ok; }
@@ -668,7 +789,7 @@ fn plan(b: &str, kind: &dyn Fn(&str) -> Option<String>, known: &dyn Fn(&str) -> 
             let head = format!(" = ({} + ", n);
             b[u[0].1..].starts_with(&head) && u[1].0 == u[0].1 + 4 && stmt(u[0].0) && { let z = end_of(u[0].0); whole(&b[u[0].1 + 3..z], known) }
         }) {
-            let safe = uses.chunks(2).all(|u| { let z = end_of(u[0].0); b[u[1].1 + 3..z - 1].strip_suffix("_f64").and_then(|x| x.parse::<f64>().ok()).map_or(false, |x| x >= 0.0) });
+            let safe = uses.chunks(2).all(|u| { let z = end_of(u[0].0); never_below(&b[u[1].1 + 3..z - 1]) });
             roles.push((n.clone(), Role::Sum(safe)));
             continue;
         }
@@ -699,8 +820,29 @@ fn plan(b: &str, kind: &dyn Fn(&str) -> Option<String>, known: &dyn Fn(&str) -> 
     let _ = after;
     // a round that only sets things leaves nothing behind but the last one
     if roles.iter().all(|r| matches!(r.1, Role::Own | Role::Inside(_))) && lists.is_empty() { return None; }
+    // a list of short new texts is mostly asking for memory, and one core that uses its own again is quicker at that (see prelude_room.rs)
+    if lists.iter().any(|l| kind(l).as_deref() == Some("Lst<String>")) && !heavy(b) { return None; }
     Some(Plan { roles, lists })
 }
+// is this number surely 0 or more? Only the plain cases: fixed numbers, count, and sums, times, remainders and abs of those
+fn never_below(e: &str) -> bool {
+    let e = e.trim();
+    let s = e.as_bytes();
+    if s.first() == Some(&b'(') && closes(s, 1) == s.len() - 1 { return never_below(&e[1..s.len() - 1]); }
+    for o in [" + ", " * "] {
+        let (mut i, mut from, mut all) = (0, 0, true);
+        while i < s.len() {
+            match s[i] { b'"' => { i = past_text(s, i); continue; } b'(' | b'[' | b'{' => { i = closes(s, i + 1) + 1; continue; } _ => {} }
+            if e[i..].starts_with(" - ") || e[i..].starts_with(" / ") { return false; }
+            if s[i..].starts_with(o.as_bytes()) { all &= never_below(&e[from..i]); i += 3; from = i; } else { i += 1; }
+        }
+        if from > 0 { return all && never_below(&e[from..]); }
+    }
+    if let Some(x) = ["rem(", "rem_by(", "rem_whole(", "rem_by_whole("].iter().find_map(|w| e.strip_prefix(w)) { return closes(x.as_bytes(), 0) == x.len() - 1 && never_below(cut(&x[..x.len() - 1])[0]); }
+    if let Some(x) = e.strip_suffix(".abs()") { return x.starts_with('(') && closes(x.as_bytes(), 1) == x.len() - 1; }
+    e.strip_suffix("_f64").and_then(|x| x.parse::<f64>().ok()).map_or(false, |x| x >= 0.0) || e.strip_prefix('c').map_or(false, |x| !x.is_empty() && x.bytes().all(|c| c.is_ascii_digit()))
+}
+fn heavy(body: &str) -> bool { body.contains("loop {") || body.contains("for i") || body.contains("(g") }
 fn local(n: &str) -> String { format!("p_{}", n.trim_start_matches("g.")) }
 fn renamed(b: &str, names: &HashMap<String, String>) -> String {
     let mut out = String::with_capacity(b.len());
@@ -778,11 +920,24 @@ fn counted(b: &str, p: usize, kind: &dyn Fn(&str) -> Option<String>, known: &dyn
 fn shared_loop(v: &str, range: &str, start: &str, body: &str, how: &Plan, kind: &dyn Fn(&str) -> Option<String>) -> String {
     let mut names: HashMap<String, String> = how.roles.iter().map(|(n, _)| (n.clone(), local(n))).collect();
     for l in &how.lists { names.insert(l.clone(), local(l)); }
+    let as_written = format!("for {v} in 0..n_ {{ {start}\n{body}}}");
     // a value that's only set in some rounds has to say that it was
     let mut body = body.to_string();
     let mut marks: Vec<(usize, String)> = how.roles.iter().filter_map(|(n, r)| if let Role::Inside(at) | Role::Best(_, _, at) = r { Some((*at, local(n))) } else { None }).collect();
     marks.sort_by(|a, b| b.0.cmp(&a.0));
     for (at, p) in &marks { body.insert_str(*at, &format!("s_{p} = true; ")); }
+    // a total that goes up and down remembers how far from 0 it got on the way: past 2^53 it isn't exact any more, even when it comes back
+    let far: Vec<(usize, String)> = how.roles.iter().enumerate().filter_map(|(i, (n, r))| if matches!(r, Role::Sum(false)) { Some((i, local(n))) } else { None }).collect();
+    for (i, p) in &far {
+        let n = &how.roles[*i].0;
+        let set = format!("{} = ({} + ", n, n);
+        let mut at = 0;
+        while let Some(x) = body[at..].find(&set).map(|x| x + at) {
+            at = closes(body.as_bytes(), x + n.len() + 4) + 1; // past the ) that closes it, to the ;
+            if x > 0 && !matches!(body.as_bytes()[x - 1], b'\n' | b' ' | b'{') || body.as_bytes().get(at) != Some(&b';') { continue; }
+            body.insert_str(at + 1, &format!("\nh_{p} = h_{p}.max({n}.abs());"));
+        }
+    }
     let body = renamed(&body, &names);
     let start = renamed(start, &names);
     let empty = |k: &str| match k { "f64" => "0.0_f64", "bool" => "false", _ => "String::new()" };
@@ -809,7 +964,9 @@ fn shared_loop(v: &str, range: &str, start: &str, body: &str, how: &Plan, kind: 
         gives.push(p);
         kinds.push(k);
     }
+    let mut rooms = String::new();
     for (i, l) in how.lists.iter().enumerate() {
+        rooms.push_str(&format!("{l}.borrow_mut().reserve(t.iter().map(|r| r.{}.len()).sum::<usize>()); ", how.roles.len() + i));
         let k = kind(l).unwrap();
         let p = local(l);
         lets.push_str(&format!("let {p}: {k} = newlst(Vec::new()); "));
@@ -817,21 +974,29 @@ fn shared_loop(v: &str, range: &str, start: &str, body: &str, how: &Plan, kind: 
         kinds.push(format!("Vec<{}>", &k[4..k.len() - 1]));
         join.push_str(&format!("{l}.borrow_mut().extend(r.{}); ", how.roles.len() + i));
     }
+    for (_, p) in &far { lets.push_str(&format!("let mut h_{p}: f64 = 0.0; ")); gives.push(format!("h_{p}")); kinds.push("f64".into()); }
     // sums stay exact below 2^53. Past that, going one by one could round in another way, so then it does
-    let sums: Vec<String> = how.roles.iter().filter(|x| matches!(x.1, Role::Sum(_))).map(|(n, _)| n.clone()).collect();
-    let big = if sums.is_empty() { "false".to_string() } else { sums.iter().map(|n| { let i = how.roles.iter().position(|x| &x.0 == n).unwrap(); format!("t.iter().map(|r| r.{i}.abs()).sum::<f64>() + {n}.abs() > 4e15") }).collect::<Vec<_>>().join(" || ") };
-    let heavy = body.contains("loop {") || body.contains("for i") || body.contains("(g");
+    let sums: Vec<(usize, String)> = how.roles.iter().enumerate().filter(|(_, x)| matches!(x.1, Role::Sum(_))).map(|(i, x)| (i, x.0.clone())).collect();
+    let most = |i: usize| far.iter().position(|x| x.0 == i).map(|k| k + how.roles.len() + how.lists.len());
+    let big = if sums.is_empty() { "false".to_string() } else { sums.iter().map(|(i, n)| format!("t.iter().map(|r| r.{i}.abs()).sum::<f64>() + {n}.abs(){} > 4e15", most(*i).map_or(String::new(), |m| format!(" + t.iter().map(|r| r.{m}).fold(0.0, f64::max)")))).collect::<Vec<_>>().join(" || ") };
+    let again = if sums.is_empty() { join.clone() } else {
+        let big = sums.iter().map(|(i, n)| format!("r.{i}.abs() + {n}.abs(){} > 4e15", most(*i).map_or(String::new(), |m| format!(" + r.{m}")))).collect::<Vec<_>>().join(" || ");
+        format!("if ({big}) {{ {as_written} }} else {{ {join}}} ")
+    };
+    let heavy = heavy(&body);
     let tail = if gives.len() == 1 { "," } else { "" };
     format!(
-        "{{ {firsts}let n_ = {range}; let gp_ = SendBox(&*g as *const G);\nlet part_ = |from_: i64, to_: i64| -> ({kinds}{tail}) {{ let mut g_ = g_beside(*gp_.it()); let g = &mut *g_; {lets}\nfor {v} in from_..to_ {{ {start}\n{body}}}\n({gives}{tail}) }};\nlet mut one_ = true;\nif n_ > {least} && !BESIDE.with(|b| b.get()) {{ if let Some(t) = every_core(n_, &SendBox(&part_)) {{ if !({big}) {{ one_ = false; for r in t {{ {join}}} }} }} }}\nif one_ {{ let r = part_(0, n_); {again}}} }}",
-        kinds = kinds.join(", "), gives = gives.join(", "), least = if heavy { 32 } else { 4096 }, again = join
+        "{{ {firsts}let n_ = {range}; let gp_ = SendBox(&*g as *const G);\nlet part_ = |from_: i64, to_: i64| -> ({kinds}{tail}) {{ let mut g_ = g_beside(*gp_.it()); let g = &mut *g_; {lets}\nfor {v} in from_..to_ {{ {start}\n{body}}}\n({gives}{tail}) }};\nlet mut one_ = true;\nif n_ > {least} && !BESIDE.with(|b| b.get()) {{ if let Some(t) = every_core(n_, &SendBox(&part_)) {{ if !({big}) {{ one_ = false; {rooms}for r in t {{ {join}}} }} }} }}\nif one_ {{ let r = part_(0, n_);\n{again}}} }}",
+        kinds = kinds.join(", "), gives = gives.join(", "), least = if heavy { 32 } else { 4096 }
     )
 }
 
+// may loops use every core?
+pub fn share_out(main: &str, fns: &str) -> bool { !(main.contains("tasks_begin()") || main.contains("api_serve") || fns.contains("api_serve")) && std::env::var("LAKEREK_ONE").is_err() }
 pub fn faster(main: &str, fns: &str, fields: &str) -> (String, String) {
     let mut all = funs(main, fns);
     let (shared, own) = whole_names(&all, library::on());
-    let share_out = !(main.contains("tasks_begin()") || main.contains("api_serve") || fns.contains("api_serve")) && std::env::var("LAKEREK_ONE").is_err();
+    let share_out = share_out(main, fns);
     for i in 0..all.len() {
         let known = |n: &str| shared.contains(n) || own[i].contains(n);
         all[i].body = use_whole(&all[i].body, &known);

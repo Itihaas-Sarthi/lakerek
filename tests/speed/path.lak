@@ -1,0 +1,34 @@
+# the shortest way through a big maze of walls
+wide = 5000
+tall = 5000
+walls = fill(wide * tall, no)
+seed = 99
+loop wide * tall
+  seed = seed * 16807 % 2147483647
+  walls[count] = seed % 10 < 3
+end loop
+walls[0] = no
+steps = fill(wide * tall, -1)
+steps[0] = 0
+line_up = [0]
+next = 0
+far = 0
+loop while next < length(line_up)
+  here = line_up[next]
+  next += 1
+  x = here % wide
+  y = floor(here / wide)
+  far = max(far, steps[here])
+  loop way in [[1, 0], [-1, 0], [0, 1], [0, -1]]
+    nx = x + way[0]
+    ny = y + way[1]
+    if nx >= 0 and nx < wide and ny >= 0 and ny < tall
+      spot = ny * wide + nx
+      if not walls[spot] and steps[spot] = -1
+        steps[spot] = steps[here] + 1
+        add spot to line_up
+      end if
+    end if
+  end loop
+end loop
+print(length(line_up), far)

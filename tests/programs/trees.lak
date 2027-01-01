@@ -1,0 +1,73 @@
+# things that are looked at where they are, and things made in loops that run on every core
+thing tree has left as tree or nothing, right as tree or nothing, worth as number
+function grow deep, w =
+  if deep = 0, return tree(nothing, nothing, w)
+  return tree(grow(deep - 1, w), grow(deep - 1, w + 1), w)
+end function
+function size t =
+  if t.left is nothing, return 1
+  return size(t.left) + size(t.right) + 1
+end function
+function total_of t =
+  if t is nothing, return 0
+  return t.worth + total_of(t.left) + total_of(t.right)
+end function
+total = 0
+loop 500, total += size(grow(6, count))
+print("sizes", total)
+total = 0
+loop 500, total += total_of(grow(5, count))
+print("worths", total)
+
+# this one changes the tree while a part of it is being looked at
+function cut_left t =
+  t.left = nothing
+  return 100
+end function
+function both_of a, b =
+  if a is nothing, return b
+  return size(a) + b
+end function
+t = grow(3, 1)
+print("changed in between", both_of(t.left, cut_left(t)), size_or(t))
+function size_or t =
+  if t.left is nothing and t.right is not nothing, return size(t.right)
+  return 0
+end function
+
+# a function that changes what it gets, and then looks at it
+function prune t, other =
+  other.left = nothing
+  if t is nothing, return -1
+  return t.worth
+end function
+t = grow(2, 5)
+print("pruned", prune(t.left, t), t.left is nothing)
+
+# the same part twice, and parts of parts
+t = grow(4, 2)
+print("parts", size(t.left.right), size(t.right.right.left), total_of(t.left) - total_of(t.right))
+t.left = t.right
+print("shared", t.left = t.right, size(t.left) + size(t.right))
+
+# things from outside a shared loop stay as they were
+keep = grow(8, 3)
+worth = 0
+loop 2000, worth += size(keep.left) + count % 3
+print("kept", worth, size(keep))
+
+# trees that are kept in a list
+woods = []
+loop 40, add grow(count % 5, count) to woods
+all = 0
+loop w in woods, all += size(w)
+print("woods", all, total_of(woods[7]))
+
+# and a mistake in the middle of a shared loop says the same thing
+function deep_worth t, n =
+  if n = 0, return t.worth
+  return deep_worth(t.left, n - 1)
+end function
+total = 0
+loop 3000, total += deep_worth(grow(3, count), 2 + (if count = 2900 then 4 else 0))
+print("never here", total)

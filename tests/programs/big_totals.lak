@@ -1,0 +1,84 @@
+# Totals past 2^53 aren't exact any more, and then the order of adding matters. Lakerek may only share out a loop when that changes nothing
+t = 0
+w = -9223372036854775808
+z = 1
+k = 3
+q = 9007199254740992
+function left n = return 5 - n
+function work_out n =
+  s = n
+  loop 30, s = (s * 31 + count) % 1009
+  return s
+end function
+loop 50
+  t += count * 3
+  w += count
+  z += (count % 2 * 2 - 1) * 9007199254740993 + count
+  q += 1
+  if count % 3 = 0, k += left(count)
+end loop
+print(t, w, z, k, q)
+loop 90000
+  t += work_out(count)
+  w += work_out(count) % 7
+  z += (floor(count / 7) % 2 * 2 - 1) * 9007199254740993 + work_out(count)
+  q += 1
+  if count % 3 = 0, k += left(work_out(count))
+end loop
+print(t, w, z, k, q)
+function inside_one n =
+  a = 9007199254740993
+  b = 0
+  loop n
+    a += work_out(count) % 2
+    b -= 1
+    b += left(work_out(count))
+  end loop
+  print(a, b)
+  return a
+end function
+print(inside_one(40), inside_one(9000), inside_one(50000))
+# the story grows in one place, also with the program's own variables in the line
+names = ["ab", "cd", "ef"]
+seed = 1
+story = ""
+loop 20000
+  seed = seed * 16807 % 2147483647
+  story += names[seed % 3] + if seed % 2 = 0 then "-" else "+"
+end loop
+print(length(story), part(story, 0, 30))
+function add_to_story n =
+  story += "!"
+  return n
+end function
+story = "a"
+story += text(add_to_story(1)) + "b"
+print(story)
+# numbers that begin near 2^52, and grow slowly from there
+a = (-4503599627370496)
+b = 0
+if true, a -= 1
+print(a, b)
+c = 4503599627370495
+loop 40, c += 16
+print(c)
+d = 2251799813685248
+loop 40, d += 16
+print(d)
+e = 9007199254740980
+loop 40, e += 1
+print(e)
+f = 4503599627370496
+g = f
+g += 1
+print(g, f)
+n = 0
+loop while n < 100, n += 1
+print(n)
+function up n =
+  k = 0
+  loop 20, n += 7
+  loop 30, n -= 16
+  return n + k
+end function
+print(up(9007199254740900), up(3), up(-4503599627370496))

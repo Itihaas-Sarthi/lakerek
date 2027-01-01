@@ -1,0 +1,12 @@
+room = 20000
+things = 2000
+best = fill(room + 1, 0)
+loop things
+  weight = count * 37 % 191 + 5
+  worth = count * 101 % 503 + 10
+  loop r from room down to weight
+    other = best[r - weight] + worth
+    if other > best[r], best[r] = other
+  end loop
+end loop
+print(best[room])

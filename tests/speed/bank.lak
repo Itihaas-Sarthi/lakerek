@@ -1,0 +1,25 @@
+# lots of payments between accounts
+money = {"none": 0}
+loop 50000, money["account {count}"] = 1000
+seed = 5
+done = 0
+loop 3000000
+  seed = seed * 16807 % 2147483647
+  from_who = "account {seed % 50000}"
+  seed = seed * 16807 % 2147483647
+  to_who = "account {seed % 50000}"
+  seed = seed * 16807 % 2147483647
+  amount = seed % 300
+  if money[from_who] >= amount and from_who != to_who
+    money[from_who] -= amount
+    money[to_who] += amount
+    done += 1
+  end if
+end loop
+best = 0
+total = 0
+loop who in keys(money)
+  best = max(best, money[who])
+  total += money[who]
+end loop
+print(done, best, total)

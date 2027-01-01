@@ -1,0 +1,3 @@
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering::Relaxed};
+fn prime(n: u32) -> bool { if n < 2 { return false } if n % 2 == 0 { return n == 2 } let mut d = 3u32; while d * d <= n { if n % d == 0 { return false } d += 2 } true }
+fn main() { let next = AtomicU32::new(0); let all = AtomicU64::new(0); let n = 10_000_000u32; std::thread::scope(|s| for _ in 0..std::thread::available_parallelism().unwrap().get() { s.spawn(|| { let mut t = 0u64; loop { let a = next.fetch_add(20000, Relaxed); if a >= n { break } for i in a..(a + 20000).min(n) { t += prime(i) as u64 } } all.fetch_add(t, Relaxed); }); }); println!("{}", all.load(Relaxed)); }

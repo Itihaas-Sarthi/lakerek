@@ -1,0 +1,28 @@
+size = 512
+cells = []
+loop size * size, add (count * 7919 % 5 = 0) to cells
+function alive cells size x y =
+  return cells[(y + size) % size * size + (x + size) % size]
+end function
+loop 60
+  next = fill(size * size, false)
+  loop size
+    y = count
+    loop size
+      x = count
+      near = 0
+      loop dy from -1 to 1
+        loop dx from -1 to 1
+          if (dx != 0 or dy != 0) and alive(cells, size, x + dx, y + dy), near += 1
+        end loop
+      end loop
+      next[y * size + x] = near = 3 or (near = 2 and cells[y * size + x])
+    end loop
+  end loop
+  cells = next
+end loop
+total = 0
+loop c in cells
+  if c, total += 1
+end loop
+print(total)

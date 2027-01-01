@@ -1,0 +1,19 @@
+size = 2000
+inside = 0
+loop row from 0 to size - 1
+  cy = row * 2 / size - 1
+  loop col from 0 to size - 1
+    cx = col * 3 / size - 2
+    x = 0
+    y = 0
+    n = 0
+    loop while n < 200 and x * x + y * y < 4
+      t = x * x - y * y + cx
+      y = 2 * x * y + cy
+      x = t
+      n += 1
+    end loop
+    if n = 200, inside += 1
+  end loop
+end loop
+print(inside)

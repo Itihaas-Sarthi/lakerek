@@ -90,8 +90,8 @@ print(twice(item * 3, 2))            # 18
 print(twice(upper, "hi"))            # HI
 ```
 
-**Much faster.** Calls, lists, things and dictionaries are 3 to 20 times faster than in 2.2, and long loops use every core of the
-computer by themselves, with exactly the same answers. [The real numbers](docs-speed.md)
+**About as quick as tuned Rust** (since 4.1). Whole numbers, text, sorting, dictionaries and tables got much quicker, and long loops use every core of the
+computer by themselves, with exactly the same answers. [The real numbers](docs-speed.md), also where Lakerek loses
 ```lakerek
 threes = 0
 loop 5000000
@@ -1482,17 +1482,20 @@ A function is for calling, so it can't be kept in a variable or a list.
 - [Your own names](#your-own-names) says which variables a function shares with the rest of the program.
 
 ## Speed
-Measured on a laptop with 16 threads (Ryzen 9 8945H, Windows), in seconds:
+Lakerek 4.1 is about as quick as Rust that was tuned for speed. Here are some of the 21 programs that are measured, in milliseconds, so less is better:
 
-| | Lakerek 3.0 | Lakerek 2.2 | plain Rust, one core |
-|---|---|---|---|
-| primes below 2 million (`examples/speed.lak`) | 0.08 | 1.55 | 0.48 |
-| a Mandelbrot of 800 by 800 | 0.05 | 0.37 | 0.23 |
-| two tables of 300 by 300, multiplied | 0.05 | 0.79 | 0.05 |
-| `fib(38)`, a function that calls itself | 0.28 | | 0.15 |
+| program | Lakerek | tuned Rust | Lakerek takes | Lakerek on one core |
+|---|---|---|---|---|
+| 3 million lines put together in one text | 52 | 155 | 3.0x quicker | 52 |
+| 3 million payments between 50,000 accounts | 362 | 1030 | 2.8x quicker | 365 |
+| sort 3 million numbers | 109 | 118 | 8% less time | 130 |
+| find primes by trying every divisor | 286 | 282 | about the same | (both use every core) |
+| planets that pull at each other | 323 | 314 | about the same | 329 |
+| two tables of 700 by 700, multiplied | 25 | 20 | 25% more time | (both use every core) |
+| 1,000 trees of small things, made and counted | 128 | 34 | 3.8x slower | (both use every core) |
 
-The first two use every core by themselves, and the Rust programs here use one. On one core, well-written Rust is still 1.5 to 3 times faster for programs full of
-calls, things and text, and Rust on every core would be faster too. More, and how to measure your own program, in [speed](docs-speed.md).
+The first ones are quicker because sorting, text and dictionaries were made quick once, and every program gets that. Trees of small things and grids of tiny numbers are still slower.
+All the numbers, how to read them honestly, and how to measure your own program are in [speed](docs-speed.md).
 
 ## How it works
 `compiler/src/main.rs`: reads your words into tokens, builds a tree of your

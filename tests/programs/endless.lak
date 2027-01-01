@@ -1,0 +1,33 @@
+# numbers that grow until they're bigger than the biggest number there is. They aren't whole numbers any more, and what's left
+# after dividing them isn't either
+x = 3
+y = 0
+loop 12
+  x = x * x + 2
+  y = x % 7
+end loop
+print(x, y)
+
+function up n =
+  x = n
+  loop 12, x = x * x + 2
+  return x - x
+end function
+grown = 0
+loop 3, grown = (grown + up(count)) % 1000003
+print("grown", grown)
+
+# a check can't tell anything about a number that isn't one
+n = x - x
+what = "none"
+if n < 100
+  what = "small"
+else if n > 100
+  what = "big"
+end if
+print(what, n, max(n, 3))
+
+# a long total stays whole
+total = 0
+loop 100000, total += count * count
+print(total, total % 1009)

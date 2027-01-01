@@ -1,0 +1,9 @@
+out = ""
+loop 3000000
+  out = out + "line " + count + newline
+end loop
+n = 0
+loop w in split(out, newline)
+  if ends(w, "7"), n += length(w)
+end loop
+print(length(out), n)

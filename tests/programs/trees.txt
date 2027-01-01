@@ -1,0 +1,19 @@
+sizes 63500
+worths 7923750
+changed in between 107 7
+pruned 5 true
+parts 7 3 -15
+shared true 30
+kept 511999 511
+woods 456 54
+
+Problem while running, line 69
+   69 | return deep_worth(t.left, n - 1)
+  There's nothing here, so it has no parts.
+  What to do: check first, like: if p is not nothing   (or make the thing first)
+  How it got there:
+    line 69  | return deep_worth(t.left, n - 1)
+    line 69  | return deep_worth(t.left, n - 1)
+    line 69  | return deep_worth(t.left, n - 1)
+    line 69  | return deep_worth(t.left, n - 1)
+    line 72  | loop 3000, total += deep_worth(grow(3, count), 2 + (if count = 2900 then 4 else 0))

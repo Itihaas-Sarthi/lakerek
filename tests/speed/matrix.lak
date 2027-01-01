@@ -1,0 +1,20 @@
+n = 700
+a = fill(n * n, 0)
+b = fill(n * n, 0)
+c = fill(n * n, 0)
+loop n * n
+  a[count] = count % 7 + 1
+  b[count] = count % 5 + 2
+end loop
+loop i from 0 to n - 1
+  loop j from 0 to n - 1
+    t = 0
+    loop k from 0 to n - 1
+      t += a[i * n + k] * b[k * n + j]
+    end loop
+    c[i * n + j] = t
+  end loop
+end loop
+total = 0
+loop v in c, total += v
+print(total)

@@ -1,0 +1,19 @@
+start 708454
+in a function 975765
+read and written 478706
+one after another 5298 773390
+two names 5298
+over and over 826768 299005
+rows on top of each other 774362
+afterwards 200000 599998 round 299999 19463
+the best 1012 260 54991
+backwards and in steps 45000125000 3.5 0.75
+stopped: This list has 200000 things, so there's no number 900000.
+up to there 150004 5 5 875207
+yes and no 151500
+[[1, 2, 3], [10, 20, 30]]
+
+Problem while running, line 126
+  126 | n[count] = 100 / (count - 150000)
+  You can't divide by zero.
+  What to do: check the number you divide by isn't 0 first, like: if b != 0, print(a / b)

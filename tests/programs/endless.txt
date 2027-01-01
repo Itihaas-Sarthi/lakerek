@@ -1,0 +1,4 @@
+inf NaN
+grown NaN
+none NaN 3
+333328333350000 965

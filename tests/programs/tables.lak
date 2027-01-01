@@ -1,0 +1,127 @@
+# loops that fill tables: on every core or one by one, the answers are the same
+function mix_up a =
+  h = 7
+  loop v in a, h = (h * 31 + v) % 1000003
+  return h
+end function
+function near a wide x y =
+  return a[y * wide + x] + a[y * wide + (x + 1) % wide]
+end function
+function blur a wide high =
+  out = fill(wide * high, 0)
+  loop high
+    y = count
+    loop wide
+      out[y * wide + count] = near(a, wide, count, y) % 97 + y
+    end loop
+  end loop
+  return out
+end function
+
+wide = 400
+high = 300
+a = []
+loop wide * high, add count * 7919 % 1009 to a
+print("start", mix_up(a))
+print("in a function", mix_up(blur(a, wide, high)))
+
+# its own places, also read again
+b = fill(wide * high, 1)
+loop high
+  y = count
+  loop wide
+    b[y * wide + count] = b[y * wide + count] + a[y * wide + count] * 2
+  end loop
+end loop
+print("read and written", mix_up(b))
+
+# the place before it: every round needs the one before, so this has to go one by one
+c = fill(200000, 1)
+loop 199999
+  c[count + 1] = (c[count] * 3 + count) % 1000003
+end loop
+print("one after another", mix_up(c), c[-1])
+
+# the same list under two names
+d = fill(200000, 1)
+e = d
+loop 199999
+  d[count + 1] = (e[count] * 3 + count) % 1000003
+end loop
+print("two names", mix_up(d))
+
+# rounds that write over each other's places: the last one wins
+f = fill(1000, 0)
+loop 300000
+  f[count % 1000] = count
+end loop
+print("over and over", mix_up(f), f[5])
+g = fill(300500, 0)
+loop 3000
+  y = count
+  loop 200
+    g[y * 100 + count] = y * 3 + count
+  end loop
+end loop
+print("rows on top of each other", mix_up(g))
+
+# what's left in the variables afterwards, and a total
+total = 0
+last = -1
+mark = ""
+h = fill(300000, 0)
+loop 300000
+  last = count * 2
+  mark = "round " + count
+  if count % 3 = 0, skip
+  h[count] = last % 11
+  total += 1
+end loop
+print("afterwards", total, last, mark, mix_up(h))
+best = 0
+k = fill(250000, 0)
+loop 250000
+  near_it = count * 37 % 1013
+  k[count] = near_it
+  if near_it > best, best = near_it
+end loop
+print("the best", best, near_it, mix_up(k))
+
+# backwards, in steps, and with halves
+m = fill(400001, 0)
+loop i from 200000 down to 0
+  m[i * 2] = i / 4
+end loop
+loop i from 1 to 400000 by 2
+  m[i] = i + 0.5
+end loop
+s = 0
+loop v in m, s += v
+print("backwards and in steps", s, m[3], m[6])
+
+# a mistake in the middle
+n = fill(200000, 5)
+places = []
+loop 200000, add count to places
+places[150000] = 900000
+try
+  loop 200000
+    n[count] = n[places[count]] + count
+  end loop
+if it fails
+  print("stopped:", problem)
+end try
+print("up to there", n[149999], n[150000], n[199999], mix_up(n))
+flags = fill(300000, false)
+loop 300000, flags[count] = a[count % 1000] > 500
+many = 0
+loop flag in flags
+  if flag, many += 1
+end loop
+print("yes and no", many)
+rows = [[1, 2, 3], [4, 5, 6]]
+loop 3, rows[1][count] = rows[0][count] * 10
+print(rows)
+loop 200000
+  n[count] = 100 / (count - 150000)
+end loop

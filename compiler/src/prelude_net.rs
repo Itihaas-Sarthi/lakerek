@@ -67,7 +67,14 @@ impl<'a> JRead<'a> {
                     out.extend(ch.to_string().as_bytes());
                 }
                 c if c < 0x20 => return None,
-                c => out.push(c),
+                _ => {
+                    // everything up to the next sign that means something, in one go
+                    let from = self.i - 1;
+                    while self.b.get(self.i).map_or(false, |c| *c != b'"' && *c != b'\\' && *c >= 0x20) {
+                        self.i += 1;
+                    }
+                    out.extend_from_slice(&self.b[from..self.i]);
+                }
             }
         }
     }
@@ -136,23 +143,7 @@ fn jparse(s: &str) -> Option<J> {
     r.ws();
     if r.i == r.b.len() { Some(v) } else { None }
 }
-fn jquote(s: &str) -> String {
-    let mut o = String::with_capacity(s.len() + 2);
-    o.push('"');
-    for c in s.chars() {
-        match c {
-            '"' => o.push_str("\\\""),
-            '\\' => o.push_str("\\\\"),
-            '\n' => o.push_str("\\n"),
-            '\r' => o.push_str("\\r"),
-            '\t' => o.push_str("\\t"),
-            c if (c as u32) < 0x20 => o.push_str(&format!("\\u{:04x}", c as u32)),
-            c => o.push(c),
-        }
-    }
-    o.push('"');
-    o
-}
+fn jquote(s: &str) -> String { let mut o = String::with_capacity(s.len() + 2); put_quoted(&mut o, s); o }
 impl J {
     // the words themselves, without the quote marks JSON puts around them
     fn plain(&self) -> String { if let J::Str(s) = self { s.clone() } else { self.text() } }
@@ -168,45 +159,12 @@ impl J {
     }
 }
 
-// any Lakerek value as JSON
-trait Js {
-    fn js(&self) -> String;
-}
-thread_local! {
-    static JS_DEPTH: Cell<u32> = Cell::new(0);
-}
-impl Js for f64 {
-    fn js(&self) -> String { if self.is_finite() { numtxt(*self) } else { "null".into() } }
-}
-impl Js for String {
-    fn js(&self) -> String { jquote(self) }
-}
-impl Js for bool {
-    fn js(&self) -> String { booltxt(*self) }
-}
-impl<T: Js> Js for std::rc::Rc<RefCell<Vec<T>>> {
-    fn js(&self) -> String { format!("[{}]", self.borrow().iter().map(|x| x.js()).collect::<Vec<_>>().join(",")) }
-}
-impl<T: Js> Js for Dct<T> {
-    fn js(&self) -> String { format!("{{{}}}", self.borrow().0.iter().map(|(k, v)| format!("{}:{}", jquote(k), v.js())).collect::<Vec<_>>().join(",")) }
-}
-impl<T: Js> Js for Th<T> {
-    fn js(&self) -> String {
-        let d = JS_DEPTH.with(|d| d.replace(d.get() + 1));
-        let s = match &self.0 {
-            Some(r) if d < 60 => r.borrow().js(), // a thing that holds itself would never end
-            _ => "null".into(),
-        };
-        JS_DEPTH.with(|x| x.set(d));
-        s
-    }
-}
-
 // a value that came from outside (JSON, a form, the address) as a Lakerek value
 trait Take: Sized {
     fn take(j: &J) -> Result<Self, String>;
     fn what() -> String;
     fn blank() -> Option<Self> { None } // when a part isn't there
+    fn quick(_r: &mut JRead) -> Option<Self> { None } // straight from the text, when it's all in order (see prelude_json.rs)
 }
 thread_local! {
     static TAKE_SOFT: Cell<bool> = Cell::new(false); // a missing part is fine: it starts blank
@@ -222,6 +180,7 @@ impl Take for f64 {
         }
     }
     fn what() -> String { "a number".into() }
+    fn quick(r: &mut JRead) -> Option<f64> { r.number_here() }
     fn blank() -> Option<f64> { Some(0.0) }
 }
 impl Take for String {
@@ -233,6 +192,7 @@ impl Take for String {
         }
     }
     fn what() -> String { "some text".into() }
+    fn quick(r: &mut JRead) -> Option<String> { r.ws(); r.string() }
     fn blank() -> Option<String> { Some(String::new()) }
 }
 impl Take for bool {
@@ -246,6 +206,7 @@ impl Take for bool {
         }
     }
     fn what() -> String { "true or false".into() }
+    fn quick(r: &mut JRead) -> Option<bool> { r.ws(); if r.eat("true").is_some() { Some(true) } else { r.eat("false").map(|_| false) } }
     fn blank() -> Option<bool> { Some(false) }
 }
 impl<T: Take> Take for std::rc::Rc<RefCell<Vec<T>>> {
@@ -263,6 +224,17 @@ impl<T: Take> Take for std::rc::Rc<RefCell<Vec<T>>> {
         }
     }
     fn what() -> String { "a list".into() }
+    fn quick(r: &mut JRead) -> Option<Self> {
+        r.open(b'[')?;
+        let mut o = Vec::new();
+        if !r.shut(b']') {
+            loop {
+                o.push(T::quick(r)?);
+                if !r.more(b']')? { break }
+            }
+        }
+        Some(newlst(o))
+    }
     fn blank() -> Option<Self> { Some(newlst(Vec::new())) }
 }
 impl<T: Take> Take for Dct<T> {
@@ -280,10 +252,23 @@ impl<T: Take> Take for Dct<T> {
         }
     }
     fn what() -> String { "a dictionary".into() }
+    fn quick(r: &mut JRead) -> Option<Self> {
+        r.open(b'{')?;
+        let mut o = Vec::new();
+        if !r.shut(b'}') {
+            loop {
+                let k = r.name_here()?;
+                o.push((k.to_string(), T::quick(r)?));
+                if !r.more(b'}')? { break }
+            }
+        }
+        Some(newdct(o))
+    }
     fn blank() -> Option<Self> { Some(newdct(Vec::new())) }
 }
 impl<T: Take> Take for Th<T> {
     fn take(j: &J) -> Result<Self, String> { T::take(j).map(mkth) }
+    fn quick(r: &mut JRead) -> Option<Self> { T::quick(r).map(mkth) }
     fn what() -> String { T::what() }
 }
 fn take_in<T: Take>(j: &J) -> Result<T, String> {
@@ -370,6 +355,7 @@ fn csv_in(s: &str, parts: &[&str], line: usize) -> String {
 }
 // read_things(cake, text)   read_thing(cake, text)
 fn read_as<T: Take>(s: &str, none: J, thing: &str, line: usize) -> T {
+    if let Some(v) = read_quick(s) { return v; }
     let j = if s.trim().is_empty() { none } else {
         jparse(s).unwrap_or_else(|| die(line, format!("This text isn't JSON, so I can't read a {} from it: {}", thing, cut_short(s.trim())), "print the text first, to see what's in it. It starts with [ or {."))
     };

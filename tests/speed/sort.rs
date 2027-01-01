@@ -1,0 +1,1 @@
+fn main() { let mut x = 12345u64; let mut a: Vec<u64> = (0..3_000_000).map(|_| { x = (x * 1664525 + 12345) % 2147483647; x }).collect(); a.sort_unstable(); let mut t = 0; for v in &a { t = (t * 31 + v) % 1000003 } println!("{} {} {}", t, a[0], a[a.len() - 1]); }

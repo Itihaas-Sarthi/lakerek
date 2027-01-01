@@ -1,0 +1,25 @@
+# how many letters have to change to turn one text into the other
+function made seed, n =
+  out = ""
+  loop n
+    seed = seed * 16807 % 2147483647
+    out += letter(97 + seed % 4)
+  end loop
+  return out
+end function
+function changes a, b =
+  n = length(b)
+  above = []
+  loop n + 1, add count to above
+  loop x in a
+    row = [count + 1]
+    i = count
+    loop y in b
+      cost = if x = y then 0 else 1
+      add min(min(above[count + 1] + 1, row[count] + 1), above[count] + cost) to row
+    end loop
+    above = row
+  end loop
+  return above[n]
+end function
+print(changes(made(1, 12000), made(77, 12000)))

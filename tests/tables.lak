@@ -1,0 +1,347 @@
+# Loops over lists of numbers that run in a quicker way: tables that are multiplied, lists that are found once, 16 rounds at a time.
+# Each one is checked against a slower way to write the same thing
+function numbers n by =
+  list = []
+  loop n, add (count * 7919 + by) % 1000 / 10 - 30 to list
+  return list
+end function
+function table high wide by =
+  rows = []
+  loop y from 0 to high - 1
+    row = []
+    loop x from 0 to wide - 1, add ((y * wide + x) * 7919 + by) % 1000 / 10 - 30 to row
+    add row to rows
+  end loop
+  return rows
+end function
+# one cell after another, with an `if` in it that stops it from being made quicker
+function slow a b high deep wide start =
+  c = []
+  loop i from 0 to high - 1
+    loop j from 0 to wide - 1
+      t = start
+      loop k from 0 to deep - 1
+        if k >= 0, t += a[i * deep + k] * b[k * wide + j]
+      end loop
+      add t to c
+    end loop
+  end loop
+  return c
+end function
+function quick a b high deep wide start =
+  c = fill(high * wide, 0)
+  loop i from 0 to high - 1
+    loop j from 0 to wide - 1
+      t = start
+      loop k from 0 to deep - 1
+        t += a[i * deep + k] * b[k * wide + j]
+      end loop
+      c[i * wide + j] = t
+    end loop
+  end loop
+  add t to c
+  return c
+end function
+function added a b high deep wide =
+  c = []
+  loop high
+    i = count
+    loop wide
+      j = count
+      t = 0.1
+      loop deep, t += b[count * wide + j] * a[i * deep + count]
+      add t to c
+    end loop
+  end loop
+  add i * 1000 + j to c
+  return c
+end function
+function grown a b high deep wide =
+  c = fill(high * wide, 0.1)
+  loop i from 0 to high - 1
+    loop k from 0 to deep - 1
+      loop j from 0 to wide - 1
+        c[i * wide + j] += a[i * deep + k] * b[k * wide + j]
+      end loop
+    end loop
+  end loop
+  return c
+end function
+function rows_times a b =
+  c = []
+  loop i from 0 to length(a) - 1
+    row = []
+    loop j from 0 to length(b[0]) - 1
+      t = 0
+      loop k from 0 to length(b) - 1
+        t += a[i][k] * b[k][j]
+      end loop
+      add t to row
+    end loop
+    add row to c
+  end loop
+  return c
+end function
+function flat rows =
+  all = []
+  loop row in rows
+    loop v in row, add v to all
+  end loop
+  return all
+end function
+
+test "a table times a table, in many sizes"
+  loop high in [1, 2, 7, 8, 9, 33, 70]
+    loop deep in [1, 5, 31, 260]
+      loop wide in [1, 3, 8, 12, 13, 50]
+        a = numbers(high * deep, 3)
+        b = numbers(deep * wide, 11)
+        want = slow(a, b, high, deep, wide, 0)
+        last = want[length(want) - 1]
+        add last to want
+        expect quick(a, b, high, deep, wide, 0) is want
+        want = slow(a, b, high, deep, wide, 0.1)
+        expect grown(a, b, high, deep, wide) is want
+        add (high - 1) * 1000 + wide - 1 to want
+        expect added(a, b, high, deep, wide) is want
+      end loop
+    end loop
+  end loop
+end test
+
+test "lists of rows"
+  a = table(20, 30, 1)
+  b = table(30, 25, 2)
+  c = rows_times(a, b)
+  expect length(c) is 20
+  expect flat(c) is slow(flat(a), flat(b), 20, 30, 25, 0)
+  d = table(20, 25, 5)
+  loop i from 0 to 19
+    loop j from 0 to 24
+      t = 0
+      loop k from 0 to 29, t += a[i][k] * b[k][j]
+      d[i][j] = t / 2 + 1
+    end loop
+  end loop
+  expect d[3][4] is c[3][4] / 2 + 1
+  expect d[19][24] is c[19][24] / 2 + 1
+  expect t is c[19][24]
+end test
+
+test "the same list under two names"
+  a = numbers(144, 1)
+  b = numbers(144, 2)
+  c = a
+  one = copy(a)
+  loop i from 0 to 11
+    loop j from 0 to 11
+      t = 0
+      loop k from 0 to 11, t += a[i * 12 + k] * b[k * 12 + j]
+      c[i * 12 + j] = t
+    end loop
+  end loop
+  loop i from 0 to 11
+    loop j from 0 to 11
+      t = 0
+      loop k from 0 to 11
+        if k >= 0, t += one[i * 12 + k] * b[k * 12 + j]
+      end loop
+      one[i * 12 + j] = t
+    end loop
+  end loop
+  expect c is one
+  # two rows that are the same row
+  row = numbers(20, 4)
+  rows = [row, row]
+  m = table(20, 20, 9)
+  n = table(2, 20, 3)
+  loop i from 0 to 1
+    loop j from 0 to 19
+      t = 0
+      loop k from 0 to 19, t += n[i][k] * m[k][j]
+      rows[i][j] = t
+    end loop
+  end loop
+  expect rows[0][7] is rows[1][7]
+  expect row[19] is t
+end test
+
+test "backwards, and from the middle of a list"
+  n = 16
+  a = numbers(2000, 1)
+  b = numbers(2000, 2)
+  c = fill(2000, 0)
+  d = fill(2000, 0)
+  loop i from 0 to n - 1
+    loop j from 0 to n - 1
+      t = 0
+      loop k from 0 to n - 1, t += a[900 - i * n - k] * b[k * 3 + j * 60 + 7]
+      c[1000 - i * 20 + j] = t
+      t = 0
+      loop k from 0 to n - 1
+        if k >= 0, t += a[900 - i * n - k] * b[k * 3 + j * 60 + 7]
+      end loop
+      d[1000 - i * 20 + j] = t
+    end loop
+  end loop
+  expect c is d
+end test
+
+test "a place that isn't there says the same as before"
+  a = numbers(99, 1)
+  b = numbers(100, 2)
+  c = fill(100, 0)
+  said = ""
+  try
+    loop i from 0 to 9
+      loop j from 0 to 9
+        t = 0
+        loop k from 0 to 9, t += a[i * 10 + k] * b[k * 10 + j]
+        c[i * 10 + j] = t
+      end loop
+    end loop
+  if it fails
+    said = problem
+  end try
+  expect said contains "99 things"
+  # everything before it was done
+  expect c[89] is not 0
+  expect c[90] is 0
+  said = ""
+  short = [[1, 2, 3], [1, 2]]
+  sum = 0
+  try
+    loop y from 0 to 1
+      loop x from 0 to 2, sum += short[y][x]
+    end loop
+  if it fails
+    said = problem
+  end try
+  expect said contains "2 things"
+  expect sum is 9
+  said = ""
+  some = numbers(50, 1)
+  try
+    loop 60, some[count] = count
+  if it fails
+    said = problem
+  end try
+  expect said contains "50 things"
+  expect some[49] is 49
+end test
+
+test "lists in a loop"
+  w = 40
+  h = 30
+  g = numbers(w * h, 5)
+  o = fill(w * h, 0)
+  loop y from 1 to h - 2
+    loop x from 1 to w - 2
+      o[y * w + x] = (g[y * w + x - 1] + g[y * w + x + 1] + g[(y - 1) * w + x] + g[(y + 1) * w + x]) / 4
+    end loop
+  end loop
+  expect o[41] is (g[40] + g[42] + g[1] + g[81]) / 4
+  expect o[28 * w + 38] is (g[28 * w + 37] + g[28 * w + 39] + g[27 * w + 38] + g[29 * w + 38]) / 4
+  expect o[0] is 0
+  # a list that's used for the next round
+  f = fill(30, 1)
+  loop i from 2 to 29, f[i] = f[i - 1] + f[i - 2]
+  expect f[29] is 832040
+  # places that come from another list
+  hits = fill(10, 0)
+  loop v in numbers(500, 0), hits[floor(v + 30) % 10] += 1
+  total = 0
+  loop v in hits, total += v
+  expect total is 500
+  # a list that gets longer while it's looked at
+  more = [3]
+  loop v in more
+    if v > 0, add v - 1 to more
+  end loop
+  expect more is [3, 2, 1, 0]
+  # a list that's changed while it's looked at
+  line = [1, 2, 3, 4, 5, 6]
+  sum = 0
+  loop v in line
+    if count < 5, line[count + 1] = line[count + 1] + v
+    sum += v
+  end loop
+  expect line is [1, 3, 6, 10, 15, 21]
+  expect sum is 56
+  # another list takes its name
+  now = [1, 2, 3, 4, 5]
+  sum = 0
+  loop v in now
+    now = [9]
+    sum += v
+  end loop
+  expect sum is 15
+  grid = table(6, 7, 1)
+  was = copy(grid[2])
+  loop y from 0 to 5
+    loop x from 0 to 6
+      if grid[y][x] > 0, grid[y][x] = 0
+    end loop
+  end loop
+  loop x from 0 to 6, expect grid[2][x] is min(was[x], 0)
+end test
+
+function steps_to x y =
+  n = 0
+  a = 0
+  b = 0
+  loop while n < 60 and a * a + b * b < 4
+    c = a * a - b * b + x
+    b = 2 * a * b + y
+    a = c
+    n += 1
+  end loop
+  return n
+end function
+test "16 rounds at a time"
+  wide = 101
+  loop row from 0 to 12
+    y = row / 6 - 1
+    counts = []
+    found = fill(wide, 0)
+    inside = 0
+    t = 77
+    loop col from 0 to wide - 1
+      x = col * 3 / wide - 2
+      a = 0
+      b = 0
+      n = 0
+      loop while n < 60 and a * a + b * b < 4
+        t = a * a - b * b + x
+        b = 2 * a * b + y
+        a = t
+        n += 1
+      end loop
+      if n = 60, inside += 1
+      found[col] = n + 0
+    end loop
+    loop col from 0 to wide - 1, add steps_to(col * 3 / wide - 2, y) to counts
+    expect found is counts
+    many = 0
+    loop v in counts
+      if v = 60, many += 1
+    end loop
+    expect inside is many
+  end loop
+  # the last number of a round that had nothing to do stays what it was
+  t = 77
+  out = []
+  seen = fill(50, 0)
+  loop i from 0 to 49
+    x = 40 - i
+    loop while x > 20.5
+      t = x * 1.5 * 1.25
+      x = x * 0.5 * 1.5
+    end loop
+    seen[i] = t + x
+  end loop
+  expect x is -9
+  expect t is 39.375
+  expect seen[49] is 30.375
+  expect seen[0] is 59.0625
+end test

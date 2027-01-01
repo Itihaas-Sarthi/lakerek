@@ -367,7 +367,7 @@ function show1(x) {
   }
   return String(x);
 }
-function lsort(l) { l.sort((a, b) => a < b ? -1 : a > b ? 1 : 0); }
+function lsort(l) { l.sort((a, b) => a < b ? -1 : a > b ? 1 : (a !== a) - (b !== b)); }
 function lreverse(l) { l.reverse(); }
 function ljoin(l, sep) { return l.map(show1).join(sep); }
 function crange(n, a, b) {
@@ -483,7 +483,7 @@ function lhas(l, x) { return $where(l, x) >= 0; }
 function ltake(l, i, line) { return l.splice(spot(i, l.length, line, "list"), 1)[0]; }
 function linsert(l, i, x, line) { l.splice(spot(i, l.length + 1, line, "list"), 0, x); }
 function lsort_by(l, keys, down) {
-  const o = keys.map((k, i) => i).sort((a, b) => (keys[a] < keys[b] ? -1 : keys[a] > keys[b] ? 1 : 0) * (down ? -1 : 1));
+  const o = keys.map((k, i) => i).sort((a, b) => (keys[a] < keys[b] ? -1 : keys[a] > keys[b] ? 1 : (keys[a] !== keys[a]) - (keys[b] !== keys[b])) * (down ? -1 : 1));
   const old = l.slice();
   o.forEach((i, n) => l[n] = old[i]);
 }

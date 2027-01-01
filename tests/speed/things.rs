@@ -1,0 +1,2 @@
+struct Ball { x: f64, y: f64, dx: f64, dy: f64 }
+fn main() { let mut b: Vec<Ball> = (0..1000).map(|i| Ball { x: i as f64, y: i as f64 * 2.0, dx: (i % 7) as f64 - 3.0, dy: (i % 5) as f64 - 2.0 }).collect(); for _ in 0..20000 { for q in b.iter_mut() { q.x += q.dx * 0.01; q.y += q.dy * 0.01; if q.x < 0.0 || q.x > 1000.0 { q.dx = -q.dx } if q.y < 0.0 || q.y > 2000.0 { q.dy = -q.dy } } } let t: f64 = b.iter().map(|q| q.x + q.y).sum(); println!("{}", (t * 1000.0).round() / 1000.0); }

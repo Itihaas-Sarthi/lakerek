@@ -1,0 +1,317 @@
+# Work with text that's done in place: it has to give the same as copying every time. Run with:  lakerek test quick_texts.lak
+hindi = "नमस्ते दुनिया 😀!"
+log = ""
+source = "ab,é,😀"
+function peek at = source[at]
+function note what =
+  log = log + what + ";"
+  return length(log)
+end function
+function spoil t =
+  source = source + "~"
+  return t + source
+end function
+function own_copy t =
+  t = t + "!"
+  return t
+end function
+function letter_after t at =
+  i = at
+  loop while i < length(t) and t[i] = " "
+    i += 1
+  end loop
+  if i >= length(t), return "nothing left"
+  return t[i]
+end function
+function handed_on t at = letter_after(t, at)
+function bigger_one a b =
+  if length(a) >= length(b), return a
+  return b
+end function
+
+test "numbers in a growing text look the same as always"
+  t = ""
+  loop n in [0, 7, -7, 10, 99, 100, -100, 123456789, 0.5, -0.25, 19.99, 0.1 + 0.2, 1 / 3, 1000000000000000000000000, 0.00000000000001, 2.50, 100.001, 999999999999999, -0.0]
+    t = t + n + "|"
+  end loop
+  expect t is "0|7|-7|10|99|100|-100|123456789|0.5|-0.25|19.99|0.3|0.3333333333333333|1e24|1e-14|2.5|100.001|999999999999999|0|"
+  expect "a" + 1 + true + 2.5 + "b" is "a1true2.5b"
+  expect "{[1, 2.5]} {['x']}" is "[1, 2.5] [x]"
+  expect join([1, 2.5, -3], ", ") is "1, 2.5, -3"
+end test
+test "a text that's put in itself"
+  s = "ab"
+  s = s + s + s
+  expect s is "ababab"
+  s = s + length(s) + s[0] + "."
+  expect s is "ababab6a."
+end test
+test "nothing goes in when a piece goes wrong"
+  s = "start"
+  names = ["a"]
+  said = ""
+  try
+    s = s + "one" + names[3] + "two"
+  if it fails
+    said = problem
+  end try
+  expect s is "start"
+  expect said contains "no number 3"
+end test
+test "split, with a text that changes on the way"
+  row = "a,b,,c"
+  seen = ""
+  loop w in split(row, ",")
+    row = row + ",x"
+    seen = seen + "[" + w + "]"
+  end loop
+  expect seen is "[a][b][][c]"
+  expect row is "a,b,,c,x,x,x,x"
+  source = "k;l"
+  loop w in split(source, ";")
+    seen = seen + spoil(w)
+  end loop
+  expect seen is "[a][b][][c]kk;l~lk;l~~"
+  by = ","
+  seen = ""
+  loop w in split("a,b;c", by)
+    by = ";"
+    seen = seen + w + "|"
+  end loop
+  expect seen is "a|b;c|"
+end test
+test "odd things to split by, and nothing to split"
+  expect split("", ",") is [""]
+  expect length(split("", "")) is 0
+  expect split("a--b--", "--") is ["a", "b", ""]
+  n = 0
+  loop w in split("", ","), n += 1
+  expect n is 1
+  n = 0
+  loop c in "", n += 1
+  expect n is 0
+  n = 0
+  loop w in split('say "hi" "yo"', '"'), n += length(w)
+  expect n is 9
+  n = 0
+  loop w in split("it's 'so'", "'"), n += length(w)
+  expect n is 6
+  n = 0
+  loop w in split("a\\b\\c", "\\"), n += 1
+  expect n is 3
+  seen = ""
+  loop w in split("दो और दो और एक", "और"), seen = seen + trim(w) + "/"
+  expect seen is "दो/दो/एक/"
+  long = ""
+  loop 300, long = long + "aaab"
+  expect length(split(long, "aab")) is 301
+  expect length(replace(long, "aab", "é")) is 600
+  expect length(replace(long, "aaaaaaaab", "x")) is 1200
+end test
+test "letters that take more room"
+  expect length(hindi) is 16
+  back = ""
+  all_of = ""
+  loop length(hindi)
+    all_of = all_of + hindi[count]
+    back = hindi[count] + back
+  end loop
+  expect all_of is hindi
+  expect back is reverse(hindi)
+  n = 0
+  loop c in hindi
+    expect c is hindi[count]
+    if c = "😀", n = count
+  end loop
+  expect n is 14
+  expect part(hindi, 14, 99) is "😀!"
+  loop 10
+    expect part("aé😀z", count, count + 1) is (["a", "é", "😀", "z", "", "", "", "", "", ""])[count]
+  end loop
+  expect upper("straße é Ab") is "STRASSE É AB"
+  expect lower("ÀÉ XYZ Σ") is "àé xyz σ"
+  source = "ab,é,😀"
+  expect peek(2) + peek(3) is ","+"é"
+end test
+function code_sum t =
+  total = 0
+  loop c in t
+    total += code(c)
+  end loop
+  return total
+end function
+function moved t by =
+  out = ""
+  loop c in t
+    k = code(c) + by
+    out = out + letter(k)
+  end loop
+  return out
+end function
+test "the number of a letter, and back"
+  expect code("A") is 65
+  expect code("नम") is 2344
+  expect code("😀") is 128512
+  expect code_sum("aé😀") is 128842
+  expect code_sum("") is 0
+  expect moved("aé😀", 1) is "bê😁"
+  expect moved("bê😁", -1) is "aé😀"
+  expect letter(2344.0) + letter(0 + 65) + letter(code("é") / 1) is "नAé"
+  said = ""
+  loop w in ["", "ok"]
+    try
+      said = said + code(w) + "|"
+    if it fails
+      said = said + problem + "|"
+    end try
+  end loop
+  expect said is "This text is empty, so it has no first letter.|111|"
+  loop n in [-1, 55296, 1114112, 65.5, 99999999999]
+    try
+      said = letter(n)
+    if it fails
+      said = problem
+    end try
+    expect said is "There's no letter number " + n + "."
+  end loop
+  loop 3
+    try
+      said = letter(count * 557056)
+    if it fails
+      said = problem
+    end try
+  end loop
+  expect said contains "1114112"
+  long = ""
+  loop 3000, long = long + "é"
+  many = 0
+  loop 5
+    many += length(long)
+    long = long + "x"
+  end loop
+  expect many is 15010
+  expect many / 4 is 3752.5
+end test
+test "a place past the end is still a mistake"
+  t = "abc"
+  said = ""
+  try
+    loop 5
+      said = said + t[count]
+    end loop
+  if it fails
+    said = said + problem
+  end try
+  expect said contains "abcThis text has 3 things"
+  try
+    loop 3
+      said = t[count + 0.5]
+    end loop
+  if it fails
+    said = problem
+  end try
+  expect said contains "0.5"
+end test
+test "functions get the text as it was"
+  source = "first"
+  expect spoil(source) is "firstfirst~"
+  t = "mine"
+  expect own_copy(t) + t is "mine!mine"
+  expect letter_after("  x", 0) is "x"
+  expect handed_on("é  😀", 1) is "😀"
+  expect handed_on("é   ", 1) is "nothing left"
+  best = ""
+  loop w in split("a bcd ef ghij k", " ")
+    best = bigger_one(best, w)
+  end loop
+  expect best is "ghij"
+  log = ""
+  expect "" + note("a") + log + note("b") + log is "2a;4a;b;"
+end test
+test "the pieces of a line"
+  total = 0
+  last = ""
+  loop line in ["a,1,x", "b,2", "é,3,z,w", "", "c,4.5,"]
+    bits = split(line, ",")
+    if length(bits) > 1, total += number(bits[1])
+    last = last + bits[0] + length(bits)
+  end loop
+  expect total is 10.5
+  expect last is "a3b2é41c3"
+  said = ""
+  try
+    bits = split("only,two", ",")
+    said = bits[2]
+  if it fails
+    said = problem
+  end try
+  expect said contains "no number 2"
+  rows = []
+  loop line in split("1 2|3 4", "|")
+    cells = split(line, " ")
+    add cells to rows
+  end loop
+  expect rows is [["1", "2"], ["3", "4"]]
+  bits = split("a;b c;d", " ")
+  bits = split(bits[1], ";")
+  expect bits is ["c", "d"]
+end test
+test "lists that change while they're gone through"
+  words = ["a", "b", "c"]
+  seen = ""
+  loop w in words
+    words[2] = "z"
+    if length(words) < 5, add w + w to words
+    seen = seen + w
+  end loop
+  expect seen is "abzaabb"
+  other = words
+  seen = ""
+  loop w in words
+    if length(other) < 7, add "new" to other
+    seen = seen + w + " "
+  end loop
+  expect seen is "a b z aa bb new new "
+  ages = {"Sam": 1, "Jo": 2}
+  seen = ""
+  loop k in ages
+    remove "Jo" from ages
+    seen = seen + k
+  end loop
+  expect seen is "SamJo"
+  expect only(words, item has "e") is ["new", "new"]
+  expect each("aé", upper(item)) is ["A", "É"]
+  expect not (words has "zz")
+  expect words has "z"
+end test
+test "files with both kinds of line ends"
+  cr = letter(13)
+  save "quick_texts_test.txt", "one" + cr + newline + cr + newline + "two" + newline + "  " + newline + "थ्री" + cr + newline + "last"
+  seen = ""
+  loop line in readlines("quick_texts_test.txt")
+    seen = seen + line + "|"
+  end loop
+  expect seen is "one|two|थ्री|last|"
+  expect length(readlines("quick_texts_test.txt")) is 4
+  save "quick_texts_test.txt", ""
+  expect length(readlines("quick_texts_test.txt")) is 0
+  delete_file("quick_texts_test.txt")
+end test
+test "texts that get very long, and small again"
+  long = ""
+  loop 300000
+    long = long + "row " + count + newline
+  end loop
+  expect length(long) is 3188890
+  n = 0
+  loop w in split(long, newline)
+    if ends(w, "99"), n += length(w)
+  end loop
+  expect n is 28889
+  keep = long
+  long = "short"
+  long = long + "er"
+  expect long is "shorter"
+  expect length(keep) is 3188890
+  expect part(keep, 3188880, 3188889) is "ow 299999"
+end test

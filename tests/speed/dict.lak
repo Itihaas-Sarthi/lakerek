@@ -1,0 +1,8 @@
+seen = dictionary("", 0)
+loop 5000000
+  w = "w" + (count * 7919 % 50000)
+  seen[w] = (seen[w] or 0) + 1
+end loop
+best = 0
+loop k in keys(seen), best = max(best, seen[k])
+print(length(seen) - 1, best)   # without the empty one it began with

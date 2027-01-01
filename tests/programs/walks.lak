@@ -1,0 +1,121 @@
+# loops through lists of things, where the round changes the things, the list, or the variable the list is in
+thing ball has x, name or ""
+thing box has inside or [0], size or 0
+function grow b =
+  b.x += 1
+  return b.x
+end function
+balls = []
+loop 5, add ball(count, "b{count}") to balls
+loop b in balls
+  b.x = b.x * 2
+  b.name = b.name + "!"
+end loop
+print(each(balls, item.x), each(balls, item.name))
+# the list is made empty while it's walked through
+loop b in balls
+  if b.x = 4, balls = [ball(100, "new")]
+  b.x += 1
+  b.name = b.name + "?"
+  print(b.x, b.name)
+end loop
+print(length(balls), balls[0].name)
+# things are taken out while it's walked through
+many = []
+loop 6, add ball(count, "m{count}") to many
+loop b in many
+  if length(many) > 3
+    out = take(many, 0)
+    out.name = out.name + "-"
+  end if
+  b.name = b.name + "."
+  print(b.name, length(many))
+end loop
+# things are added while it's walked through
+few = [ball(1, "one")]
+loop b in few
+  if length(few) < 4, add ball(b.x + 1, b.name + "+") to few
+  b.x = b.x * 10
+end loop
+print(each(few, item.x), each(few, item.name))
+# the same thing is in the list two times
+same = ball(1, "same")
+twice_in = [same, same, same]
+loop b in twice_in, b.x = b.x * 3
+print(same.x)
+# a function that changes the thing
+loop b in twice_in, print(grow(b))
+# the thing is kept after the loop
+kept = ball(0, "nobody")
+loop b in few
+  if b.x > kept.x, kept = b
+end loop
+few = []
+print(kept.x, kept.name)
+# lists inside things
+boxes = []
+loop 3, add box([count, count + 1], count) to boxes
+loop o in boxes
+  o.size = o.inside[0] + o.inside[1]
+  o.inside[0] = 9
+end loop
+print(each(boxes, item.size), boxes[2].inside)
+# a loop in a loop over the same list
+loop a in many
+  loop b in many
+    if a.name != b.name, b.x += a.x
+  end loop
+end loop
+print(each(many, item.x))
+# things picked from a list in a function
+function push_all all, by =
+  n = length(all)
+  loop i from 0 to n - 1
+    a = all[i]
+    j = i + 1
+    loop while j < n
+      b = all[j]
+      a.x -= b.x * by
+      b.x += a.x * by
+      j += 1
+    end loop
+  end loop
+end function
+function best_of all =
+  top = all[0]
+  loop i from 1 to length(all) - 1
+    b = all[i]
+    if b.x > top.x, top = b
+  end loop
+  return top
+end function
+function swap_out all =
+  a = all[0]
+  all[0] = ball(7, "swapped")
+  a.name = a.name + " out"
+  return a.name
+end function
+function sum_up all =
+  t = 0
+  loop i from 0 to length(all) - 1
+    b = all[i]
+    t += b.x
+    b.name = "seen {i}"
+  end loop
+  return t
+end function
+some = [ball(1, "p"), ball(2, "q"), ball(3, "r")]
+loop 3, push_all(some, 0.5)
+print(each(some, item.x), sum_up(some), each(some, item.name))
+top = best_of(some)
+some = []
+print(top.x, top.name)
+some = [ball(5, "x"), ball(6, "y")]
+print(swap_out(some), each(some, item.name))
+try
+  print(sum_up([]), best_of(some).x)
+  nobody = some[9]
+  print(nobody.x)
+if it fails
+  print(problem)
+end try

@@ -1,0 +1,25 @@
+# the game of life on a grid whose sides are joined
+wide = 1000
+tall = 1000
+cells = fill(wide * tall, 0)
+seed = 42
+loop wide * tall
+  seed = seed * 16807 % 2147483647
+  if seed % 3 = 0, cells[count] = 1
+end loop
+loop 200
+  next = fill(wide * tall, 0)
+  loop y from 0 to tall - 1
+    up = (y + tall - 1) % tall * wide
+    down = (y + 1) % tall * wide
+    here = y * wide
+    loop x from 0 to wide - 1
+      l = (x + wide - 1) % wide
+      r = (x + 1) % wide
+      n = cells[up + l] + cells[up + x] + cells[up + r] + cells[here + l] + cells[here + r] + cells[down + l] + cells[down + x] + cells[down + r]
+      if n = 3 or n = 2 and cells[here + x] = 1, next[here + x] = 1
+    end loop
+  end loop
+  cells = next
+end loop
+print(sum(cells))

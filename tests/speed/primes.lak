@@ -1,0 +1,15 @@
+function prime n =
+  if n < 2, return no
+  if n % 2 = 0, return n = 2
+  d = 3
+  loop while d * d <= n
+    if n % d = 0, return no
+    d += 2
+  end loop
+  return yes
+end function
+total = 0
+loop 10000000
+  if prime(count), total += 1
+end loop
+print(total)

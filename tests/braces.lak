@@ -1,0 +1,24 @@
+# { } can hold a dictionary wherever a value can go, not only after =
+test "a dictionary right after a word"
+  expect {"a": 1}["a"] is 1
+  expect {"a": 1}["a"] = 1 and {"b": 2}["b"] = 2
+  expect {"a": 1} has "a"
+  expect not {"a": 1} has "b"
+  expect {a: 1, b: 2}["b"] is 2
+  expect {1 + 2} * 2 is 6
+end test
+test "in if, else and loops"
+  said = ""
+  if {"a": 1}["a"] is 1, said += "one "
+  if {"a": 1} has "a"
+    said += "two"
+  end if
+  expect said is "one two"
+  x = 5
+  y = if x is 4 then {"z": 1} else {"z": 2}
+  expect y["z"] is 2
+  n = 0
+  loop while n < {"top": 3}["top"], n += 1
+  loop until n = {"top": 7}["top"], n += 1
+  expect n is 7
+end test

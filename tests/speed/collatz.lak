@@ -1,0 +1,23 @@
+# the longest way down to 1
+function steps_of n =
+  steps = 0
+  loop while n > 1
+    if n % 2 = 0
+      n = n / 2
+    else
+      n = 3 * n + 1
+    end if
+    steps += 1
+  end loop
+  return steps
+end function
+best = 0
+who = 0
+loop 20000000
+  s = steps_of(count + 1)
+  if s > best
+    best = s
+    who = count + 1
+  end if
+end loop
+print(who, best)

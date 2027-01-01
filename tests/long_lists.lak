@@ -1,0 +1,380 @@
+# Long lists and big dictionaries: sorted, counted and looked through, with the odd cases
+function shaky n =
+  out = []
+  x = 7
+  loop n
+    x = (x * 1664525 + 12345) % 2147483647
+    add x to out
+  end loop
+  return out
+end function
+
+# in order, and nothing lost: the same sum, and the same as when it's looked at one by one
+function in_order all =
+  loop length(all) - 1
+    if all[count] > all[count + 1], return no
+  end loop
+  return yes
+end function
+
+test "numbers in order, short and long"
+  loop n in [1, 2, 3, 40, 299, 301, 1600, 5000, 250000]
+    all = shaky(n)
+    now = sorted(all)
+    expect length(now) is n
+    expect in_order(now)
+    expect sum(now) is sum(all)
+    halves = each(all, item / 8 - 100000)
+    now = sorted(halves)
+    expect in_order(now)
+    expect sum(now) is sum(halves)
+    small = each(all, item % 10)
+    now = sorted(small)
+    expect in_order(now)
+    expect sum(now) is sum(small)
+  end loop
+end test
+
+test "numbers below zero, with a dot, and very big ones"
+  expect sorted([3, -1, 2.5, 0, -7.25, 1e300, -1e300]) is [-1e300, -7.25, -1, 0, 2.5, 3, 1e300]
+  far = []
+  loop 1000, add (count * 7919 % 1000 - 500) * 1e14 + 0.5 to far
+  now = sorted(far)
+  expect in_order(now)
+  expect now[0] is far[0]
+  expect now[-1] is 499 * 1e14 + 0.5
+  same_ones = each(2000, 5)
+  expect sorted(same_ones) is same_ones
+end test
+
+test "numbers that are nearly in order"
+  all = each(5000, count)
+  expect sorted(all) is all
+  add 17.5 to all
+  sort all
+  expect all[18] is 17.5
+  expect length(all) is 5001
+  back = flipped(all)
+  expect sorted(back) is all
+end test
+
+test "text in order"
+  names = each(5000, "name{count * 7919 % 5000}")
+  sort names
+  expect names[0] is "name0"
+  expect names[1] is "name1"
+  expect names[2] is "name10"
+  expect names[-1] is "name999"
+  expect in_order(names)
+  words = ["b", "", "abc", "ab", "é", "a", "Z", "abcdefghijk", "abcdefghij", "abcdefghijz", "B", ""]
+  many = []
+  loop 50
+    loop words, add item to many
+  end loop
+  sort many
+  expect many[0] is "" and many[99] is ""
+  expect many[100] is "B"
+  expect many[150] is "Z"
+  expect many[200] is "a"
+  expect many[300] is "abc"
+  expect many[350] is "abcdefghij"
+  expect many[400] is "abcdefghijk"
+  expect many[450] is "abcdefghijz"
+  expect many[-1] is "é"
+  expect in_order(many)
+end test
+
+thing player has name, score as number, place as number
+
+test "sort by a part keeps equal ones in their order"
+  loop n in [5, 100, 3000]
+    all = []
+    loop n, add player("p{count * 31 % 7}", count * 7919 % 10, count) to all
+    sort all by item.score
+    loop n - 1
+      a = all[count]
+      b = all[count + 1]
+      expect a.score < b.score or a.score = b.score and a.place < b.place
+    end loop
+    sort all by item.place
+    sort all by item.score down
+    loop n - 1
+      a = all[count]
+      b = all[count + 1]
+      expect a.score > b.score or a.score = b.score and a.place < b.place
+    end loop
+    sort all by item.place
+    sort all by item.name down
+    loop n - 1
+      a = all[count]
+      b = all[count + 1]
+      expect a.name > b.name or a.name = b.name and a.place < b.place
+    end loop
+    sort all by item.place
+    sort all by item.score > 4
+    expect all[0].score <= 4 and all[-1].score > 4
+    expect all[0].place is 0
+  end loop
+  prices = [0.5, -0.25, 1e9, 0.5, 3]
+  rows = each(prices, [item, count])
+  sort rows by item[0]
+  expect each(rows, item[1]) is [1, 0, 3, 4, 2]
+  sort rows by item[0] down
+  expect each(rows, item[1]) is [2, 4, 0, 3, 1]
+end test
+
+test "counting words"
+  seen = dictionary
+  loop 20000
+    w = "w{count * 7919 % 500}"
+    seen[w] = (seen[w] or 0) + 1
+  end loop
+  expect length(seen) is 500
+  loop w in seen, expect seen[w] is 40
+  expect keys(seen)[1] is "w419"
+  each_one = count_each(["a", "b", "a", "", "a"])
+  expect each_one["a"] is 3 and each_one[""] is 1
+  expect keys(each_one) is ["a", "b", ""]
+end test
+
+test "dictionaries stay in order when things go out"
+  loop n in [3, 8, 9, 17, 300]
+    d = dictionary
+    loop n, d["k{count}"] = count
+    remove "k1" from d
+    remove "nobody" from d
+    expect length(d) is n - 1
+    expect not (d has "k1")
+    expect d["k0"] is 0 and d["k2"] is 2
+    d["k1"] = 100
+    expect keys(d)[-1] is "k1"
+    expect d["k{n - 1}"] is n - 1
+    other = copy(d)
+    loop k in keys(d)
+      if d[k] % 2 = 0, remove k from d
+    end loop
+    loop k in d, expect d[k] % 2 is 1
+    expect length(other) is n
+    loop k in other, expect d has k or other[k] % 2 is 0
+    loop k in other, d[k] = other[k]
+    expect length(d) is n
+    loop k in d, expect d[k] is other[k]
+    clear d
+    expect length(d) is 0 and not (d has "k0")
+    d["new"] = 5
+    expect keys(d) is ["new"] and d["new"] is 5
+  end loop
+end test
+
+test "words of every length"
+  d = dictionary
+  w = ""
+  loop 60
+    d[w] = count
+    d[w + "é"] = -count
+    w = w + letter(97 + count % 26)
+  end loop
+  expect length(d) is 120
+  w = ""
+  loop 60
+    expect d[w] is count and d[w + "é"] is -count
+    w = w + letter(97 + count % 26)
+  end loop
+  said = ""
+  try
+    print(d["nobody"])
+  if it fails
+    said = problem
+  end try
+  expect said contains "has nothing called" and said contains "nobody"
+end test
+
+test "numbers as keys"
+  d = dictionary
+  x = 2.5
+  loop 30
+    d[count - 10] = count
+    d[x] = count
+    d[count * 2] = (d[count * 2] or 0) + 1
+    x = x + 0.5
+  end loop
+  expect d["-10"] is 0 and d["-3"] is 7 and d[2.5] is 0 and d["16.5"] is 28
+  expect d[58] is 1 and (d[1000 * 1000] or 5) is 5
+  expect d has (-1) and not (d has 1e20) and d has 3.5
+  d[1e20] = 1
+  d[0.1 + 0.2] = 2
+  d[1234567890123] = 3
+  expect d["100000000000000000000"] is 1 and d["0.3"] is 2 and d["1234567890123"] is 3
+  remove -10 from d
+  expect not (d has "-10")
+end test
+
+test "looking through a list"
+  all = each(1000, count * 3)
+  expect find(all, 0) is 0 and find(all, 2997) is 999 and find(all, 96) is 32 and find(all, 1) is -1
+  expect all has 93 and not (all has 94)
+  remove 93 from all
+  remove 94 from all
+  expect length(all) is 999 and not (all has 93)
+  names = each(100, "n{count}")
+  expect find(names, "n99") is 99 and find(names, "n100") is -1 and names has "n5"
+  expect sum(all) is 3 * 999 * 1000 / 2 - 93
+  expect biggest(all) is 2997 and smallest(all) is 0
+  expect biggest([-5, -2.5, -9]) is -2.5 and smallest([4, 8, 1.5, 2, 9]) is 1.5
+  tenths = each(5000, 0.1)
+  one_by_one = 0
+  loop t in tenths, one_by_one += t
+  expect sum(tenths) is one_by_one
+  add 0.1 to all
+  one_by_one = 0
+  loop t in all, one_by_one += t
+  expect sum(all) is one_by_one
+  expect unique(each(1000, count % 7)) is [0, 1, 2, 3, 4, 5, 6]
+  expect unique(each(100, "x{count % 3}")) is ["x0", "x1", "x2"]
+  expect length(unique(each(3000, count / 2))) is 3000
+end test
+
+test "a list that changes while it's looped over"
+  names = each(20, "n{count}")
+  out = []
+  loop n in names
+    add n to out
+    if length(names) > 15, remove n from names
+  end loop
+  expect out is ["n0", "n2", "n4", "n6", "n8", "n10", "n11", "n12", "n13", "n14", "n15", "n16", "n17", "n18", "n19"]
+  more = ["a"]
+  loop m in more
+    if length(more) < 50, add m + "b" to more
+  end loop
+  expect length(more) is 50 and length(more[-1]) is 50
+  d = dictionary("a", 1, "b", 2)
+  got = ""
+  loop k in d
+    got += k
+    d[k + "x"] = 0
+    remove "b" from d
+  end loop
+  expect got is "ab"
+  words = split("one two three", " ")
+  kept = words
+  loop w in words
+    words[count] = upper(w)
+  end loop
+  expect kept is ["ONE", "TWO", "THREE"]
+end test
+
+# a row made from the one above it: how many letters have to change
+function changes a, b =
+  n = length(b)
+  above = []
+  loop n + 1, add count to above
+  loop x in a
+    row = [count + 1]
+    loop y in b
+      cost = if x = y then 0 else 1
+      add min(min(above[count + 1] + 1, row[count] + 1), above[count] + cost) to row
+    end loop
+    above = row
+  end loop
+  return above[n]
+end function
+# the longest row of letters two texts have in common, in order
+function in_common a, b =
+  above = [0]
+  loop z in b, add 0 to above
+  loop x in a
+    row = [0]
+    loop y in b
+      one = if x = y then 1 else 0
+      add max(max(above[count + 1], row[count]), above[count] + one) to row
+    end loop
+    above = row
+  end loop
+  return above[length(b)]
+end function
+
+test "a row made from the one above"
+  expect changes("kitten", "sitting") is 3
+  expect changes("", "abc") is 3
+  expect changes("abc", "") is 3
+  expect changes("same", "same") is 0
+  expect changes("café ☕ 😀", "cafe ☕ 😁!") is 3
+  expect changes("éé", "é") is 1
+  expect in_common("kitten", "sitting") is 4
+  expect in_common("né😀o", "é😀no") is 3
+  expect in_common("", "x") is 0
+end test
+
+test "a row that looks back"
+  row = [1]
+  loop 5, add min(row[count] * 2, 20) to row
+  expect text(row) is "[1, 2, 4, 8, 16, 20]"
+  back = [5, 7]
+  loop 4, add max(back[count], back[count + 1] - 3) to back
+  expect text(back) is "[5, 7, 5, 7, 5, 7]"
+  other = row
+  loop 3, add other[count] + row[count + 1] to row
+  expect text(other) is "[1, 2, 4, 8, 16, 20, 3, 6, 12]"
+  said = ""
+  try
+    loop 3, add min(row[count + 20], 1) to row
+  if it fails
+    said = problem
+  end try
+  expect said contains "20"
+end test
+
+test "a loop over a list that's made from another list on the spot"
+  counts = {"one": 1, "two": 5, "three": 3, "four": 5}
+  out = []
+  loop row in part(each(sorted(sorted(keys(counts), item), 0 - counts[item]), [item, counts[item]]), 0, 3)
+    word, n = row
+    add "{word} {n}" to out
+  end loop
+  expect out is ["four 5", "two 5", "three 3"]
+  names = ["bb", "a", "ccc"]
+  sizes = []
+  loop n in each(names, length(item)), add n to sizes
+  loop w in sorted(each(names, upper(item))), add length(w) to sizes
+  expect sizes is [2, 1, 3, 1, 2, 3]
+end test
+
+thing visit has who, day, size
+test "keys that are a part of something"
+  visits = []
+  loop 60, add visit("né{count % 3}x", "2026-{count % 4 + 10}-05", count) to visits
+  months = dictionary
+  people = dictionary
+  words = dictionary
+  loop v in visits
+    months[part(v.day, 0, 7)] = (months[part(v.day, 0, 7)] or 0) + v.size
+    people[v.who] = (people[v.who] or 0) + 1
+    words[part(v.who, 1, 3)] = (words[part(v.who, 1, 3)] or "") + v.who
+    people[v.who] += length(v.who)
+  end loop
+  expect text(months) is "{2026-10: 420, 2026-11: 435, 2026-12: 450, 2026-13: 465}"
+  expect text(people) is "{né0x: 100, né1x: 100, né2x: 100}"
+  expect length(words) is 3 and length(words["é1"]) is 80
+  one = visits[0]
+  d = dictionary
+  d[one.who] = 5
+  one.who = "other"
+  expect d has "né0x" and not (d has "other")
+  said = ""
+  try
+    d[one.who] += 1
+  if it fails
+    said = problem
+  end try
+  expect said contains "nothing called" and said contains "other"
+end test
+
+test "the smallest and the biggest when there's a 0"
+  a = each(50, count)
+  expect smallest(a) is 0 and biggest(a) is 49 and sum(a) is 1225
+  b = each(50, 0 - count)
+  expect smallest(b) is 0 - 49 and biggest(b) is 0 and sum(b) is 0 - 1225
+  expect smallest([0, 0, 0]) is 0 and biggest([0.5]) is 0.5
+  c = each(37, count / 4)
+  expect sum(c) is 166.5 and biggest(c) is 9
+end test

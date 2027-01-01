@@ -1,0 +1,14 @@
+# makes trees out of things and counts their leaves
+thing tree has left as tree or nothing, right as tree or nothing
+function grow deep =
+  if deep = 0, return tree(nothing, nothing)
+  return tree(grow(deep - 1), grow(deep - 1))
+end function
+function size t =
+  if t.left is nothing, return 1
+  return size(t.left) + size(t.right) + 1
+end function
+keep = grow(18)
+total = 0
+loop 1000, total += size(grow(14))
+print(total, size(keep))

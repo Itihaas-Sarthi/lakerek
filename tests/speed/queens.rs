@@ -1,0 +1,2 @@
+fn place(row: usize, n: usize, c: &mut [bool], d: &mut [bool], u: &mut [bool]) -> u64 { if row == n { return 1; } let mut f = 0; for k in 0..n { if !c[k] && !d[row + k] && !u[row + n - k] { c[k] = true; d[row + k] = true; u[row + n - k] = true; f += place(row + 1, n, c, d, u); c[k] = false; d[row + k] = false; u[row + n - k] = false; } } f }
+fn main() { let n = std::hint::black_box(11); println!("{}", place(0, n, &mut vec![false; n], &mut vec![false; 2 * n], &mut vec![false; 2 * n + 1])); }

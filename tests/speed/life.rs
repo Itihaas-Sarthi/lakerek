@@ -1,0 +1,3 @@
+fn main() { let n = 512usize; let mut a: Vec<bool> = (0..n * n).map(|i| i * 7919 % 5 == 0).collect(); let mut b = vec![false; n * n];
+for _ in 0..60 { for y in 0..n { let (u, d) = ((y + n - 1) % n * n, (y + 1) % n * n); let m = y * n; for x in 0..n { let (l, r) = (if x == 0 { n - 1 } else { x - 1 }, if x == n - 1 { 0 } else { x + 1 }); let near = a[u + l] as u8 + a[u + x] as u8 + a[u + r] as u8 + a[m + l] as u8 + a[m + r] as u8 + a[d + l] as u8 + a[d + x] as u8 + a[d + r] as u8; b[m + x] = near == 3 || near == 2 && a[m + x]; } } std::mem::swap(&mut a, &mut b); }
+println!("{}", a.iter().filter(|c| **c).count()); }

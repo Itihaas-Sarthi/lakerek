@@ -1,0 +1,14 @@
+thing ball has x, y, dx, dy
+balls = []
+loop 1000, add ball(count, count * 2, count % 7 - 3, count % 5 - 2) to balls
+loop 20000
+  loop b in balls
+    b.x += b.dx * 0.01
+    b.y += b.dy * 0.01
+    if b.x < 0 or b.x > 1000, b.dx = 0 - b.dx
+    if b.y < 0 or b.y > 2000, b.dy = 0 - b.dy
+  end loop
+end loop
+total = 0
+loop b in balls, total += b.x + b.y
+print(round(total, 3))

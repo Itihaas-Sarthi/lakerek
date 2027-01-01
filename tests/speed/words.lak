@@ -1,0 +1,27 @@
+# which word is used most in a long text
+names = []
+seed = 7
+loop 5000
+  w = ""
+  loop 3 + count % 6
+    seed = seed * 16807 % 2147483647
+    w += letter(97 + seed % 26)
+  end loop
+  add w to names
+end loop
+story = ""
+loop 2000000
+  seed = seed * 16807 % 2147483647
+  story += names[seed % 5000] + if count % 12 = 11 then newline else " "
+end loop
+seen = dictionary("", 0)
+loop row in split(story, newline)
+  loop w in split(row, " ")
+    if w != "", seen[w] = (seen[w] or 0) + 1
+  end loop
+end loop
+best = ""
+loop w in keys(seen)
+  if seen[w] > seen[best] or seen[w] = seen[best] and w < best, best = w
+end loop
+print(length(story), length(seen), best, seen[best])

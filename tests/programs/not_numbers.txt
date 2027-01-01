@@ -1,0 +1,6 @@
+inf NaN
+400 1 2 NaN 347
+1 NaN
+c0 NaN
+NaN c0
+[1, 2, 3, NaN, NaN]

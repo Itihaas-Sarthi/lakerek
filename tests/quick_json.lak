@@ -1,0 +1,121 @@
+# writing JSON straight into one text, and reading things straight from it
+thing cake has name, price, sweet
+thing crate has label, cakes, count_of, notes
+thing pen has colour or "red", price or 5, sold or no
+
+test "things go out and come back the same"
+  cakes = []
+  add cake('Plum "big"', 2.5, true) to cakes
+  add cake("tab" + letter(9) + "and \\ and" + newline + "a line" + letter(1), 0 - 3, false) to cakes
+  add cake("né 😀 ☕", 1234567.125, true) to cakes
+  add cake("", 0.1 + 0.2, false) to cakes
+  out = json(cakes)
+  lines = split(out, "},")
+  expect length(lines) is 4
+  expect lines[0] is '[{"name":"Plum \"big\"","price":2.5,"sweet":true'
+  expect lines[1] contains '"price":-3,"sweet":false'
+  expect lines[1] contains "u0001"
+  expect lines[2] is '{"name":"né 😀 ☕","price":1234567.125,"sweet":true'
+  expect lines[3] is '{"name":"","price":0.3,"sweet":false}]'
+  back = read_things(cake, out)
+  expect length(back) is 4
+  expect json(back) is out
+  expect back[1].name is cakes[1].name
+  expect back[3].price is 0.3
+end test
+
+test "a thing in a thing, a list and a dictionary"
+  b = crate("top", [cake("a", 1, true), cake("b", 2, false)], dictionary("a", 1, "b c", 2.5), ["x", "y"])
+  out = json(b)
+  expect out is '{"label":"top","cakes":[{"name":"a","price":1,"sweet":true},{"name":"b","price":2,"sweet":false}],"count_of":{"a":1,"b c":2.5},"notes":["x","y"]}'
+  c = read_thing(crate, out)
+  expect json(c) is out
+  expect c.count_of["b c"] is 2.5
+  d = read_thing(crate, '{"label": "", "cakes": [ ], "count_of": { }, "notes": []}')
+  expect length(d.cakes) + length(d.count_of) + length(d.notes) is 0
+  expect json([[1, 2], [3]]) is "[[1,2],[3]]"
+end test
+
+function price_of t =
+  return read_thing(cake, '{"name": "x", "price": ' + t + ', "sweet": true}').price
+end function
+
+test "numbers in every way they can be written"
+  expect price_of("5") is 5
+  expect price_of("-5") is 0 - 5
+  expect price_of("0.5") is 0.5
+  expect price_of("-0.125") is 0 - 0.125
+  expect price_of("1e3") is 1000
+  expect price_of("2.5E-3") is 0.0025
+  expect price_of("123456789012345") is 123456789012345
+  expect price_of("0.123456789012345678") is number("0.123456789012345678")
+  expect price_of("99999999999999999999") is number("99999999999999999999")
+  expect price_of("007") is 7
+  expect price_of("1.") is 1
+  expect price_of(".5") is 0.5
+  expect price_of(" 12 ") is 12
+  expect price_of('"12"') is 12
+  expect price_of('"1,200"') is 1200
+  expect price_of("null") is 0
+  expect price_of("179.99") is 179.99
+  seed = 11
+  wrong = 0
+  loop 3000
+    seed = seed * 16807 % 2147483647
+    t = text(seed % 100000000 / 10 ** (count % 9))
+    if price_of(t) != number(t), wrong += 1
+  end loop
+  expect wrong is 0
+end test
+
+function read_one t =
+  c = read_thing(cake, t)
+  return "{c.name}|{c.price}|{c.sweet}"
+end function
+
+test "parts in another order, missing, twice, or too many"
+  same = read_one('{"name":"z","price":3,"sweet":true}')
+  expect same starts with "z|3|"
+  expect read_one('{"sweet":true,"price":3,"name":"z"}') is same
+  expect read_one('{"Name":"z","PRICE":3,"sweet":true}') is same
+  expect read_one('{"name":"z","name":"other","price":3,"sweet":true}') is same
+  expect read_one('{"name":"z","Name":"other","price":3,"sweet":true}') is same
+  expect read_one('{"name":null,"name":"z","price":3,"sweet":true}') is same
+  expect read_one('{"more":[1,{"a":"b"}],"name":"z","price":3,"sweet":true,"end":null}') is same
+  expect read_one('  {  "name" : "z" , "price" : 3 , "sweet" : true }  ') is same
+  expect read_one('{"na\u006de":"z","price":3,"sweet":"yes"}') is same
+  expect read_one('{"name":"\u007a","price":3,"sweet":1}') is same
+  expect read_one('{"price":3,"sweet":true}') is read_one('{"name":"","price":3,"sweet":true}')
+  expect read_one('{"name":5,"price":3,"sweet":true}') is read_one('{"name":"5","price":3,"sweet":true}')
+  expect read_one("") is read_one("{}")
+  p = read_thing(pen, '{"price":7}')
+  expect "{p.colour} {p.price}" is "red 7"
+  p = read_thing(pen, '{"price":null,"colour":"blue","sold":true}')
+  expect "{p.colour} {p.price}" is "blue 5"
+end test
+
+function problem_of t =
+  try
+    c = read_things(cake, t)
+    return "fine {length(c)}"
+  if it fails
+    return problem
+  end try
+  return ""
+end function
+
+test "what's wrong is still said the same way"
+  good = '{"name":"z","price":3,"sweet":true}'
+  expect problem_of("[" + good + "]") is "fine 1"
+  expect problem_of("[" + good + "] x") contains "isn't JSON"
+  expect problem_of("[" + good + ",]") contains "isn't JSON"
+  expect problem_of("[" + good) contains "isn't JSON"
+  expect problem_of('[{"name":"z","price":3,"sweet":tru}]') contains "isn't JSON"
+  expect problem_of('[{"name":"z","price":3-4,"sweet":true}]') contains "isn't JSON"
+  expect problem_of('[{"name":"z","price":-,"sweet":true}]') contains "isn't JSON"
+  expect problem_of('[{"more":tru,"name":"z","price":3,"sweet":true}]') contains "isn't JSON"
+  expect problem_of('[{"name":"z","price":"abc","sweet":true}]') contains 'number 0 has a mistake: "price" needs to be a number, like 5, but it was "abc"'
+  expect problem_of("[" + good + ",7]") contains "number 1 needs to look like"
+  expect problem_of('{"name":"z"}') contains "needs to be a list"
+  expect problem_of('[{"name":[1],"price":3,"sweet":true}]') contains "needs to be text, but it was [1]"
+end test

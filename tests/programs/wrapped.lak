@@ -1,0 +1,65 @@
+# places that go around:  (x + 1) % wide.  Most rounds don't go around, and those are done many at a time
+wide = 40
+tall = 30
+cells = fill(wide * tall, 0)
+loop wide * tall, cells[count] = count * 7 % 11
+function around cells, wide, tall, by =
+  next = fill(wide * tall, 0)
+  loop y from 0 to tall - 1
+    up = (y + tall - 1) % tall * wide
+    down = (y + 1) % tall * wide
+    loop x from 0 to wide - 1
+      l = (x + wide - by) % wide
+      r = (x + by) % wide
+      n = cells[up + l] + cells[up + x] + cells[up + r] + cells[y * wide + l] + cells[y * wide + r] + cells[down + l] + cells[down + x] + cells[down + r]
+      if n % 3 = 0 or n > 40 and cells[y * wide + x] = 1, next[y * wide + x] = n
+    end loop
+  end loop
+  return next
+end function
+function shown t = "{sum(t)} {t[0]} {t[7]} {t[-1]} {t[length(t) / 2]}"
+print("one", shown(around(cells, wide, tall, 1)))
+print("seven", shown(around(cells, wide, tall, 7)))
+print("half", shown(around(cells, wide, tall, 20)))
+print("nearly all", shown(around(cells, wide, tall, 39)))
+print("all", shown(around(cells, wide, tall, 40)))
+
+# a ring that goes around more than once, and one that's shorter than the loop
+ring = fill(100, 1)
+loop 100, ring[count] = count
+total = 0
+loop 1000, total += ring[(count + 37) % 100] * (count + 1)
+print("ring", total)
+out = fill(1000, 0)
+loop 1000
+  at = (count + 250) % 1000
+  out[at] = ring[at % 100] + count
+end loop
+print("moved", sum(out), out[0], out[249], out[250], out[999])
+
+# starts late, ends early, and never goes around
+few = fill(50, 0)
+loop i from 20 to 45, few[i] = ring[(i + 30) % 100]
+print("few", sum(few), few[20], few[45])
+# the last value a variable got is kept
+last = 0
+best = -1
+loop 300
+  last = (count + 11) % 128
+  if ring[last % 100] > best, best = ring[last % 100]
+end loop
+print("last", last, best)
+# the width is only known while it runs
+loop w in [1, 2, 7, 8, 9, 64, 100]
+  t = 0
+  loop 90, t += ring[(count + 5) % w]
+  print("width", w, t)
+end loop
+# a place that isn't there, just before the end
+bad = fill(64, 0)
+loop 200
+  at = (count + 3) % 128
+  if count < 62 or at < 64, bad[at] = count
+  if count = 190, bad[(count + 3) % 128 + 5] = 1
+end loop
+print("never here", sum(bad))

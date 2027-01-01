@@ -1,0 +1,19 @@
+# writes a lot of orders as JSON, and reads them back
+thing order has id, who, total, paid
+orders = []
+seed = 3
+loop 400000
+  seed = seed * 16807 % 2147483647
+  add order(count, "customer " + seed % 9000, seed % 100000 / 100, seed % 3 = 0) to orders
+end loop
+words = json(orders)
+back = read_things(order, words)
+paid = 0
+n = 0
+loop o in back
+  if o.paid
+    paid += o.total
+    n += length(o.who)
+  end if
+end loop
+print(length(words), length(back), n, round(paid, 2))
