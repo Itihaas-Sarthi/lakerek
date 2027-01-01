@@ -57,7 +57,7 @@ fn keep_file() -> String {
     let n = PROGRAM.lock().unwrap_or_else(|e| e.into_inner()).clone();
     format!("{}_saved.json", if n.is_empty() { "program" } else { &n })
 }
-const VERSION: &str = "4.0.0";
+const VERSION: &str = "4.0.1";
 // `lakerek debug`: stop before every line
 // the playground's Watch button: note every line that runs, with what every variable holds
 static WATCH_MODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -10728,7 +10728,7 @@ fn read_src(file: &str) -> Result<(PathBuf, String), String> {
     Ok((p, src))
 }
 
-const USAGE: &str = "Lakerek 4.0.0
+const USAGE: &str = "Lakerek 4.0.1
 
   lakerek play              write and run programs in your browser, with lessons (or: lakerek play file.lak)
   lakerek run   file.lak    check, compile and run it (words after the file go to args())

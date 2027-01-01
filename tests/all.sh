@@ -17,6 +17,10 @@ other() { if [ "$1" = 0 ]; then echo "ok    $2"; else echo "WRONG $2"; echo "::e
 "$LAK" prove tests/proofs.lak > "$OUT/p" 2>&1; other $? "every true claim is proved" "$OUT/p"
 "$LAK" prove tests/false_claims.lak > "$OUT/f" 2>&1; [ $? != 0 ] && grep -q "^25 mistakes" "$OUT/f"; other $? "every false claim is refused" "$OUT/f"
 for f in tests/buttons.lak tests/other/js_page.lak examples/shapes3d.lak projects/emberwild/emberwild.lak; do cp "$f" "$OUT/keep.lak"; (cd "$(dirname "$f")" && "$( [ -f "$OLDPWD/lakerek.exe" ] && echo "$OLDPWD/lakerek.exe" || echo "$OLDPWD/lakerek")" js "$(basename "$f")") > "$OUT/j" 2>&1; other $? "a page from $f" "$OUT/j"; done
+# whole programs: what they print has to be what's in the .txt beside them, also without the quick code
+for f in tests/programs/*.lak; do for plain in "" 1; do n="$f${plain:+, the plain way}"
+  if [ -n "$plain" ]; then LAKEREK_PLAIN=1 "$LAK" run "$f" > "$OUT/r" 2>&1; else "$LAK" run "$f" > "$OUT/r" 2>&1; fi
+  tr -d '\r' < "$OUT/r" | diff "${f%.lak}.txt" - > "$OUT/d" 2>&1; other $? "$n" "$OUT/d"; done; done
 # every piece of Lakerek in the pages
 bash tests/pages.sh | tee -a "$OUT/all.txt"
 bash tests/broken.sh 200 | tee -a "$OUT/all.txt"

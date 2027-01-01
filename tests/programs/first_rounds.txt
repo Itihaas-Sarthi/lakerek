@@ -1,0 +1,24 @@
+0
+1
+2
+10
+31
+32
+33
+34
+4095
+4096
+4097
+20000
+10 rounds 55
+32 rounds 528
+4096 rounds 8390656
+300000 rounds 45000150000
+lowest 0
+[0, 2, 4, 6, 8]
+[name0, name1, name2, name3, name4]
+inside another loop 86800
+5 to 9 35
+9 down to 5 255
+by 25 250
+a list 60

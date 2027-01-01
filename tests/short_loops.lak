@@ -1,0 +1,115 @@
+# Loops with few rounds, and with many: every round counts, also the first one
+function add_up n =
+  total = 0
+  loop n
+    total += count + 1
+  end loop
+  return total
+end function
+
+function first_and_last n =
+  low = 99999999
+  high = -1
+  loop n
+    if count < low, low = count
+    if count > high, high = count
+  end loop
+  return low + high
+end function
+
+function how_many names =
+  n = 0
+  loop name in names, n += length(name)
+  return n
+end function
+
+function down n =
+  if n > 1000000
+    return 0
+  end if
+  return down(n - 1)
+end function
+
+x = 4
+tens = [10, 20, 30, 40, 50, 60]
+function half_step a =
+  if a > 2
+    x = x + 0
+  end if
+  x = x + 0.5
+end function
+
+test "a short loop does its first round"
+  total = 0
+  loop 10
+    total += count + 1
+  end loop
+  expect total is 55
+  loop n in [1, 2, 3, 31, 32, 33, 34, 100, 4095, 4096, 4097, 5000, 100000]
+    expect add_up(n) is n * (n + 1) / 2
+    expect first_and_last(n) is n - 1
+  end loop
+end test
+
+test "a loop inside a loop"
+  all = 0
+  loop 50
+    row = count
+    loop 7
+      all += row * 10 + count
+    end loop
+  end loop
+  expect all is 86800
+  big = 0
+  loop 5000
+    row = count
+    loop 5
+      if (row + count) % 2 = 0, big += 1
+    end loop
+  end loop
+  expect big is 12500
+end test
+
+test "going through a list, and from one number to another"
+  expect how_many(["a", "bb", "ccc"]) is 6
+  prices = [10, 20, 30]
+  sum_up = 0
+  loop p in prices, sum_up += p
+  expect sum_up is 60
+  t = 0
+  loop i from 5 to 9
+    t += i
+  end loop
+  expect t is 35
+  t = 0
+  loop i from 9 down to 5
+    t += i
+  end loop
+  expect t is 35
+  squares = []
+  loop 6, add count * count to squares
+  expect squares is [0, 1, 4, 9, 16, 25]
+end test
+
+test "a function that never finishes says so"
+  said = ""
+  try
+    print(down(5))
+  if it fails
+    said = problem
+  end try
+  expect said contains "without finishing"
+end test
+
+test "a number that gets a half in it after a block isn't a whole one"
+  x = 4
+  half_step(3)
+  expect x is 4.5
+  said = ""
+  try
+    print(tens[x])
+  if it fails
+    said = problem
+  end try
+  expect said contains "4.5"
+end test

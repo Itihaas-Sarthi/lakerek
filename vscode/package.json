@@ -4,7 +4,7 @@
   "description": "Lakerek language: colours, live mistake checking in plain English, proofs, suggestions, hover info, go to definition, find every use, rename, auto-format, a Run button, and a debugger with breakpoints.",
   "publisher": "lakerek",
   "license": "Apache-2.0 WITH LLVM-exception",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "engines": {
     "vscode": "^1.60.0"
   },

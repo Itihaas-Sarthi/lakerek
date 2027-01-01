@@ -1,0 +1,58 @@
+# loops in the program's own lines: every round counts, also the first one, with few rounds and with many
+loop rounds in [0, 1, 2, 10, 31, 32, 33, 34, 4095, 4096, 4097, 20000]
+  print(rounds)
+end loop
+total = 0
+loop 10
+  total += count + 1
+end loop
+print("10 rounds", total)
+total = 0
+loop 32
+  total += count + 1
+end loop
+print("32 rounds", total)
+total = 0
+loop 4096
+  total += count + 1
+end loop
+print("4096 rounds", total)
+total = 0
+loop 300000
+  total += count + 1
+end loop
+print("300000 rounds", total)
+lowest = 100
+loop 6
+  if count < lowest, lowest = count
+end loop
+print("lowest", lowest)
+evens = []
+loop 9
+  if count % 2 = 0, add count to evens
+end loop
+print(evens)
+names = []
+loop 5, add "name" + count to names
+print(names)
+inner = 0
+loop 50
+  row = count
+  loop 7
+    inner += row * 10 + count
+  end loop
+end loop
+print("inside another loop", inner)
+far = 0
+loop i from 5 to 9, far += i
+print("5 to 9", far)
+far = 0
+loop i from 9 down to 5, far += i * i
+print("9 down to 5", far)
+far = 0
+loop i from 0 to 100 by 25, far += i
+print("by 25", far)
+prices = [10, 20, 30]
+far = 0
+loop p in prices, far += p
+print("a list", far)

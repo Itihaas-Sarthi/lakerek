@@ -2,6 +2,15 @@
 
 The newest version is at the top. What's promised between versions is in [VERSIONS.md](VERSIONS.md).
 
+## 4.0.1
+
+Two mistakes that gave wrong answers. Please update if you have 4.0.
+
+- A short counting loop in the program's own lines, one that adds up, looks for the best or adds to a list, left out its first round: `total = 0`, `loop 10`,
+  `total += count + 1` gave 54. It gives 55 again. Loops with many rounds and loops inside functions were right.
+- In a function with a block inside it, the lines after that block weren't looked at when deciding which numbers are always whole. A place like `names[4.5]` could
+  then give a value in place of a mistake, and a function that never stops calling itself could crash without saying why.
+
 ## 4.0
 
 **Counting starts at 0**, like in most other languages. That changes what older programs do, which is why this is Lakerek 4.

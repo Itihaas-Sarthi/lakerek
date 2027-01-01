@@ -263,7 +263,7 @@ fn calm(code: &str) -> String {
     for part in code.split("\nfn f_").skip(1) {
         let Some(name) = part.split('(').next() else { continue };
         let Some(open) = part.find("{\n") else { continue };
-        let end = part.find("\n}\n").unwrap_or(part.len());
+        let end = closes(part.as_bytes(), open + 1);
         let b = &part.as_bytes()[open..end.max(open)];
         let mut calls = Vec::new();
         let mut i = 0;
@@ -432,7 +432,8 @@ fn funs(main: &str, fns: &str) -> Vec<Fun> {
     while let Some(p) = rest.find("\nfn ") {
         let t = &rest[p + 4..];
         let (Some(o), Some(b)) = (t.find('('), t.find("{\n")) else { break };
-        let end = t.find("\n}\n").unwrap_or(t.len());
+        // the } that closes it. Blocks inside it can have a } at the start of a line too
+        let end = closes(t.as_bytes(), b + 1).saturating_sub(1).max(b + 1).min(t.len());
         let head = &t[o + 1..b];
         let z = closes(head.as_bytes(), 0);
         let params = cut(&head[..z.min(head.len())]).iter().skip(1).filter_map(|x| x.trim_start_matches("mut ").split_once(": ")).map(|(a, b)| (a.to_string(), b.to_string())).collect();
@@ -822,7 +823,7 @@ fn shared_loop(v: &str, range: &str, start: &str, body: &str, how: &Plan, kind: 
     let heavy = body.contains("loop {") || body.contains("for i") || body.contains("(g");
     let tail = if gives.len() == 1 { "," } else { "" };
     format!(
-        "{{ {firsts}let n_ = {range}; let gp_ = SendBox(&*g as *const G);\nlet part_ = |from_: i64, to_: i64| -> ({kinds}{tail}) {{ let mut g_ = g_beside(*gp_.it()); let g = &mut *g_; {lets}\nfor {v} in from_..to_ {{ {start}\n{body}}}\n({gives}{tail}) }};\nlet mut one_ = true;\nif n_ > {least} && !BESIDE.with(|b| b.get()) {{ if let Some(t) = every_core(n_, &SendBox(&part_)) {{ if !({big}) {{ one_ = false; for r in t {{ {join}}} }} }} }}\nif one_ {{ let r = part_(1, n_); {again}}} }}",
+        "{{ {firsts}let n_ = {range}; let gp_ = SendBox(&*g as *const G);\nlet part_ = |from_: i64, to_: i64| -> ({kinds}{tail}) {{ let mut g_ = g_beside(*gp_.it()); let g = &mut *g_; {lets}\nfor {v} in from_..to_ {{ {start}\n{body}}}\n({gives}{tail}) }};\nlet mut one_ = true;\nif n_ > {least} && !BESIDE.with(|b| b.get()) {{ if let Some(t) = every_core(n_, &SendBox(&part_)) {{ if !({big}) {{ one_ = false; for r in t {{ {join}}} }} }} }}\nif one_ {{ let r = part_(0, n_); {again}}} }}",
         kinds = kinds.join(", "), gives = gives.join(", "), least = if heavy { 32 } else { 4096 }, again = join
     )
 }
@@ -859,10 +860,11 @@ pub fn faster(main: &str, fns: &str, fields: &str) -> (String, String) {
     for f in all.iter().skip(1) {
         let Some(p) = text[at..].find(&format!("\nfn {}(", f.name)).map(|p| p + at) else { continue };
         let Some(b) = text[p..].find("{\n").map(|b| p + b + 2) else { continue };
-        let Some(end) = text[p + 4..].find("\n}\n").map(|e| p + 4 + e) else { continue };
-        if end < b { continue; }
+        let end = closes(text.as_bytes(), b);
+        if end >= text.len() { continue; }
         made.push_str(&text[at..b]);
-        made.push_str(&f.body);
+        made.push_str(f.body.trim_end());
+        made.push('\n');
         at = end;
     }
     made.push_str(&text[at..]);
