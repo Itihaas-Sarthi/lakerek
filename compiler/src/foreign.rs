@@ -958,7 +958,7 @@ pub fn nearly(t: &str, own: &dyn Fn(&str) -> bool, msg: &str, hl: &str) -> Optio
                 return said("Say the name for each thing first.", format!("like: loop {} in {}", n, list), format!("loop {} in {}", n, list));
             }
         }
-        // loop i from 1 to 5 step 2
+        // the older way to count, with a step
         if low.contains(" to ") && low.contains(" step ") {
             return said("To count, say how many rounds.", "like: loop 5", t.replace(" step ", " by "));
         }

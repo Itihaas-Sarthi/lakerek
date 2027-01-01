@@ -84,12 +84,13 @@ and text. Real numbers are in [speed](docs-speed.md).
 **No Lakerek needed where it runs.** You get one program file. The computer that builds it needs Lakerek and Rust, and the
 computer that runs it needs neither. `lakerek ship` also gives you the Rust that Lakerek made, in one file called `app.rs`.
 
+**A licence companies know.** Lakerek is under Apache 2.0 with the LLVM exception. You can use it, change it and sell what you make with it for free.
+Your programs are your own, and you don't have to put Lakerek's licence in them.
+
 ## What new features can't fix
 
 Read this part before you decide. More words in the language wouldn't change any of it.
 
-- **There's no licence yet.** Nobody has chosen one. Until the owner of Lakerek does, the law in most places says that
-  nobody else may use, copy or change the code, even though they can read it. So ask the owner first, and get the answer in writing.
 - **It's new.** Version 3 came out in the last days of 2026. No big company has run it for years, so some problems haven't been met yet.
 - **Few people know it.** You won't find someone who has used it for five years. It reads like English, so a person who can
   program can follow it on the first day, but there's no big website full of answers when they're stuck.
@@ -114,7 +115,7 @@ Read this part before you decide. More words in the language wouldn't change any
 
 ## Where to start
 
-1. **Settle the licence question.** Everything after this costs time, so do it first.
+1. **Show the licence to whoever checks those at your company.** It's Apache 2.0 with the LLVM exception, a kind most companies know already.
 2. **A small tool inside the company.** Something people do by hand in a spreadsheet each week. If it breaks, they do it by hand once more.
    `examples/night_report.lak` is a report that reads sales and says who still owes money.
 3. **Give it tests, and a build server that runs them.** [Tests and safety](docs-tests-and-safety.md) has a file to copy.

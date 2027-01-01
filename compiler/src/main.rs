@@ -667,7 +667,7 @@ enum S {
     Put(Expr, Expr),                // grid[2][3] = 5   /   hero.bag[1].name = "sword"
     AddAt(Expr, Expr, bool),        // add x to hero.bag  (true)   /   remove x from grid[2]  (false)
     SortBy(Expr, Expr, bool),       // sort players by item.score   (true: the biggest first)
-    Span(String, bool),             // loop i from 1 to 10: the name for this round's number, and if it goes down
+    Span(String, bool),             // the older way to count: the name for this round's number, and if it goes down
     Name(String),                   // loop players as p: the name for this loop's thing, first line of its body
     Live(String, Expr),             // live scores = []: one value shared by every open page
     Leave(Expr, Expr),              // remove me from players when i leave
@@ -2646,7 +2646,7 @@ impl P {
             // proofs follow it as a plain variable
             return Ok((Some(over), Some(if proof_on() { S::Assign(name, Expr::Var("item".into())) } else { S::Name(name) })));
         }
-        // loop i from 1 to 10      loop i from 10 down to 1      loop i from 0 to 100 by 5
+        // the older way to count, for programs that have it: up, down to, and by
         if name == "from" && t.len() > 3 {
             return Err(dg(ln, "Give the number a name, so you can use it in the loop.", "like: loop 10 . In it, `count` is the number of the round").hl("from"));
         }
@@ -4016,7 +4016,7 @@ struct C {
     counted: usize,
     items: Vec<(usize, E)>,
     over: Vec<Expr>,                          // what each of those loops goes through
-    spans: Vec<usize>,                        // loop i from 1 to 10: which loops have a number of their own (v1), not just the round (c1)
+    spans: Vec<usize>,                        // the older way to count: which loops have a number of their own (v1), not just the round (c1)
     tries: Vec<(usize, usize, [bool; 4])>,    // the `try` blocks around this line: number, how many loops are around it, and if a return (1), loopend (2) or skip (3) leaves it
     tried: usize,
     names: Vec<(String, usize, Option<E>)>,   // loop p in players: its name, which loop, what it holds (None = a number)
@@ -9620,7 +9620,12 @@ fn rustc() -> PathBuf {
         return PathBuf::from("rustc");
     }
     let home = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).unwrap_or_default();
-    Path::new(&home).join(".cargo").join("bin").join("rustc")
+    std::env::var("CARGO_HOME").map_or_else(|_| Path::new(&home).join(".cargo"), PathBuf::from).join("bin").join("rustc")
+}
+// the installer writes down which Rust it used when the usual one can't make programs here (rust.txt, next to Lakerek)
+fn which_rust() -> Option<(&'static str, String)> {
+    let t = std::fs::read_to_string(std::env::current_exe().ok()?.with_file_name("rust.txt")).ok()?;
+    Some(("RUSTUP_TOOLCHAIN", t.trim_start_matches('\u{feff}').trim().to_string())).filter(|x| !x.1.is_empty() && std::env::var("RUSTUP_TOOLCHAIN").is_err())
 }
 
 const PY_LIB_FINDER: &str = "import sysconfig as s, os\nv = s.get_config_var\nc = []\nfor d in [v('LIBDIR'), os.path.join(v('LIBDIR') or '', v('MULTIARCH') or ''), v('PYTHONFRAMEWORKPREFIX')]:\n    for n in [v('INSTSONAME'), v('LDLIBRARY')]:\n        if d and n: c.append(os.path.join(d, n))\nprint(next((p for p in c if os.path.exists(p) and not p.endswith('.a')), ''))";
@@ -9791,6 +9796,7 @@ fn native(code: &str, rs: &Path, exe: &Path) -> Result<(), String> {
 fn native_as(code: &str, rs: &Path, exe: &Path, more: &[&str]) -> Result<(), String> {
     std::fs::write(rs, code).map_err(|e| format!("Couldn't write {}: {}", rs.display(), e))?;
     let make = || Command::new(rustc())
+        .envs(which_rust())
         .args(if code.contains("catch_unwind") { vec![] } else { vec!["-C", "panic=abort"] })
         .args(["--edition", "2021", "-O", "-C", "strip=symbols", "--crate-name", "lakerek_program"])
         .args(more)
@@ -9798,7 +9804,7 @@ fn native_as(code: &str, rs: &Path, exe: &Path, more: &[&str]) -> Result<(), Str
         .arg(exe)
         .arg(rs)
         .output()
-        .map_err(|_| "Lakerek needs Rust installed to make programs. Get it from https://rustup.rs".to_string());
+        .map_err(|_| "Lakerek needs Rust to make programs, and it isn't here.\nWhat to do: run Lakerek's installer again. It gets Rust for you. Or get it from https://rustup.rs".to_string());
     let mut out = make()?;
     if !out.status.success() {
         // the quicker way didn't fit this program: use the plain one

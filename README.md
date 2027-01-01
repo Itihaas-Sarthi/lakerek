@@ -20,35 +20,29 @@ This one is 18 lines, and it moves ([examples/planets.lak](examples/planets.lak)
 
 ## Get it
 
-You need [Rust](https://rustup.rs), because Lakerek uses it to make fast programs. Then:
+Open a terminal and paste one line.
 
-**On Linux or a Mac**
-
-```
-git clone https://github.com/Itihaas-Sarthi/lakerek
-cd lakerek
-bash install.sh
-```
-
-**On Windows**
+**Windows**
 
 ```
-git clone https://github.com/Itihaas-Sarthi/lakerek
-cd lakerek/compiler
-cargo build --release
+powershell -c "irm https://raw.githubusercontent.com/Itihaas-Sarthi/lakerek/main/install.ps1 | iex"
 ```
 
-Copy `target/release/lakerek.exe` up into the `lakerek` folder (it has to sit next to `packages`),
-and add that folder to your PATH, so you can type `lakerek` anywhere.
-
-Now try:
+**Linux or a Mac**
 
 ```
-lakerek run examples/hello.lak
+curl -fsSL https://raw.githubusercontent.com/Itihaas-Sarthi/lakerek/main/install.sh | bash
 ```
 
-New to it? Type `lakerek play`: a page opens where you write programs and see them run
-as you type, with 17 short lessons. Or read [TUTORIAL.md](TUTORIAL.md).
+It gets everything Lakerek needs, and adds it to VS Code if you have that. Then open a new terminal:
+
+```
+lakerek play
+```
+
+That opens a page where you write programs and see them run as you type, with 17 short lessons. Or read [TUTORIAL.md](TUTORIAL.md).
+
+Paste the first line again whenever you want the newest version.
 
 More pages: [at work](docs-companies.md), [servers](docs-servers.md), [clouds](docs-clouds.md), [speed](docs-speed.md),
 [tests and safety](docs-tests-and-safety.md), [moving to Lakerek](docs-moving-to-lakerek.md), [editors](docs-editors.md),
@@ -190,8 +184,7 @@ Mistake on line 3
   Write this instead: print("hello")
 ```
 
-**In VS Code**: install the extension with `code --install-extension vscode/lakerek.vsix`, then
-open any `.lak` file. Every time you press Enter, the file is checked. Mistakes go red, with the
+**In VS Code** (the installer adds the Lakerek extension): open any `.lak` file. Every time you press Enter, the file is checked. Mistakes go red, with the
 explanation at the end of the line. Click the lightbulb (or press Ctrl+.) to fix one, or every one at once, and press F5
 or the play button to run. If `lakerek` isn't on your PATH, put where it is in the setting `lakerek.path`.
 
@@ -1327,11 +1320,11 @@ Other editors (Cursor, Neovim, Helix, JetBrains) get the same help: see `docs-ed
 - In your code editor, click left of a line number and press F5: the program stops there.
 
 ### Mac and Linux
-The compiler and its programs are plain Rust, so they work on Mac and Linux too. Install Rust (rustup.rs), then in Lakerek's folder:
+Everything works there too. One line puts Lakerek in `~/.lakerek`, with everything it needs:
 ```
-bash install.sh
+curl -fsSL https://raw.githubusercontent.com/Itihaas-Sarthi/lakerek/main/install.sh | bash
 ```
-It builds Lakerek, puts it in `~/.lakerek`, and makes the word `lakerek` work in a terminal. `bash install.sh --remove` takes it away again.
+`bash ~/.lakerek/install.sh --remove` takes it away again.
 The game window works there too, with 3D. On Linux it needs X11 and FreeType, which nearly every desktop has
 (if not: `sudo apt install libx11-6 libfreetype6`). `sound` only rings the bell of the terminal there.
 Python needs its shared library (on Linux: `sudo apt install libpython3-dev`), and a small database file needs SQLite (`libsqlite3-0`).
@@ -1437,3 +1430,8 @@ then hands machine-code generation to LLVM (the same optimiser Rust uses).
 
 After changing the compiler: `cd compiler` then `cargo build --release`, and copy
 `target/release/lakerek.exe` up into this folder. Then run the tests, like `lakerek test tests/core.lak`.
+
+## Licence
+
+Lakerek is open source, under [Apache 2.0 with the LLVM exception](LICENSE). Use it, change it and share it for free.
+The programs you make with it are your own, and the exception means you don't have to put Lakerek's licence in them.

@@ -14,7 +14,9 @@ The newest version is at the top. What's promised between versions is in [VERSIO
 - `/health` and `/metrics`, logs as JSON, a number for each visit, requests on every core, and a server that stops safely.
 - Files, queues, secrets and AI models at Amazon and Azure, a server as an Amazon Lambda, and `lakerek ship` for Docker, Kubernetes, Amazon and Azure.
   Checked with stand-ins, not with real accounts. [Clouds](docs-clouds.md)
-- Windows and 3D drawing on Linux and Mac, and `bash install.sh` puts Lakerek there.
+- One line to paste puts Lakerek on Windows, Linux or a Mac, with everything it needs.
+- Windows and 3D drawing on Linux and Mac.
+- A licence: Apache 2.0 with the LLVM exception.
 - Help for code editors (`lakerek editor`), and a debugger that stops at any line (`lakerek debugger`). [Editors](docs-editors.md)
 - `strict rules`, `allow`, `needs lakerek 3`, `lakerek test --cover`, `before each test`, `lakerek audit`, `lakerek check --sarif`, and stand-ins for
   the internet, the clock and who's signed in. [Tests and safety](docs-tests-and-safety.md)
