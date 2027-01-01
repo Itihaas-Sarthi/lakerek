@@ -26,7 +26,7 @@
     },
     {
       "name": "keyword.control.lakerek",
-      "match": "(?i)\\b(if|else|end|loop|loopend|return|import|as|add|remove|to|from|down|by|times|check|is|otherwise|try|fails|fixed|pause|start|test|expect|needs|promise|always|prove|shrinks|when|refuse|page|title|row|column|card|button|checkbox|slider|choose|picture|link|gap|chart|table|progress|tabs|popup|textbox|fold|stars|rate|slides|countdown|video|photo|date|grid|model|theme|app|limit|give_cookie|while|until|in|skip|swap|then|every|unless|give|choices|remember|must|live|saved|leave)\\b"
+      "match": "(?i)\\b(if|else|end|loop|loopend|return|import|as|add|remove|to|from|down|by|times|check|is|otherwise|try|fails|fixed|pause|start|test|expect|needs|interface|private|gives|exact decimals|all or nothing|promise|always|prove|shrinks|when|refuse|page|title|row|column|card|button|checkbox|slider|choose|picture|link|gap|chart|table|progress|tabs|popup|textbox|fold|stars|rate|slides|countdown|video|pie_chart|line_chart|tracker|before_after|qr_code|photo|date|grid|model|theme|app|limit|give_cookie|while|until|in|skip|swap|then|every|unless|give|choices|remember|must|live|saved|leave)\\b"
     },
     {
       "match": "(?i)\\b(function|thing)\\s+([A-Za-z_]\\w*)",
@@ -45,7 +45,7 @@
     },
     {
       "name": "constant.language.lakerek",
-      "match": "(?i)\\b(true|false|yes|no)\\b"
+      "match": "(?i)\\b(true|false|yes|no|nothing)\\b"
     },
     {
       "name": "support.function.lakerek",

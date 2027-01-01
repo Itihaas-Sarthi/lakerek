@@ -56,12 +56,16 @@ pub fn joined(path: &Path, src: &str) -> Result<(Joined, usize), Diag> {
     j.map(|j| { let k = j.paths.iter().position(|p| p == path).unwrap_or(0); (j, k) })
 }
 // the mistakes in one version of the file, each with the line it's on in this file, then the ones in the whole program
+thread_local! {
+    pub static NOTES: std::cell::RefCell<Vec<Diag>> = std::cell::RefCell::new(Vec::new()); // worth a look, from the last time there were no mistakes
+}
 pub fn mistakes(path: &Path, src: &str) -> (Vec<(usize, Diag)>, Vec<Diag>) {
     match joined(path, src) {
         Err(d) => (vec![(d.line, d.clone())], vec![d]),
         Ok((j, k)) => {
             let (ds, _) = check_all(&j.src);
             let all = remap(ds.clone(), &j);
+            NOTES.with(|n| *n.borrow_mut() = if ds.is_empty() { look::here(&j, k) } else { vec![] });
             let mine = ds.iter().zip(&all).filter_map(|(d, r)| j.from.get(d.line.wrapping_sub(1)).filter(|f| f.0 == k).map(|f| (f.1, Diag { msg: if k == 0 { r.msg.clone() } else { d.msg.clone() }, fix: r.fix.clone(), ..d.clone() }))).collect();
             (mine, all)
         }
@@ -87,12 +91,16 @@ pub fn unclosed(lines: &[String], to: usize) -> Option<(usize, String)> {
 
 // puts `now` everywhere a name stands on its own: not inside "text" (but yes inside its { }), and not where it's called
 pub fn rename(l: &str, was: &str, now: &str) -> String {
+    rename_in(l, was, now, false)
+}
+// `calls` also changes  was(...)
+pub fn rename_in(l: &str, was: &str, now: &str, calls: bool) -> String {
     let (mut out, mut quote, mut hole, mut i) = (String::new(), None::<char>, false, 0);
     let word = |c: char| c.is_alphanumeric() || c == '_';
     while i < l.len() {
         let c = l[i..].chars().next().unwrap();
         let free = quote.is_none() || hole;
-        if free && l[i..].starts_with(was) && !out.ends_with(|c| word(c) || c == '.') && !l[i + was.len()..].starts_with(|c| word(c) || c == '(') {
+        if free && l[i..].starts_with(was) && !out.ends_with(|c| word(c) || c == '.') && !l[i + was.len()..].starts_with(|c| word(c) || c == '(' && !calls) {
             out.push_str(now);
             i += was.len();
             continue;
@@ -258,6 +266,14 @@ pub fn text(path: &Path, src: &str, ask: &mut dyn FnMut(&mend::Ask) -> Option<us
     // lines from Python or JavaScript have one sure answer each, so those go together
     let other = found.iter().filter(|d| d.instead.is_some() && (d.msg.contains("Lakerek") || d.msg.contains("sign"))).count();
     let start = rows.clone();
+    if few > 0 {
+        for r in rows.iter_mut().filter(|r| r.text.contains("(") || r.text.contains("<<") || r.text.contains("env")) {
+            if let Some(t) = foreign::at_work(&r.text) {
+                r.text = t;
+                r.note("The way another language says it.", false);
+            }
+        }
+    }
     let mut best = None;
     if few <= 12 && other < 3 {
         let (mut r, left, asked) = mend::mend(path, rows.clone(), ask);
@@ -276,7 +292,7 @@ pub fn text(path: &Path, src: &str, ask: &mut dyn FnMut(&mend::Ask) -> Option<us
             }
         }
         if left.is_empty() || !asked.is_empty() && left.len() <= asked.len() {
-            return finish(&old, src, r, left, asked);
+            return finish(&old, src, counted(path, &old, r, left.len()), left, asked);
         }
         best = Some((r, left, asked));
     }
@@ -333,6 +349,21 @@ pub fn text(path: &Path, src: &str, ask: &mut dyn FnMut(&mend::Ask) -> Option<us
                 continue;
             }
         }
+        // a function with a taken name: whoever calls it means theirs
+        if let Some((was, now)) = mine.iter().find(|m| m.1.msg.contains("so it can't be a function name")).and_then(|m| Some((m.1.hl.clone()?, m.1.swap.clone()?))) {
+            let mut n = 0;
+            for r in rows.iter_mut() {
+                let new = rename_in(&r.text, &was, &now, true);
+                if new != r.text {
+                    r.text = new;
+                    r.note(&format!("`{}` is a word of Lakerek's own.", was), false);
+                    n += 1;
+                }
+            }
+            if n > 0 {
+                continue;
+            }
+        }
         for (line, d) in mine {
             let Some(r) = rows.get_mut(line.wrapping_sub(1)) else { continue };
             let gap: String = r.text.chars().take_while(|c| c.is_whitespace()).collect();
@@ -366,7 +397,24 @@ pub fn text(path: &Path, src: &str, ask: &mut dyn FnMut(&mend::Ask) -> Option<us
     if left.len() > few {
         (rows, left) = (start, mistakes(path, src).1);
     }
+    let rows = counted(path, &old, rows, left.len());
     finish(&old, src, rows, left, asked)
+}
+// loops that a fix made are written the one way:  loop 10  with  count . Yours stay as they are
+fn counted(path: &Path, old: &[String], rows: Vec<Row>, left: usize) -> Vec<Row> {
+    let lines: Vec<String> = rows.iter().map(|r| r.text.clone()).collect();
+    let new = counts::plain(&lines, &|i| rows[i].from.map_or(true, |o| old[o] != rows[i].text));
+    let text = new.iter().map(|l| l.1.as_str()).collect::<Vec<_>>();
+    if text == lines || mistakes(path, &text.join("\n")).0.len() > left {
+        return rows;
+    }
+    let mut rows: Vec<Option<Row>> = rows.into_iter().map(Some).collect();
+    new.into_iter().map(|(i, t)| {
+        let mut r = i.and_then(|i| rows[i].take()).unwrap_or_else(|| Row::new(None, t.clone()));
+        if r.text != t { r.text = t; }
+        if i.is_none() || r.why.is_empty() { r.note("In a loop, `count` is the number of the round.", false); }
+        r
+    }).collect()
 }
 fn finish(old: &[String], src: &str, rows: Vec<Row>, left: Vec<Diag>, asked: Vec<mend::Ask>) -> Fixed {
     let mut done = Vec::new();
@@ -548,24 +596,40 @@ fn one(path: &Path, src: &str, last: bool) -> Result<(bool, bool, bool), String>
         let keep = kept(path);
         std::fs::copy(path, &keep).map_err(|e| format!("I couldn't keep a copy of {} first, so I left it alone: {}", name, e))?;
         std::fs::write(path, &f.text).map_err(|e| format!("I couldn't save {}: {}", name, e))?;
-        println!("\nChanged {} line{} in {}\n", f.done.len(), if f.done.len() == 1 { "" } else { "s" }, name);
-        for d in &f.done {
+        // lines that only moved to the side aren't worth reading about
+        let done: Vec<_> = f.done.iter().filter(|d| f.done.len() < 6 || d.was.trim() != d.now.trim()).collect();
+        println!("\nChanged {} line{} in {}\n", done.len(), if done.len() == 1 { "" } else { "s" }, name);
+        let guesses = done.iter().filter(|d| d.guess).count();
+        for (i, d) in done.iter().enumerate() {
+            // many lines added for the same reason are told once
+            let same = |x: &&Done, y: &Done| x.was.is_empty() && y.was.is_empty() && x.line == y.line && x.now.trim() == y.now.trim() && x.why == y.why;
+            if i > 0 && same(&done[i - 1], d) {
+                continue;
+            }
+            let times = done[i..].iter().take_while(|x| same(x, d)).count();
+            let more = if times > 1 { format!("  ({} of them)", times) } else { String::new() };
             let why = if d.why.is_empty() { String::new() } else { format!("  {}", d.why) };
-            let guess = if d.guess { "    This one is a guess: check that it's what you meant.\n" } else { "" };
+            let guess = if d.guess && guesses > 3 { "    A guess.\n" } else if d.guess { "    This one is a guess: check that it's what you meant.\n" } else { "" };
             if d.now.is_empty() {
                 println!("  Line {}{}\n    was:  {}\n    now:  taken out, it isn't needed\n{}", d.line, why, d.was, guess);
             } else if d.was.is_empty() {
-                println!("  Added after line {}{}\n    now:  {}\n{}", d.line, why, d.now, guess);
+                println!("  Added after line {}{}\n    now:  {}{}\n{}", d.line, why, d.now, more, guess);
             } else {
                 println!("  Line {}{}\n    was:  {}\n    now:  {}\n{}", d.line, why, d.was, d.now, guess);
             }
         }
+        if guesses > 3 {
+            println!("{} of these are guesses: read them, to check that they're what you meant.", guesses);
+        }
         println!("Your program as it was is in {}. To put it back:  lakerek undo {}", keep.file_name().unwrap_or_default().to_string_lossy(), name);
     }
     // names[0] is the first one in Python and JavaScript, and names[1] is the first one here
-    if f.done.iter().any(|d| d.was.ends_with([':', '{', ';'])) {
+    if f.done.iter().any(|d| d.was.ends_with([':', '{', ';'])) && mend::from_zero(src) {
+        // names[i]  is right when  i  counts from 1, or comes out of a list or dictionary
+        let loops = |n: &str, how: &str| f.text.lines().any(|l| l.trim().to_lowercase().starts_with(&format!("loop {} {}", n, how)));
+        let right = |t: Option<&Tok>, z: Option<&Tok>| z == Some(&Tok::Sym("]")) && t.and_then(|x| x.id()).map_or(false, |n| (loops(n, "from 1 ") || loops(n, "in ")) && !loops(n, "from 0"));
         let at: Vec<String> = f.text.lines().enumerate().filter(|(i, l)| {
-            lex(split_comment(l).0, i + 1).map_or(false, |t| t.iter().enumerate().any(|(k, x)| *x == Tok::Sym("[i") && !matches!(t.get(k + 1), Some(Tok::Str(_) | Tok::Tpl(_)))) || t.iter().any(|x| x.id() == Some("part")))
+            lex(split_comment(l).0, i + 1).map_or(false, |t| t.iter().enumerate().any(|(k, x)| *x == Tok::Sym("[i") && !right(t.get(k + 1), t.get(k + 2)) && !matches!(t.get(k + 1), Some(Tok::Str(_) | Tok::Tpl(_)))) || t.iter().any(|x| x.id() == Some("part")))
         }).map(|(i, _)| (i + 1).to_string()).collect();
         if !at.is_empty() {
             println!("Check line{} {} yourself: Lakerek counts places from 1, and other languages count from 0.", if at.len() == 1 { "" } else { "s" }, at.join(", "));

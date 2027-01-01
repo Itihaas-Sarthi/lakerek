@@ -1,0 +1,119 @@
+# Your own names always win: over Lakerek's words, and inside a function over the ones outside it
+total = 100
+i = 3
+score = 5
+show = "yes!"
+start = 1
+end = 4
+red = 7
+wait = no
+
+function add_up numbers =
+  total = 0
+  loop numbers
+    total = total + item
+  end loop
+  return total
+end function
+
+function reset =
+  score = 0
+end function
+
+function start_game =
+  score = 10
+  bonus()
+  return score
+end function
+function bonus =
+  score = score + 7
+end function
+
+function squares n =
+  own i = 0
+  out = []
+  loop n
+    i = i + 1
+    add i * i to out
+  end loop
+  return out
+end function
+
+function count_down =
+  shared total = 9
+  total = total - 1
+  return total
+end function
+
+function line a, b =
+  return a + b
+end function
+function list n as number gives list of number =
+  return [n, n]
+end function
+function length what =
+  return "as long as {what}"
+end function
+function save what, start =
+  return "{what} {start}"
+end function
+
+thing shift has start = 0, end = 0, pause = no, check = ""
+
+test "a total inside a function is its own"
+  total = 100
+  expect add_up([10, 20, 30]) = 60
+  expect total = 100
+  expect "main {total}" = "main 100"
+end test
+test "a function can still change the program's variables"
+  score = 5
+  reset()
+  expect score = 0
+  expect start_game() = 17
+  expect score = 17
+end test
+test "own and shared say it out loud"
+  expect squares(4) = [1, 4, 9, 16]
+  expect i = 3
+  expect count_down() = 8
+  expect total = 8
+end test
+test "Lakerek's words as variables"
+  expect show = "yes!"
+  expect "{start} {end} {red}" = "1 4 7"
+  all = 0
+  loop end - start + 1
+    n = start + count - 1
+    all = all + n + red
+  end loop
+  expect all = 38
+  expect not wait
+  blue = [1, 2]
+  add 3 to blue
+  expect length_of(blue) = 3
+end test
+function length_of what =
+  n = 0
+  loop what
+    n = n + 1
+  end loop
+  return n
+end function
+test "Lakerek's words as functions"
+  expect line(3, 4) = 7
+  expect list(3) = [3, 3]
+  expect length("abc") = "as long as abc"
+  expect "it is {line(1, 2)}" = "it is 3"
+  expect save("x", start) = "x 1"
+end test
+test "Lakerek's words as parts of a thing"
+  s = shift(9, 17)
+  s.pause = yes
+  s.check = "Asha"
+  s.end = s.end + 1
+  expect "{s.start} {s.end} {s.pause} {s.check}" = "9 18 true Asha"
+  t = shift(start = start, end = 2)
+  expect t.start = 1
+  expect t.end = 2
+end test

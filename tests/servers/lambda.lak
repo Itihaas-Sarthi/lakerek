@@ -1,0 +1,17 @@
+when get "/hi" text name
+  give_cookie "seen", "yes", 1
+  return "hello {name} {request_id()}"
+end when
+
+when post "/items"
+  return sent_text()
+end when
+
+when post "/event"
+  if contains(sent_text(), "bad")
+    fail "this job is bad"
+  end if
+  return "did it"
+end when
+
+serve 8080

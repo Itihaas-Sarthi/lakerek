@@ -1,0 +1,148 @@
+# Sky jumper: run, jump, land on the slimes, collect the coins and reach the flag.
+#   lakerek run examples/jumper.lak      Arrow keys or space, a controller, or the buttons on a phone.
+# Draw your own level: # is ground, o a coin, S a slime, ^ spikes, F the flag, P is where you start.
+fixed land = [
+  "............................................................",
+  "............................................................",
+  "............................................................",
+  "......................o..............o.o....................",
+  "..............o......###..........o..#####..............o.F.",
+  ".............###........................o.............#####.",
+  "........o.............o.###.............###.......o.........",
+  ".P.....###.......S..................S............###........",
+  "#################################..########..####...........",
+  "#################################..########^^####...........",
+  "#################################..#############............"
+]
+fixed size = 40
+colours = dictionary("#", "#5a8f3c")
+
+thing slime has x, y, dx
+
+saved best = 0
+level = land
+start_at = map_places(land, "P", size)[1]
+flag_at = map_places(land, "F", size)[1]
+x = start_at[1]
+y = start_at[2]
+fall = 0        # how fast you're going down. Less than 0 is up
+ground = 0      # a few moments after the edge you can still jump
+want_jump = 0   # and a jump pressed just before you land still counts
+coins = 0
+lives = 3
+ticks = 0
+won = no
+slimes = []
+
+function wake_slimes =
+  slimes = []
+  loop spot in map_places(land, "S", size), add slime(spot[1], spot[2] + 14, 1.5) to slimes
+end function
+
+function hurt =
+  lives -= 1
+  effect "hit"
+  shake 10
+  sparks x + 14 y + 16 red
+  x = start_at[1]
+  y = start_at[2]
+  fall = 0
+end function
+
+function again =
+  level = land
+  coins = 0
+  lives = 3
+  won = no
+  x = start_at[1]
+  y = start_at[2]
+  wake_slimes()
+end function
+
+wake_slimes()
+window 640 440 "Sky jumper"
+
+loop
+  ticks += 1
+  if lives > 0 and not won
+    # run and jump
+    go = 0
+    if pressed left, go = -4
+    if pressed right, go = 4
+    if tapped up or tapped space, want_jump = 8
+    if want_jump > 0 and ground > 0
+      fall = -12.5
+      ground = 0
+      want_jump = 0
+      effect "jump"
+    end if
+    want_jump = max(0, want_jump - 1)
+    ground = max(0, ground - 1)
+    fall = min(13, fall + 0.65)
+
+    # move as far as the ground lets you: [across, down, hit a side, hit the floor]
+    to = map_go(level, x, y, go, fall, 28, 32, size, "#")
+    x = to[1]
+    y = to[2]
+    if to[4] = 1, ground = 6
+    if to[4] != 0, fall = 0
+
+    here = map_at(level, x + 14, y + 16, size)
+    if here = "o"
+      level = map_change(level, x + 14, y + 16, size, ".")
+      coins += 1
+      if coins > best, best = coins
+      effect "coin"
+      float_text x + 14 y "+1" "yellow"
+    end if
+    if here = "^" or y > 440, hurt()
+    if distance(x, y, flag_at[1], flag_at[2]) < 40
+      won = yes
+      effect "win"
+    end if
+
+    # slimes turn round at walls and at the edge
+    loop s in slimes
+      walk = map_go(level, s.x, s.y, s.dx, 0, 32, 26, size, "#")
+      s.x = walk[1]
+      front = if s.dx > 0 then s.x + 32 else s.x
+      if walk[3] != 0 or map_at(level, front, s.y + 40, size) != "#", s.dx = 0 - s.dx
+      if abs(s.x - x) < 28 and y + 32 > s.y and y < s.y + 26
+        if fall > 1
+          fall = -9
+          sparks s.x + 16 s.y + 13 "#9be04f"
+          effect "pop"
+          remove s from slimes
+        else
+          hurt()
+        end if
+      end if
+    end loop
+  else if tapped enter
+    again()
+  end if
+
+  box 0 0 640 440 "#8fd0f0"
+  camera_follow x + 14 230
+  draw_map(level, size, colours)
+  loop spot in map_places(level, "o", size), circle spot[1] + 20 spot[2] + 20 + 3 * sin(ticks / 12 + spot[1]) 9 yellow
+  loop spot in map_places(level, "^", size)
+    triangle spot[1] spot[2] + 40 spot[1] + 20 spot[2] + 8 spot[1] + 40 spot[2] + 40 gray
+  end loop
+  box flag_at[1] + 16 flag_at[2] - 30 5 70 brown
+  triangle flag_at[1] + 21 flag_at[2] - 30 flag_at[1] + 52 flag_at[2] - 18 flag_at[1] + 21 flag_at[2] - 6 red
+  loop s in slimes
+    circle s.x + 16 s.y + 13 14 "#6fbf3a"
+    circle s.x + 11 s.y + 9 3 white
+    circle s.x + 21 s.y + 9 3 white
+  end loop
+  box x y 28 32 orange
+  circle x + 9 y + 11 3 black
+  circle x + 20 y + 11 3 black
+  camera_off
+
+  write 12 10 "Coins {coins}   Most ever {best}   Lives {lives}" black
+  if won, write 210 150 "You reached the flag!" black
+  if lives <= 0, write 250 150 "Game over" black
+  if (won or lives <= 0) and game_button(220, 200, 200, 50, "Play again"), again()
+end loop

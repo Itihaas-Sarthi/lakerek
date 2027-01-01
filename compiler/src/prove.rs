@@ -215,7 +215,7 @@ fn list_kind(e: E) -> Option<Sort> {
         E::Text => Some(Sort::Text),
         E::Bool => Some(Sort::Bool),
         E::Thing(t) => Some(Sort::Thing(t)),
-        E::Of(_) => None,
+        E::Of(_) | E::No => None,
     }
 }
 
@@ -404,6 +404,9 @@ impl Pv {
                 }
                 if let Some(c) = self.w.consts.get(n).cloned() {
                     return self.ev(&c, s, code, false);
+                }
+                if n == "nothing" {
+                    return self.hard("proofs don't know about `nothing` yet", "check for it before you call this function.");
                 }
                 return self.hard(format!("`{}` is shared with the rest of the program, so it could be anything", n), "give it to the function as an input, or make it  fixed  at the top of the file.");
             }

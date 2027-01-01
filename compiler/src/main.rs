@@ -2,6 +2,10 @@
 // Pipeline: lex (words -> tokens) -> parse (tokens -> tree) -> check (work out types)
 //           -> generate native code (via Rust's optimiser, LLVM).
 
+mod kinds;
+mod maybe;
+mod library;
+mod packs;
 mod live;
 mod logic;
 mod play;
@@ -10,6 +14,8 @@ mod qr;
 mod tryout;
 mod cloud;
 mod easy;
+mod explain;
+mod counts;
 mod fix;
 mod mend;
 mod foreign;
@@ -20,6 +26,23 @@ mod site;
 mod sugar;
 mod native;
 mod tools;
+mod work;
+mod names;
+mod quick;
+mod convert;
+mod convert_js;
+mod convert_kinds;
+mod convert_py;
+mod convert_say;
+mod convert_web;
+mod convert_write;
+mod trust;
+mod wide;
+mod ship;
+mod rpc;
+mod editor_words;
+mod lsp;
+mod dap;
 
 use std::collections::{HashMap, HashSet};
 use std::io::{IsTerminal, Read};
@@ -32,8 +55,10 @@ fn keep_file() -> String {
     let n = PROGRAM.lock().unwrap_or_else(|e| e.into_inner()).clone();
     format!("{}_saved.json", if n.is_empty() { "program" } else { &n })
 }
-const VERSION: &str = "2.2.0";
+const VERSION: &str = "3.0.0";
 // `lakerek debug`: stop before every line
+// the playground's Watch button: note every line that runs, with what every variable holds
+static WATCH_MODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static DEBUG_MODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 // `lakerek test`: run the test blocks instead of the program
 static TEST_MODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -107,7 +132,8 @@ fn js_get(l: &str, i: &str, ln: usize) -> String {
 const PRELUDE: &str = include_str!("prelude.rs");
 const PRELUDE_PY: &str = include_str!("prelude_py.rs");
 const PRELUDE_WIN: &str = include_str!("prelude_win.rs");
-const PRELUDE_WIN_STUB: &str = include_str!("prelude_win_stub.rs");
+const PRELUDE_UNIX_WIN: &str = include_str!("prelude_unix_win.rs");
+const PRELUDE_DRAW: &str = include_str!("prelude_draw.rs");
 // the system the exe is made for: this one, or LAKEREK_TARGET=linux / mac (used to test)
 fn target_windows() -> bool {
     match std::env::var("LAKEREK_TARGET").as_deref() {
@@ -120,10 +146,12 @@ const PRELUDE_WEB: &str = include_str!("prelude_web.rs");
 const PRELUDE_NET: &str = include_str!("prelude_net.rs");
 const PRELUDE_API: &str = include_str!("prelude_api.rs");
 const API_DOCS: &str = include_str!("api_docs.html");
-const NET_WORDS: &[&str] = &["json", "dig", "dig_all", "read_thing", "read_things", "read_csv", "csv", "fetch", "send", "request", "env", "args", "files", "exists", "command", "human", "send_email"];
+const NET_WORDS: &[&str] = &["json", "dig", "dig_all", "read_thing", "read_things", "read_csv", "csv", "fetch", "send", "request", "env", "setting", "write_log", "log_to", "args", "files", "exists", "command", "human", "send_email", "open_database", "close_database", "db_add", "db_change", "db_remove", "db_read", "db_run", "db_number", "db_text", "db_begin"];
+// a database, in prelude_db.rs
+const DB_WORDS: &[&str] = &["open_database", "close_database", "db_add", "db_change", "db_remove", "db_read", "db_run", "db_number", "db_text", "db_begin"];
 const API_WORDS: &[&str] = &["serve", "share", "refuse", "header", "html", "as_picture", "is_picture", "visit", "cookie", "give_cookie", "limit"];
 // words about files, programs and servers, which a browser page isn't allowed to touch
-const EXE_WORDS: &[&str] = &["env", "args", "files", "command", "lock", "unlocks", "human", "send_email", "read_bytes", "save_bytes", "make_folder", "is_folder", "move_file", "delete_file", "file_age", "computer", "call_library"];
+const EXE_WORDS: &[&str] = &["env", "setting", "log_to", "args", "files", "command", "lock", "unlocks", "human", "send_email", "read_bytes", "save_bytes", "make_folder", "is_folder", "move_file", "delete_file", "file_age", "computer", "call_library", "open_database", "close_database", "db_add", "db_change", "db_remove", "db_read", "db_run", "db_number", "db_text", "db_begin"];
 // words that need prelude_more.rs
 const MORE_WORDS: &[&str] = &["read_bytes", "save_bytes", "make_folder", "is_folder", "move_file", "delete_file", "file_age", "computer", "call_library", "lw_pipe_put", "lw_pipe_next", "lw_pipe_size"];
 const WEB_WORDS: &[&str] = &["listen", "visitor", "method", "posted", "reply", "reply_file", "notfound"];
@@ -197,6 +225,8 @@ const GAME: &[(&str, &str, char, &str)] = &[
     ("focus_on", "t", '-', "focus_on(\"#name\")"),
     ("share_it", "t", '-', "share_it \"Look at this mug!\""),
     ("print_page", "", '-', "print_page()"),
+    ("confirm", "t", 'y', "confirm(\"Remove it?\")"),
+    ("confetti", "", '-', "confetti()"),
     ("notice", "tT", '-', "notice \"Added to your cart\""),
     ("copy_text", "t", '-', "copy_text(\"HELLO10\")"),
     ("track", "tT", '-', "track(\"add_to_cart\", json(info))"),
@@ -225,7 +255,7 @@ fn game_word(n: &str) -> Option<&'static (&'static str, &'static str, char, &'st
 }
 // what a page is made of. The first five go around other lines and need an `end`.
 const PAGE_BLOCKS: &[&str] = &["page", "row", "column", "card", "button", "grid", "tag", "on", "popup", "fold"];
-const PAGE_WORDS: &[&str] = &["title", "text", "input", "checkbox", "slider", "choose", "picture", "link", "gap", "chart", "progress", "tabs", "model", "theme", "app", "robot_check", "tagline", "set", "field", "head", "style", "drawing", "table", "textbox", "date", "photo", "stars", "rate", "slides", "countdown", "video"];
+const PAGE_WORDS: &[&str] = &["title", "text", "input", "checkbox", "slider", "choose", "picture", "link", "gap", "chart", "progress", "tabs", "model", "theme", "app", "robot_check", "tagline", "set", "field", "head", "style", "drawing", "table", "textbox", "date", "photo", "stars", "rate", "slides", "countdown", "video", "pie_chart", "line_chart", "tracker", "before_after", "qr_code"];
 const LOOKS: &[&str] = &["big", "small", "bold", "center"];
 fn page_like(w: &str) -> &'static str {
     match w {
@@ -240,6 +270,11 @@ fn page_like(w: &str) -> &'static str {
         "picture" => "picture \"cat.jpg\" \"A sleepy cat\"",
         "link" => "link \"Lakerek\" \"https://example.com\"",
         "chart" => "chart sales months \"Sales this year\"",
+        "pie_chart" => "pie_chart sales names \"Where the money comes from\"",
+        "line_chart" => "line_chart sales months \"Sales this year\"",
+        "tracker" => "tracker [\"Ordered\", \"Printing\", \"Delivered\"] 2",
+        "before_after" => "before_after \"plain.jpg\" \"painted.jpg\" \"A dragon, before and after paint\"",
+        "qr_code" => "qr_code \"https://example.com\" \"Point your camera here\"",
         "progress" => "progress score 100 \"Next level\"",
         "textbox" => "textbox message \"Your message\"",
         "date" => "date day \"Which day?\"",
@@ -434,6 +469,11 @@ fn long_texts(raw: &[String]) -> R<Vec<String>> {
 fn lex(src: &str, ln: usize) -> R<Vec<Tok>> {
     let mut t = lex_raw(src, ln)?;
     easy::phrases(&mut t);
+    for x in t.iter_mut() {
+        if let Tok::Tpl(s) = x {
+            easy::in_text(s, ln);
+        }
+    }
     Ok(t)
 }
 fn lex_raw(src: &str, ln: usize) -> R<Vec<Tok>> {
@@ -487,6 +527,7 @@ fn lex_raw(src: &str, ln: usize) -> R<Vec<Tok>> {
             let v = s.replace('_', "").parse::<f64>().map_err(|_| {
                 dg(ln, format!("`{}` isn't a number I can read.", s), "write numbers like 42 or 3.5 (only one dot).").hl(&s)
             })?;
+            if !v.is_finite() { return Err(dg(ln, format!("`{}` is too big a number.", s), "the biggest one a computer can count with is about 1.8e308.").hl(&s)); }
             out.push(Tok::Num(v));
             continue;
         }
@@ -508,9 +549,9 @@ fn lex_raw(src: &str, ln: usize) -> R<Vec<Tok>> {
             continue;
         }
         // if x isn't 5
-        if matches!(ch, '\'' | '’') && c.get(i + 1) == Some(&'t') && !c.get(i + 2).map_or(false, |x| x.is_alphanumeric()) && i > 0 && c[i - 1] == 'n' && out.last().and_then(|t| t.id()) == Some("isn") {
-            out.pop();
-            out.extend([Tok::Id("is".into()), Tok::Id("not".into())]);
+        if matches!(ch, '\'' | '’') && c.get(i + 1) == Some(&'t') && !c.get(i + 2).map_or(false, |x| x.is_alphanumeric()) && i > 0 && c[i - 1] == 'n' && matches!(out.last().and_then(|t| t.id()), Some("isn" | "doesn")) {
+            let was = out.pop();
+            out.extend([Tok::Id(if was.as_ref().and_then(|t| t.id()) == Some("doesn") { "does" } else { "is" }.into()), Tok::Id("not".into())]);
             i += 2;
             continue;
         }
@@ -519,9 +560,7 @@ fn lex_raw(src: &str, ln: usize) -> R<Vec<Tok>> {
             let q = if matches!(ch, '"' | '“' | '”') { '"' } else { '\'' };
             let st = i;
             i += 1;
-            while i < c.len() && !close.contains(&c[i]) {
-                i += 1;
-            }
+            i = text_end(&c, i, close);
             if i >= c.len() {
                 let rest: String = c[st..].iter().collect();
                 return Err(dg(ln, "Some text starts with a quote mark but never ends.", format!("add a closing {} at the end of the text.", q))
@@ -533,7 +572,7 @@ fn lex_raw(src: &str, ln: usize) -> R<Vec<Tok>> {
                         fixed
                     }));
             }
-            let text: String = c[st + 1..i].iter().collect();
+            let text = new_lines(c[st + 1..i].iter().collect());
             out.push(if q == '"' && text.contains('{') && text.contains('}') { Tok::Tpl(text) } else { Tok::Str(text) });
             i += 1;
             continue;
@@ -752,6 +791,7 @@ const SOFT: &[(&str, i32, &str)] = &[
     ("lw_code", 1, ""),
     ("lw_char", 1, ""),
     ("lw_bytes", 1, ""),
+    ("lw_empty", 1, ""),
     ("lw_unbytes", 1, ""),
     ("upper", 1, "upper(name)"),
     ("lower", 1, "lower(name)"),
@@ -779,7 +819,8 @@ const SOFT: &[(&str, i32, &str)] = &[
     ("letter", 1, "letter(65)"),
     ("people", 0, "people()"),
     ("quit", 0, "quit()"),
-    ("fail", 1, "fail(\"there's no money left\")"),
+    ("fail", -1, "fail(\"there's no money left\")"),
+    ("problem_kind", 0, "problem_kind()"),
     ("changed", 1, "if changed(score), sound(600, 0.1)"),
     ("seed", 1, "seed(5)"),
     ("lw_show", 2, ""),
@@ -796,6 +837,18 @@ const SOFT: &[(&str, i32, &str)] = &[
     ("delete_file", 1, "delete_file(\"old.txt\")"),
     ("file_age", 1, "file_age(\"notes.txt\")"),
     ("computer", 1, "computer(\"cores\")"),
+    ("open_database", 1, "open_database(\"shop.db\")"),
+    ("close_database", 0, "close_database()"),
+    ("db_add", 1, "db_add(order(0, \"Sam\", 350))"),
+    ("db_change", 1, "db_change(my_order)"),
+    ("db_remove", 1, "db_remove(my_order)"),
+    ("db_read", -1, "big = db_read(order, \"where total > ?\", 100)"),
+    ("db_run", -1, "db_run(\"update orders set done = 1 where id = ?\", 7)"),
+    ("db_number", -1, "db_number(\"select count(*) from orders\")"),
+    ("db_text", -1, "db_text(\"select name from orders where id = ?\", 7)"),
+    ("db_begin", 0, "all or nothing"),
+    ("db_keep", 0, "end all"),
+    ("db_undo", 0, "end all"),
     ("call_library", -1, "call_library(\"user32.dll\", \"GetSystemMetrics\", 0)"),
     ("fill", 2, "fill(100, 0)"),
     ("clamp", 3, "clamp(health, 0, 100)"),
@@ -834,6 +887,9 @@ const SOFT: &[(&str, i32, &str)] = &[
     ("send", 2, "send(\"https://example.com/scores\", score)"),
     ("request", 4, "request(\"PATCH\", \"https://example.com/things/5\", json(thing), dictionary(\"apikey\", key))"),
     ("env", 1, "env(\"PATH\")"),
+    ("setting", -1, "setting(\"PORT\", \"8080\")"),
+    ("write_log", 2, "write_log(\"info\", \"started\")"),
+    ("log_to", 1, "log_to(\"shop.log\")"),
     ("args", 0, "args()"),
     ("files", 1, "files(\"photos\")"),
     ("exists", 1, "exists(\"score.txt\")"),
@@ -898,11 +954,11 @@ fn route_line(ln: usize, t: &[Tok], n: usize, things: &HashSet<String>) -> R<(Ve
             Some([k, n]) if is_kind(k) && good(n) => (Some(k.clone()), n.clone()),
             _ => return Err(dg(ln, format!("I don't understand `{}` in the address.", part), "put one name in the { }, like: \"/players/{id}\"  or  \"/players/{number id}\"").hl(part).stop()),
         };
-        if reserved(&n) {
-            return Err(dg(ln, format!("`{}` is a special Lakerek word, so it can't be an input name.", n), format!("pick another name, like: my_{}", n)).hl(&n).stop());
+        if names::bone(&n) {
+            return Err(dg(ln, format!("`{}` is one of the words Lakerek is built from, so it can't be an input name.", n), format!("pick another name, like: my_{}", n)).hl(&n).stop());
         }
         clean.push(format!("{{{}}}", n));
-        names.push(n);
+        names.push(if reserved(&n) { format!("{}{}0b", n, MARK) } else { n });
         kinds.push(k);
     }
     let in_path = names.len();
@@ -1046,7 +1102,7 @@ fn schema(c: &C, t: Ty, depth: u32) -> (String, String) {
         Ty::Thing(i) if depth < 5 => {
             let ps: Vec<(String, (String, String))> = c.things[i as usize].1.iter().zip(&c.tf[i as usize]).map(|(p, t)| (p.clone(), schema(c, t.unwrap_or(Ty::Text), depth + 1))).collect();
             (
-                format!("{{\"type\":\"object\",\"title\":{},\"properties\":{{{}}},\"required\":[{}]}}", jstr(&c.things[i as usize].0), ps.iter().map(|(p, s)| format!("{}:{}", jstr(p), s.0)).collect::<Vec<_>>().join(","), ps.iter().map(|p| jstr(&p.0)).collect::<Vec<_>>().join(",")),
+                format!("{{\"type\":\"object\",\"title\":{},\"properties\":{{{}}},\"required\":[{}]}}", jstr(plain(&c.things[i as usize].0)), ps.iter().map(|(p, s)| format!("{}:{}", jstr(p), s.0)).collect::<Vec<_>>().join(","), ps.iter().filter(|p| !(c.said.contains(&format!("thing {}", plain(&c.things[i as usize].0))) && sugar::ready(plain(&c.things[i as usize].0), &p.0).is_some())).map(|p| jstr(&p.0)).collect::<Vec<_>>().join(",")),
                 format!("{{{}}}", ps.iter().map(|(p, s)| format!("{}:{}", jstr(p), s.1)).collect::<Vec<_>>().join(",")),
             )
         }
@@ -1059,9 +1115,9 @@ fn whole_body(r: &RouteDef, tys: &[Ty]) -> bool {
     tys.len() == r.in_path + 1 && matches!(tys[r.in_path], Ty::Thing(_) | Ty::List(_) | Ty::Dict(_))
 }
 // the code that connects each `when` block to the server, and the docs
-fn api_code(c: &C, routes: &[RouteDef], raw: &[String]) -> String { api_parts(c, routes, raw).0 }
+fn api_code(c: &C, routes: &[RouteDef], raw: &[String], a: &work::Alone) -> String { api_parts(c, routes, raw, Some(a)).0 }
 // the server's code, the same list for the cloud, and what the docs page reads
-fn api_parts(c: &C, routes: &[RouteDef], raw: &[String]) -> (String, String, String) {
+fn api_parts(c: &C, routes: &[RouteDef], raw: &[String], a: Option<&work::Alone>) -> (String, String, String) {
     let mut out = String::new();
     let mut jtable = String::new();
     let mut table = String::new();
@@ -1073,12 +1129,12 @@ fn api_parts(c: &C, routes: &[RouteDef], raw: &[String]) -> (String, String, Str
         let mut lets = String::new();
         let mut give = String::new();
         for (i, (n, t)) in names.iter().zip(&tys).enumerate() {
-            lets.push_str(&format!("let a{}: {} = q.{}({:?})?;\n", i, rty(*t), if whole && i == r.in_path { "all" } else { "get" }, n));
+            lets.push_str(&format!("let a{}: {} = q.{}({:?})?;\n", i, rty(*t), if whole && i == r.in_path { "all" } else { "get" }, no_marks(n)));
             give.push_str(&format!(", a{}", i));
         }
         let kind = if c.contracts.contains(&r.func) { "c" } else { "f" };
         let ret = c.fr[&r.func].unwrap_or(Ty::Unit);
-        let gets: String = names.iter().zip(&tys).enumerate().map(|(i, (n, t))| format!("q({:?}, {}, {}), ", n, cloud::kind_of(*t), whole && i == r.in_path)).collect();
+        let gets: String = names.iter().zip(&tys).enumerate().map(|(i, (n, t))| format!("q({:?}, {}, {}), ", no_marks(n), cloud::kind_of(*t), whole && i == r.in_path)).collect();
         jtable.push_str(&format!("  {{ method: {:?}, path: {:?}, text: {}, run: async q => await {}_{}({}) }},\n", r.method, r.path, ret == Ty::Text, kind, rid(&r.func), gets));
         let end = match ret {
             Ty::Unit => format!("{}_{}(g{});\nOk(Out {{ code: 200, kind: \"application/json; charset=utf-8\".into(), body: b\"{{\\\"ok\\\":true}}\".to_vec() }})", kind, rid(&r.func), give),
@@ -1086,14 +1142,14 @@ fn api_parts(c: &C, routes: &[RouteDef], raw: &[String]) -> (String, String, Str
             _ => format!("let r = {}_{}(g{});\nOk(AsJson(&r).reply())", kind, rid(&r.func), give),
         };
         out.push_str(&format!("fn h_{}(g: &mut G, q: &ApiIn) -> Result<Out, String> {{\n{}{}\n}}\n", rid(&r.func), lets, end));
-        table.push_str(&format!("    Route {{ method: {:?}, path: {:?}, run: h_{} }},\n", r.method, r.path, rid(&r.func)));
+        table.push_str(&format!("    Route {{ method: {:?}, path: {:?}, run: h_{}, free: {} }},\n", r.method, r.path, rid(&r.func), a.map_or(0, |a| a.kind(&r.func, &c.vars))));
         // the docs: the comment right above a `when` says what it's for
         let above = r.line.checked_sub(2).and_then(|k| raw.get(k)).map(|l| l.trim()).filter(|l| l.starts_with('#')).map(|l| l.trim_start_matches('#').trim().to_string()).unwrap_or_default();
         let sends = r.method != "GET" && r.method != "DELETE";
         let mut ps = Vec::new();
         for (i, (n, t)) in names.iter().zip(&tys).enumerate() {
             if i < r.in_path || !sends {
-                ps.push(format!("{{\"name\":{},\"in\":\"{}\",\"required\":true,\"schema\":{}}}", jstr(n), if i < r.in_path { "path" } else { "query" }, schema(c, *t, 0).0));
+                ps.push(format!("{{\"name\":{},\"in\":\"{}\",\"required\":true,\"schema\":{}}}", jstr(&no_marks(n)), if i < r.in_path { "path" } else { "query" }, schema(c, *t, 0).0));
             }
         }
         let mut body = String::new();
@@ -1231,7 +1287,7 @@ fn lib_at(n: &str) -> Option<usize> {
     L.get_or_init(|| lib_words().iter().enumerate().map(|(i, w)| (w.name.as_str(), i)).collect()).get(n).copied()
 }
 fn soft_word(n: &str) -> bool {
-    SOFT.iter().any(|b| b.0 == n)
+    SOFT.iter().chain(work::list()).any(|b| b.0 == n)
 }
 // changes the words on a line that aren't a part of something (hero.sign), with the ones inside "{ }" too.
 // `f` gets each word and whether a ( comes right after it
@@ -1341,6 +1397,11 @@ fn add_lib(lines: &mut Vec<(usize, Vec<Tok>)>, raw: &[String]) -> R<()> {
         if matches!(t.first().and_then(|x| x.id()), Some("thing" | "import")) {
             continue;
         }
+        // the page word qr_code draws what the easy word qr_squares works out
+        if page_on() && t.len() > 1 && t[0].id() == Some("qr_code") && !p.has("qr_code") && !t[1].is("=") && !t[1].is("(") {
+            let n = p.name(lib_at("qr_squares").unwrap());
+            t.insert(1, Tok::Id(n));
+        }
         for i in 1..t.len() {
             let after = t[i - 1].is(".") && !(i > 1 && t[i - 2].id().map_or(false, |n| sugar::choice_list(n).is_some()));
             let mut pick = |n: &str| -> Option<String> {
@@ -1377,6 +1438,10 @@ fn add_lib(lines: &mut Vec<(usize, Vec<Tok>)>, raw: &[String]) -> R<()> {
             }
             if p.vars.contains(n) && (head || !open || !joined(n, line)) {
                 return None;
+            }
+            // a page asks with its own box. Other programs ask with yes or no
+            if n == "confirm" && open && !page_on() && !browser_on() && !p.has(n) {
+                return lib_at("yesno").map(|k| p.name(k));
             }
             if soft_word(n) {
                 return if p.vars.contains(n) { Some(format!("{}{}b", n, MARK)) } else { None };
@@ -1436,6 +1501,11 @@ fn lib_mistake(d: Diag, src: &str) -> Diag {
     if std::env::var("LAKEREK_WORDS_DEBUG").is_ok() {
         eprintln!("{} ({}): {} | {} | {:?}", name, d.line, d.msg, d.fix, d.hl);
     }
+    // not allowed here:  allow internet
+    if d.msg.starts_with("This program says") {
+        let inner = d.hl.clone().unwrap_or_default();
+        return Diag { line, msg: d.msg.replace(&format!("`{}`", inner), &format!("`{}`", n)), hl: Some(n), ..d };
+    }
     dg(line, format!("`{}` can't work with what it's given here.", n), format!("use it like: {}", lib_like(&n).unwrap_or(n.clone()))).hl(&n)
 }
 fn proof_on() -> bool {
@@ -1453,7 +1523,7 @@ fn browser_on() -> bool {
 }
 fn all_builtins() -> impl Iterator<Item = &'static (&'static str, i32, &'static str)> {
     let on = proof_on();
-    BUILTINS.iter().chain(SOFT.iter().chain(game_list()).filter(|b| !SHADOW.with(|s| s.borrow().contains(b.0)))).chain(PROOF_BUILTINS.iter().filter(move |_| on))
+    BUILTINS.iter().chain(SOFT.iter().chain(game_list()).chain(work::list()).filter(|b| !SHADOW.with(|s| s.borrow().contains(b.0)))).chain(PROOF_BUILTINS.iter().filter(move |_| on))
 }
 // the same, for one word: programs ask this thousands of times
 fn one_builtin(n: &str) -> Option<&'static (&'static str, i32, &'static str)> {
@@ -1465,7 +1535,7 @@ fn one_builtin(n: &str) -> Option<&'static (&'static str, i32, &'static str)> {
             it.for_each(|b| { m.entry(b.0).or_insert(b); });
             m
         };
-        [map(&mut BUILTINS.iter()), map(&mut SOFT.iter().chain(game_list())), map(&mut PROOF_BUILTINS.iter())]
+        [map(&mut BUILTINS.iter()), map(&mut SOFT.iter().chain(game_list()).chain(work::list())), map(&mut PROOF_BUILTINS.iter())]
     });
     base.get(n).copied()
         .or_else(|| soft.get(n).copied().filter(|_| !SHADOW.with(|s| s.borrow().contains(n))))
@@ -1482,12 +1552,23 @@ fn text_look(f: &str) -> bool {
     let num = |s: &str, most: usize| !s.is_empty() && s.len() <= most && s.chars().all(|c| c.is_ascii_digit());
     match f.chars().next() {
         // {price:.2f}  is how other languages write  {price:2}
-        Some('.') => f.ends_with('f') && num(&f[1..f.len() - 1], 2),
+        Some('.') => num(f[1..].trim_end_matches('f'), 2),
+        Some(',') if f.starts_with(",.") => num(f[2..].trim_end_matches('f'), 2),
         Some(',') | Some('%') => f.len() == 1 || num(&f[1..], 2),
-        Some('<') | Some('>') | Some('^') => num(&f[1..], 3),
+        Some('<') | Some('>') | Some('^') => num(&f[1..], 3) || split_look(f).map_or(false, |(_, more)| text_look(more)),
         Some('x') | Some('b') | Some('o') => f.len() == 1,
+        // {n:8.2f}
+        Some('1'..='9') if f.ends_with('f') => text_look(&format!(">{}", f)),
         _ => num(f, 2) || (f.starts_with('0') && num(f, 3)),
     }
+}
+// >10,2   is   >10   and   ,2
+fn split_look(f: &str) -> Option<(&str, &str)> {
+    if !f.starts_with(['<', '>', '^']) {
+        return None;
+    }
+    let k = f[1..].find(|c: char| !c.is_ascii_digit())? + 1;
+    (k > 1 && k < 4).then(|| (&f[..k], &f[k..]))
 }
 fn builtin(n: &str) -> Option<i32> {
     if n.ends_with(MARK) || n.contains(MARK) {
@@ -1513,6 +1594,7 @@ struct EP<'a> {
     imports: &'a HashSet<String>, // imported names win over built-in words
     juxt: usize,                  // >0 while reading inputs written without brackets
     split: bool,                  // ... where  2 -1  is two numbers
+    percent: usize,               // where the last  18%  ended
     known: &'a HashSet<String>,   // every variable name in the program
 }
 
@@ -1523,6 +1605,25 @@ fn b(e: Expr) -> Box<Expr> {
 impl<'a> EP<'a> {
     fn peek(&self) -> Option<&Tok> {
         self.t.get(self.p)
+    }
+    // does the ( here have a comma in it?
+    // the commas from here to the end that aren't inside brackets
+    fn commas_left(&self) -> usize {
+        let mut d = 0;
+        self.t[self.p.min(self.t.len())..].iter().filter(|x| {
+            d += (x.is("(") || x.is("[") || x.is("[i")) as i32 - (x.is(")") || x.is("]")) as i32;
+            d == 0 && x.is(",")
+        }).count()
+    }
+    fn comma_inside(&self) -> bool {
+        let mut d = 0;
+        for x in &self.t[self.p..] {
+            d += (x.is("(") || x.is("[") || x.is("[i")) as i32 - (x.is(")") || x.is("]")) as i32;
+            if d == 0 || d == 1 && x.is(",") {
+                return d == 1;
+            }
+        }
+        false
     }
     fn sym(&mut self, s: &str) -> bool {
         if self.peek().map_or(false, |t| t.is(s)) {
@@ -1571,7 +1672,7 @@ impl<'a> EP<'a> {
         }
     }
     fn cmp_op(&mut self) -> Option<&'static str> {
-        if self.kw("has") {
+        if self.kw("has") || self.peek().and_then(|t| t.id()) == Some("contains") && !self.funcs.contains_key("contains") && self.t.get(self.p + 1).map_or(false, |t| matches!(t, Tok::Str(_) | Tok::Tpl(_) | Tok::Num(_) | Tok::Sym("[" | "(")) || t.id().is_some()) && self.soft_kw("contains") {
             return Some("has");
         }
         // if name is "Sam"     if name is not "Sam"     if age is over 12
@@ -1598,6 +1699,52 @@ impl<'a> EP<'a> {
             let next = |k: usize| self.t.get(self.p + k).and_then(|t| t.id());
             if next(1) == Some("in") || next(1) == Some("not") && next(2) == Some("in") || next(1) == Some("between") && self.has_between() {
                 self.p += 1;
+            }
+        }
+        // if name starts with "S"     if file ends with ".png"
+        if self.juxt == 0 {
+            for (said, w) in [("starts", "starts"), ("begins", "starts"), ("startswith", "starts"), ("ends", "ends"), ("endswith", "ends")] {
+                let next = self.t.get(self.p + 1);
+                if !self.funcs.contains_key(w) && !self.known.contains(said) && self.peek().and_then(|t| t.id()) == Some(said) && next.map_or(false, |t| matches!(t, Tok::Str(_) | Tok::Tpl(_)) || t.id().is_some()) {
+                    self.p += 1;
+                    self.soft_kw("with");
+                    return Ok(Expr::Call(w.into(), vec![l, self.add()?]));
+                }
+            }
+            // if bag does not contain "key"
+            let next = |k: usize| self.t.get(self.p + k).and_then(|t| t.id());
+            if next(0) == Some("does") && !self.known.contains("does") {
+                let not = next(1) == Some("not");
+                if matches!(next(1 + not as usize), Some("contain" | "have" | "include" | "has")) {
+                    self.p += 2 + not as usize;
+                    let e = Expr::Bin("has", b(self.add()?), b(Expr::Num(0.0)));
+                    let Expr::Bin(_, r, _) = e else { unreachable!() };
+                    let e = Expr::Bin("has", b(l), r);
+                    return Ok(if not { Expr::Not(b(e)) } else { e });
+                }
+            }
+            // nums where item > 3
+            if self.peek().and_then(|t| t.id()) == Some("where") && self.p + 1 < self.t.len() && self.soft_kw("where") {
+                return Ok(Expr::Each(true, b(l), b(self.expr()?)));
+            }
+            // if name is empty     if n is even     if answer is not a number
+            if self.peek().and_then(|t| t.id()) == Some("is") {
+                let word = |k: usize| self.t.get(self.p + k).and_then(|t| t.id()).filter(|w| !self.known.contains(*w) && !self.funcs.contains_key(*w));
+                let not = word(1) == Some("not");
+                let k = 1 + not as usize;
+                let any = |k: usize| self.t.get(self.p + k).and_then(|t| t.id()).map(plain);
+                let (e, used) = match if any(k) == Some("a") && any(k + 1) == Some("number") { (Some("a"), Some("number")) } else { (word(k), word(k + 1)) } {
+                    (Some("empty"), _) => (Expr::Bin("==", b(Expr::Call("length".into(), vec![l.clone()])), b(Expr::Num(0.0))), 1),
+                    (Some(w @ ("even" | "odd")), _) => (Expr::Bin("==", b(Expr::Bin("%", b(l.clone()), b(Expr::Num(2.0)))), b(Expr::Num((w == "odd") as u8 as f64))), 1),
+                    (Some("a"), Some("number")) if !self.funcs.contains_key("isnumber") => (Expr::Call("isnumber".into(), vec![l.clone()]), 2),
+                    _ => (Expr::Num(0.0), 0),
+                };
+                // is empty  is the last thing in its check
+                let done = self.t.get(self.p + k + used).map_or(true, |t| t.is(")") || t.is(",") || t.is("]") || t.id().map_or(false, |w| matches!(w, "and" | "or" | "then" | "else")));
+                if used > 0 && done {
+                    self.p += k + used;
+                    return Ok(if not { Expr::Not(b(e)) } else { e });
+                }
             }
         }
         if self.has_between() && self.soft_kw("between") {
@@ -1637,11 +1784,23 @@ impl<'a> EP<'a> {
         let mut l = self.mul()?;
         loop {
             if self.sym("+") {
-                l = Expr::Bin("+", b(l), b(self.mul()?));
+                let from = self.p;
+                let r = self.mul()?;
+                if self.percent == self.p && self.p == from + 2 {
+                    l = Expr::Bin("*", b(l), b(Expr::Bin("+", b(Expr::Num(1.0)), b(r))));
+                    continue;
+                }
+                l = Expr::Bin("+", b(l), b(r));
             } else if self.split && self.juxt > 0 && matches!(self.peek(), Some(Tok::Sym("-n"))) {
                 return Ok(l);
             } else if self.sym("-") {
-                l = Expr::Bin("-", b(l), b(self.mul()?));
+                let from = self.p;
+                let r = self.mul()?;
+                if self.percent == self.p && self.p == from + 2 {
+                    l = Expr::Bin("*", b(l), b(Expr::Bin("-", b(Expr::Num(1.0)), b(r))));
+                    continue;
+                }
+                l = Expr::Bin("-", b(l), b(r));
             } else {
                 return Ok(l);
             }
@@ -1653,6 +1812,13 @@ impl<'a> EP<'a> {
             if self.sym("//") {
                 let r = self.unary()?;
                 l = Expr::Call("floor".into(), vec![Expr::Bin("/", b(l), b(r))]);
+                continue;
+            }
+            // 18%   is 18 out of 100.   total + 18%   is total and 18% more
+            if self.peek().map_or(false, |t| t.is("%")) && self.t.get(self.p + 1).map_or(true, |t| matches!(t, Tok::Sym(")" | "," | "]" | "+" | "-" | "*" | "/" | "=" | "==" | "<" | ">" | "<=" | ">=" | "!=")) || t.id().map_or(false, |w| matches!(w, "and" | "or" | "then" | "else"))) {
+                self.p += 1;
+                self.percent = self.p;
+                l = Expr::Bin("/", b(l), b(Expr::Num(100.0)));
                 continue;
             }
             let op = if self.sym("*") { "*" } else if self.sym("/") { "/" } else if self.sym("%") { "%" } else { return Ok(l) };
@@ -1782,7 +1948,7 @@ impl<'a> EP<'a> {
             match (g, or) {
                 (Some(e), _) => out.push(e),
                 (None, Some(t)) => {
-                    let mut ep = EP { t, p: 0, ln: self.ln, funcs: self.funcs, imports: self.imports, juxt: 0, split: false, known: self.known };
+                    let mut ep = EP { t, p: 0, ln: self.ln, funcs: self.funcs, imports: self.imports, juxt: 0, split: false, percent: 0, known: self.known };
                     out.push(ep.expr()?);
                 }
                 (None, None) if named || sig.iter().any(|s| s.1.is_some()) => return Err(dg(self.ln, format!("`{}` still needs its `{}`.", n, p), format!("write a value for {} too.", p)).hl(n)),
@@ -1877,6 +2043,21 @@ impl<'a> EP<'a> {
                 "true" | "yes" => Ok(Expr::Bool(true)),
                 "false" | "no" => Ok(Expr::Bool(false)),
                 // every nums, item > 0   /   some(nums, item = 3)
+                // any(scores, item > 50)     all(scores, item > 50)
+                "any" | "all" if !self.funcs.contains_key(&n) && self.peek().map_or(false, |t| t.is("(")) && self.comma_inside() && builtin("some").is_some() => {
+                    self.p += 1;
+                    let saved = std::mem::replace(&mut self.juxt, 0);
+                    let over = self.add()?;
+                    if !self.sym(",") {
+                        return Err(dg(self.ln, format!("Write `{}`, then a list, a comma, and a check.", n), format!("like: {}(scores, item > 50)", n)).hl(&n));
+                    }
+                    let check = self.expr()?;
+                    self.juxt = saved;
+                    if !self.sym(")") {
+                        return Err(dg(self.ln, format!("The `(` after `{}` is missing its closing `)`.", n), "add `)` where the check ends.").hl(&n));
+                    }
+                    Ok(Expr::Quant(n == "all", b(over), b(check)))
+                }
                 "every" | "some" | "only" | "each" if proof_on() && (n == "every" || n == "some") || builtin(&n).is_some() => {
                     let how = || match n.as_str() {
                         "only" => dg(self.ln, "Write `only`, then a list, a comma, and a check.", "like: only(scores, item > 50)").hl(&n),
@@ -1896,6 +2077,20 @@ impl<'a> EP<'a> {
                         return Err(dg(self.ln, format!("The `(` after `{}` is missing its closing `)`.", n), "add `)` where the check ends.").hl(&n));
                     }
                     Ok(if n == "only" || n == "each" { Expr::Each(n == "only", b(over), b(check)) } else { Expr::Quant(n == "every", b(over), b(check)) })
+                }
+                // count(orders, item.paid)  is how many of them are   count(names)  is how many there are
+                "count" if self.peek().map_or(false, |t| t.is("(")) && !self.known.contains("count") && !self.funcs.contains_key("count") && (self.juxt == 0 || self.comma_inside()) => {
+                    self.p += 1;
+                    let saved = std::mem::replace(&mut self.juxt, 0);
+                    let mut over = self.add()?;
+                    if self.sym(",") {
+                        over = Expr::Each(true, b(over), b(self.expr()?));
+                    }
+                    self.juxt = saved;
+                    if !self.sym(")") {
+                        return Err(dg(self.ln, "The `(` after `count` is missing its closing `)`.", "like: count(scores, item > 50)").hl("count"));
+                    }
+                    Ok(Expr::Call("length".into(), vec![over]))
                 }
                 // p = first_where(players, item.name = who, nobody)
                 "first_where" | "place_where" if builtin(&n).is_some() => {
@@ -1989,7 +2184,7 @@ impl<'a> EP<'a> {
                     // names 2  /  names count  -> one thing out of a list
                     let idx = match self.peek() {
                         Some(Tok::Num(_)) | Some(Tok::Str(_)) => self.juxt == 0,
-                        Some(Tok::Id(x)) => self.juxt == 0 && !KEYWORDS.contains(&x.as_str()) && !matches!(x.as_str(), "to" | "from" | "in") && (!matches!(x.as_str(), "then" | "between") || self.known.contains(x)),
+                        Some(Tok::Id(x)) => self.juxt == 0 && !KEYWORDS.contains(&x.as_str()) && !matches!(x.as_str(), "to" | "from" | "in") && (!matches!(x.as_str(), "then" | "between" | "starts" | "begins" | "startswith" | "ends" | "endswith" | "contains" | "where" | "does") || self.known.contains(x) || self.funcs.contains_key(x) && !matches!(x.as_str(), "starts" | "ends" | "between" | "then")),
                         _ => false,
                     };
                     if idx {
@@ -2031,10 +2226,14 @@ impl<'a> EP<'a> {
                 text_look(f) && lex(v, self.ln).map_or(false, |t| (t.len() > 2 && t.iter().any(|x| matches!(x, Tok::Sym("+" | "-" | "-n" | "*" | "/" | "%" | "**" | "//")))) || t.iter().find_map(|x| x.id()).map_or(false, |n| self.known.contains(n) || self.funcs.contains_key(n) || builtin(n).is_some() || sugar::choice_list(n).is_some()))
             }).map(|(v, f)| {
                 inner = v;
-                f.trim_start_matches('.').trim_end_matches('f').to_string()
+                match split_look(f) {
+                    Some((side, more)) => format!("{}{}", side, more),
+                    None if f.starts_with(|c: char| c.is_ascii_digit()) && f.contains('.') => format!(">{}", f),
+                    None => f.replace('.', "").trim_end_matches('f').to_string(),
+                }
             });
             let parsed = lex(inner, self.ln).ok().filter(|t| !t.is_empty()).and_then(|t| {
-                let mut ep = EP { t: &t, p: 0, ln: self.ln, funcs: self.funcs, imports: self.imports, juxt: 0, split: false, known: self.known };
+                let mut ep = EP { t: &t, p: 0, ln: self.ln, funcs: self.funcs, imports: self.imports, juxt: 0, split: false, percent: 0, known: self.known };
                 match ep.expr() {
                     Ok(e) if ep.p == t.len() => Some(e),
                     _ => None,
@@ -2047,11 +2246,13 @@ impl<'a> EP<'a> {
                         parts.push(Expr::Str(std::mem::take(&mut lit)));
                     }
                     let e = Expr::Call("text".into(), vec![e]);
+                    // {price:>10,.2f}  is the number the way  ,.2f  says, then lined up
+                    let (e, look) = match look.as_deref().and_then(split_look) { Some((side, more)) => (Expr::Call("text".into(), vec![Expr::Call("lw_show".into(), vec![e, Expr::Str(more.replace('.', "").trim_end_matches('f').into())])]), Some(side.to_string())), None => (e, look) };
                     parts.push(match look { Some(f) => Expr::Call("lw_show".into(), vec![e, Expr::Str(f)]), None => e });
                 }
                 None => {
                     look::braces(self.ln, inner, self.known);
-                    lit.push_str(&rest[a..a + len + 1])
+                    lit.push_str(&no_marks(&rest[a..a + len + 1]))
                 }
             }
             rest = &rest[a + len + 1..];
@@ -2177,7 +2378,7 @@ impl<'a> EP<'a> {
             let was = self.split;
             self.split |= space;
             // these start a line and give nothing back, so the rest of the line is their last input:  refuse 400 "Too many: " + n
-            let whole = self.p == 1 && ["refuse", "share", "say", "send_email", "fail", "pipe_put", "put_first", "put_at", "put_sorted", "add_once", "make_folder", "delete_file"].contains(&plain(&n));
+            let whole = self.p == 1 && ["refuse", "share", "say", "send_email", "fail", "log", "log_warning", "log_problem", "log_to", "give_cookie", "pipe_put", "put_first", "put_at", "put_sorted", "add_once", "make_folder", "delete_file"].contains(&plain(&n)) || self.p == 1 && work::word(&n).map_or(false, |w| w.2 == '-');
             if arity >= 2 {
                 self.juxt += 1;
             }
@@ -2190,7 +2391,7 @@ impl<'a> EP<'a> {
                 }
                 let a = if draw {
                     self.add()
-                } else if whole && i + 1 == arity {
+                } else if whole && (i + 1 == arity || self.commas_left() == (arity - 1 - i) as usize) {
                     let j = std::mem::replace(&mut self.juxt, 0);
                     let a = self.expr();
                     self.juxt = j;
@@ -2199,12 +2400,12 @@ impl<'a> EP<'a> {
                     self.unary()
                 };
                 if a.is_err() && arity >= 2 {
-                    self.juxt -= 1;
+                    self.juxt = self.juxt.saturating_sub(1);
                 }
                 args.push(a?);
             }
             if arity >= 2 {
-                self.juxt -= 1;
+                self.juxt = self.juxt.saturating_sub(1);
             }
             self.split = was && space;
         }
@@ -2313,6 +2514,7 @@ struct P {
     depth: usize,
     loops: usize,
     in_func: bool,
+    in_page: bool, // between  page  and  end page,  and not in a button
     timers: Vec<St>, // `every 2 seconds`: when each one starts counting
     fixed: HashMap<String, usize>,           // name -> the line that fixes it
     things: HashMap<String, Vec<String>>,    // thing name -> its parts
@@ -2446,10 +2648,10 @@ impl P {
         }
         // loop i from 1 to 10      loop i from 10 down to 1      loop i from 0 to 100 by 5
         if name == "from" && t.len() > 3 {
-            return Err(dg(ln, "Give the number a name, so you can use it in the loop.", "like: loop i from 1 to 10").hl("from"));
+            return Err(dg(ln, "Give the number a name, so you can use it in the loop.", "like: loop 10 . In it, `count` is the number of the round").hl("from"));
         }
         if word(2) == Some("from") {
-            let how = "like: loop i from 1 to 10   or   loop i from 10 down to 1   or   loop i from 0 to 100 by 5";
+            let how = "it's easier like: loop 10 . In it, `count` is the number of the round";
             if name == "item" || name == "count" || self.funcs.contains_key(&name) {
                 return Err(dg(ln, format!("`{}` is already a word Lakerek uses, so it can't be the name here.", name), format!("pick another name, like: my_{}", name)).hl(&name).stop());
             }
@@ -2493,7 +2695,7 @@ impl P {
         Ok((Some(self.expr_all(&t[1..], ln)?), None))
     }
     fn expr_all(&self, t: &[Tok], ln: usize) -> R<Expr> {
-        let mut ep = EP { t, p: 0, ln, funcs: &self.funcs, imports: &self.imports, juxt: 0, split: false, known: &self.known };
+        let mut ep = EP { t, p: 0, ln, funcs: &self.funcs, imports: &self.imports, juxt: 0, split: false, percent: 0, known: &self.known };
         let e = ep.expr()?;
         if ep.p < t.len() {
             let s = t[ep.p].show();
@@ -2879,7 +3081,14 @@ impl P {
                 if key.is_empty() {
                     return Err(dg(ln, "Write what to sort by after `by`.", "like: sort players by item.score").hl("by"));
                 }
-                return Ok(S::SortBy(self.expr_all(&t[1..k], ln)?, self.expr_all(key, ln)?, down));
+                // sort players by score     sort names by length
+                let word = |s: &str| Tok::Id(s.to_string());
+                let whole = match key {
+                    [Tok::Id(p)] if ["length", "lower", "upper", "number", "abs"].contains(&p.as_str()) => vec![word(p), Tok::Sym("("), word("item"), Tok::Sym(")")],
+                    [Tok::Id(p)] if p != "item" => vec![word("item"), Tok::Sym("."), word(p)],
+                    _ => key.to_vec(),
+                };
+                return Ok(S::SortBy(self.expr_all(&t[1..k], ln)?, self.expr_all(&whole, ln)?, down));
             }
         }
         // a first word Lakerek has never seen is almost always a typo
@@ -2951,6 +3160,11 @@ impl P {
             }
             rest = &rest[..rest.len() - 1];
         }
+        let mut squares = None;
+        if let Some(n) = rest.first().and_then(|x| x.id()).filter(|n| kind == "qr_code" && plain(n) == "qr_squares") {
+            squares = Some(n.to_string());
+            rest = &rest[1..];
+        }
         let (mut bind, mut place) = (None, None);
         if ["input", "checkbox", "slider", "choose", "tabs", "robot_check", "field", "textbox", "date", "photo", "popup", "rate"].contains(&kind) {
             let far = rest.get(1).map_or(false, |x| x.is(".") || matches!(x, Tok::Sym("[i")));
@@ -2984,8 +3198,8 @@ impl P {
         }
         let mut args = Vec::new();
         if !rest.is_empty() {
-            let mut ep = EP { t: rest, p: 0, ln, funcs: &self.funcs, imports: &self.imports, juxt: 0, split: false, known: &self.known };
-            let side = ["slider", "choose", "picture", "link", "chart", "table", "stars", "slides", "countdown", "video", "progress", "tabs", "model", "app", "page", "tagline", "tag", "set", "field"].contains(&kind);
+            let mut ep = EP { t: rest, p: 0, ln, funcs: &self.funcs, imports: &self.imports, juxt: 0, split: false, percent: 0, known: &self.known };
+            let side = ["slider", "choose", "picture", "link", "chart", "table", "stars", "slides", "countdown", "video", "pie_chart", "line_chart", "tracker", "before_after", "qr_code", "progress", "tabs", "model", "app", "page", "tagline", "tag", "set", "field"].contains(&kind);
             while ep.p < rest.len() {
                 if side {
                     ep.juxt = 1;
@@ -3020,7 +3234,10 @@ impl P {
             "slider" => (2, 3),
             "choose" | "table" => (1, 2),
             "picture" | "link" | "app" => (2, 2),
-            "chart" => (1, 3),
+            "chart" | "pie_chart" | "line_chart" => (1, 3),
+            "tracker" => (2, 3),
+            "qr_code" => (1, 2),
+            "before_after" => (3, 3),
             "progress" => (2, 3),
             _ => (1, usize::MAX),
         };
@@ -3029,6 +3246,9 @@ impl P {
                 "picture" => "`picture` needs the picture, then words that describe it for people who can't see it.".into(),
                 "link" => "`link` needs the words to show, then the address to go to.".into(),
                 "chart" => "`chart` needs a list of numbers, then a list of names if you like, then a title if you like.".into(),
+                "pie_chart" | "line_chart" => format!("`{}` needs a list of numbers, then a list of names if you like, then a title if you like.", kind),
+                "tracker" => "`tracker` needs a list of steps, then the number of the step it's at now.".into(),
+                "before_after" => "`before_after` needs two pictures, then words that describe them for people who can't see them.".into(),
                 "table" => "`table` needs a list, then the parts to show if you don't want them all.".into(),
                 "progress" => "`progress` needs how far it is, then the number that means finished.".into(),
                 "slider" => "`slider` needs a variable, the smallest number and the biggest number.".into(),
@@ -3040,6 +3260,10 @@ impl P {
                 _ if args.len() > most => format!("`{}` has too much after it.", w),
                 _ => format!("`{}` needs something after it.", w),
             });
+        }
+        if let Some(n) = squares {
+            let t = args.remove(0);
+            args.insert(0, Expr::Call(n, vec![t]));
         }
         let ui = Ui { kind, args, look, bind, place };
         if let Some(a) = after {
@@ -3054,10 +3278,12 @@ impl P {
             return Ok(S::Ui(ui, Vec::new()));
         }
         let saved = std::mem::replace(&mut self.loops, 0);
+        let was = std::mem::replace(&mut self.in_page, !matches!(kind, "button" | "on") && !self.in_func);
         self.depth += 1;
         let (body, end) = self.block()?;
         self.depth -= 1;
         self.loops = saved;
+        self.in_page = was;
         match end {
             End::End(None, _) => {}
             End::End(Some(e), _) if e == w => {}
@@ -3154,8 +3380,11 @@ impl P {
                     let tail = match comma {
                         Some(k) if k + 1 < t.len() => Some(self.simple(&t[k + 1..], ln)?),
                         Some(_) => return Err(dg(ln, "There's nothing after the comma.", "write what to do, like: is 1, print(\"monday\")").hl(",")),
+                        // otherwise print("no")
+                        None if !is && !head.is_empty() => Some(self.simple(head, ln)?),
                         None => None,
                     };
+                    let head = if !is && comma.is_none() { &head[..0] } else { head };
                     if !is {
                         if !head.is_empty() {
                             return Err(dg(ln, "Write `otherwise` alone on its line.", "like: otherwise, print(\"something else\")").hl("otherwise").stop());
@@ -3315,7 +3544,7 @@ impl P {
                     }
                     let rest = &t[1..];
                     let (cond, used) = {
-                        let mut ep = EP { t: rest, p: 0, ln, funcs: &self.funcs, imports: &self.imports, juxt: 0, split: false, known: &self.known };
+                        let mut ep = EP { t: rest, p: 0, ln, funcs: &self.funcs, imports: &self.imports, juxt: 0, split: false, percent: 0, known: &self.known };
                         (ep.expr()?, ep.p)
                     };
                     if used < rest.len() {
@@ -3451,9 +3680,12 @@ impl P {
                     let (e, tail) = every_line(&t).unwrap();
                     let gap = self.expr_all(&t[1..e], ln)?;
                     let timer = format!("every__{}", ln);
-                    let now = || Expr::Call("seconds".into(), vec![]);
-                    self.timers.push(St { line: ln, s: S::Assign(timer.clone(), now()) });
-                    let mut body = vec![St { line: ln, s: S::Assign(timer.clone(), now()) }];
+                    let now = || Expr::Call(format!("seconds{}b", MARK), vec![]);
+                    let on_page = std::mem::replace(&mut self.in_page, false);
+                    if !on_page {
+                        self.timers.push(St { line: ln, s: S::Assign(timer.clone(), now()) });
+                    }
+                    let mut body = if on_page { vec![] } else { vec![St { line: ln, s: S::Assign(timer.clone(), now()) }] };
                     if let Some(k) = tail {
                         if k >= t.len() {
                             return Err(dg(ln, "There's nothing after the comma.", "write what to do, like: every 2 seconds, score += 1").hl(","));
@@ -3472,6 +3704,15 @@ impl P {
                             End::Eof => return Err(never_ends("every", ln)),
                         }
                         body.extend(more);
+                    }
+                    self.in_page = on_page;
+                    // on a page it's a clock of its own, that goes on while the page is open
+                    if on_page {
+                        if let Some((l, j)) = bad_jump(&body, false) {
+                            return Err(dg(l, format!("`{}` can't jump out of an `every`.", j), "use an `if` inside it instead.").hl(j));
+                        }
+                        out.push(St { line: ln, s: S::Ui(Ui { kind: "every", args: vec![gap], look: vec![], bind: None, place: None }, body) });
+                        continue;
                     }
                     let due = Expr::Bin(">=", b(Expr::Bin("-", b(now()), b(Expr::Var(timer)))), b(gap));
                     out.push(St { line: ln, s: S::If(vec![(ln, due, body)], None) });
@@ -3574,6 +3815,7 @@ enum E {
     Text,
     Bool,
     Thing(u8),
+    No, // `nothing`, until a thing is put in too
     Of(u16), // a list or dictionary inside this one: its number in KINDS
 }
 thread_local! {
@@ -3587,6 +3829,7 @@ enum Ty {
     Text,
     Bool,
     Unit,
+    No, // `nothing`: there's no thing here. It goes wherever a thing goes
     Py,
     List(E),
     Dict(E), // keys are always text
@@ -3598,6 +3841,7 @@ fn elem(e: E) -> Ty {
         E::Num => Ty::Num,
         E::Bool => Ty::Bool,
         E::Thing(i) => Ty::Thing(i),
+        E::No => Ty::No,
         E::Of(i) => KINDS.with(|k| k.borrow()[i as usize]),
         _ => Ty::Text,
     }
@@ -3608,6 +3852,7 @@ fn to_elem(t: Ty) -> Option<E> {
         Ty::Text => Some(E::Text),
         Ty::Bool => Some(E::Bool),
         Ty::Thing(i) => Some(E::Thing(i)),
+        Ty::No => Some(E::No),
         Ty::List(_) | Ty::Dict(_) => KINDS.with(|k| {
             let mut k = k.borrow_mut();
             let i = k.iter().position(|x| *x == t).unwrap_or_else(|| {
@@ -3623,6 +3868,8 @@ fn merge_e(a: E, b: E) -> Option<E> {
     match (a, b) {
         _ if a == b => Some(a),
         (E::Unknown, x) | (x, E::Unknown) => Some(x),
+        (E::No, E::Thing(_)) => Some(b),
+        (E::Thing(_), E::No) => Some(a),
         (E::Of(_), E::Of(_)) => merge(elem(a), elem(b)).and_then(to_elem),
         _ => None,
     }
@@ -3631,6 +3878,8 @@ fn merge_e(a: E, b: E) -> Option<E> {
 fn merge(a: Ty, b: Ty) -> Option<Ty> {
     match (a, b) {
         _ if a == b => Some(a),
+        (Ty::No, x) if x != Ty::Unit => Some(x),
+        (Ty::Thing(_), Ty::No) => Some(a),
         (Ty::List(x), Ty::List(y)) => merge_e(x, y).map(Ty::List),
         (Ty::Dict(x), Ty::Dict(y)) => merge_e(x, y).map(Ty::Dict),
         _ => None,
@@ -3643,6 +3892,7 @@ fn tname(t: Ty) -> String {
         E::Text => "text",
         E::Bool => "true/false",
         E::Thing(_) => "things",
+        E::No => "nothing",
         E::Of(_) => if matches!(elem(e), Ty::List(_)) { "lists" } else { "dictionaries" },
         E::Unknown => "",
     };
@@ -3650,7 +3900,7 @@ fn tname(t: Ty) -> String {
         Ty::Num => "a number".into(),
         Ty::Text => "text".into(),
         Ty::Bool => "true/false".into(),
-        Ty::Unit => "nothing".into(),
+        Ty::Unit | Ty::No => "nothing".into(),
         Ty::Py => "a Python thing".into(),
         Ty::Thing(_) => "a thing".into(),
         Ty::List(E::Unknown) => "a list".into(),
@@ -3664,6 +3914,7 @@ fn ety(e: E) -> String {
         E::Num => "f64".into(),
         E::Bool => "bool".into(),
         E::Thing(i) => format!("Th<T{}>", i),
+        E::No => "()".into(),
         E::Of(_) => rty(elem(e)),
         _ => "String".into(),
     }
@@ -3673,7 +3924,7 @@ fn rty(t: Ty) -> String {
         Ty::Num => "f64".into(),
         Ty::Text => "String".into(),
         Ty::Bool => "bool".into(),
-        Ty::Unit => "()".into(),
+        Ty::Unit | Ty::No => "()".into(),
         Ty::Py => "Py".into(),
         Ty::Thing(i) => format!("Th<T{}>", i),
         Ty::List(e) => format!("Lst<{}>", ety(e)),
@@ -3689,7 +3940,7 @@ fn rdefault(t: Ty) -> &'static str {
         Ty::Py => "Py(std::ptr::null_mut())",
         Ty::List(_) => "newlst(Vec::new())",
         Ty::Dict(_) => "newdct(Vec::new())",
-        Ty::Thing(_) => "Th(None)",
+        Ty::Thing(_) | Ty::No => "Th(None)",
     }
 }
 // Turns any name into a safe Rust identifier.
@@ -3755,6 +4006,8 @@ struct C {
     assigned: HashSet<String>,
     fp: HashMap<String, Vec<Option<Ty>>>,
     fr: HashMap<String, Option<Ty>>,
+    said: HashSet<String>,             // functions that say what kinds they take
+    faces: Vec<(usize, Vec<usize>)>,   // interfaces, and the things that can do them
     fnames: HashMap<String, Vec<String>>,
     changed: bool,
     fin: bool,
@@ -3783,6 +4036,8 @@ struct C {
     things: Vec<(String, Vec<String>)>, // thing name, its parts
     tf: Vec<Vec<Option<Ty>>>,          // what kind of value each part holds
     debug: bool,
+    watch: bool,
+    if_line: usize, // the `if` whose lines come next, so  if x > 3, print(x)  is one step
     tasks: bool, // the program uses `start`
     impure: HashMap<String, String>, // functions that can't run on many cores at once, and why
     acts: HashSet<String>,           // functions that do something, apart from giving back an answer
@@ -3815,7 +4070,9 @@ impl C {
             Ty::Bool => self.e("true/false can't be used as a number.", "use a number here instead."),
             Ty::List(_) => self.e("A list can't be used as a number.", "to get one thing out of it, write its number after it, like: names 1   (or length(names) for how many)"),
             Ty::Dict(_) => self.e("A dictionary can't be used as a number.", "to get one thing out of it, write its key after it, like: ages \"Sam\""),
+            t if self.is_row(t) => self.e("This list mixes numbers and text, so it can't be used as a whole here.", "use one place in it, like: row[2]   or give the places names: name, price = row"),
             Ty::Thing(_) => self.e("A thing can't be used as a number.", "use one of its parts, like: p.health"),
+            Ty::No => Err(self.no_way(Ty::Num)),
             Ty::Unit => self.unit_err(),
         }
     }
@@ -3829,6 +4086,7 @@ impl C {
             Ty::List(_) => Ok(format!("ltxt({}{})", self.r(), v.1)),
             Ty::Dict(_) => Ok(format!("dtxt({}{})", self.r(), v.1)),
             Ty::Thing(_) => Ok(if self.js { format!("show1({})", v.1) } else { format!("({}).show()", v.1) }),
+            Ty::No => Ok(if self.js { "\"nothing\"".into() } else { "String::from(\"nothing\")".into() }),
             Ty::Unit => self.unit_err(),
         }
     }
@@ -3842,6 +4100,7 @@ impl C {
             Ty::List(E::Thing(_)) | Ty::Dict(E::Thing(_)) | Ty::Thing(_) => self.e("Things can't be given to Python.", "give Python their parts instead, like: p.health"),
             Ty::List(_) => Ok(format!("py_lst({}{})", self.r(), v.1)),
             Ty::Dict(_) => Ok(if self.js { format!("py_lst({})", v.1) } else { format!("py_dict(&{})", v.1) }),
+            Ty::No => Ok(if self.js { "null".into() } else { "py_none()".into() }),
             Ty::Unit => self.unit_err(),
         }
     }
@@ -3849,6 +4108,7 @@ impl C {
         match v.0 {
             Ty::Bool => Ok(v.1),
             Ty::Py => Ok(format!("py_truth({}{}, {})", self.r(), v.1, self.ln)),
+            Ty::Thing(_) => self.e(format!("`{}` needs a check, but this is a thing.", what), format!("to see if there is one, write it like: {} p is not nothing", what)),
             _ => self.e(format!("`{}` needs a check, like  age < 12, but this is {}.", what, tname(v.0)), format!("like: {} age < 12", what)),
         }
     }
@@ -3859,10 +4119,187 @@ impl C {
     fn r(&self) -> &'static str {
         if self.js { "" } else { "&" }
     }
+    // `nothing` where a number, text or a list goes. They always hold something
+    fn no_way(&self, t: Ty) -> Diag {
+        let (fix, now) = match t {
+            Ty::Text => ("for text, use the empty text \"\" in its place, here and where you check it.", "\"\""),
+            Ty::List(_) => ("for a list, use the empty list [] in its place, here and where you check it.", "[]"),
+            Ty::Bool => ("for true/false, use `false` in its place.", "false"),
+            Ty::Num => ("for a number, use one that it can never be, like -1, here and where you check it.", ""),
+            _ => ("use an empty one in its place.", ""),
+        };
+        let d = dg(self.ln, format!("`nothing` only goes where a thing goes, and this is {}.", tname(t)), fix).hl("nothing");
+        if now.is_empty() { d } else { d.swap(now) }
+    }
     // a value going into a slot that already holds `want`
+    // the kinds the program says:  price as number     and what an interface asks for
+    fn say_kinds(&mut self, defs: &[Func]) -> R<()> {
+        let k = kinds::KINDS.with(|k| std::mem::take(&mut *k.borrow_mut()));
+        if k.functions.is_empty() && k.parts.is_empty() && k.vars.is_empty() && k.faces.is_empty() {
+            return Ok(());
+        }
+        // the thing itself, then what it's built on
+        let line_of = |n: &str| { let mut all = vec![n.to_string()]; while let Some(p) = k.parent.get(all.last().unwrap()).filter(|p| !all.contains(p)) { all.push(p.clone()); } all };
+        for (i, (tn, parts)) in self.things.clone().iter().enumerate() {
+            for t in line_of(tn) {
+                let Some(said) = k.parts.get(plain(&t)) else { continue };
+                for (n, kind) in &said.inputs {
+                    if let Some(p) = parts.iter().position(|p| plain(p) == plain(n)) {
+                        self.said.insert(format!("thing {}", plain(tn)));
+                        self.tf[i][p] = Some(self.kind_ty(kind, said.line)?);
+                    }
+                }
+            }
+        }
+        for f in defs {
+            let (thing, act) = f.name.split_once('.').map_or(("", f.name.as_str()), |x| x);
+            let names = if thing.is_empty() { vec![f.name.clone()] } else { line_of(thing).iter().map(|t| format!("{}.{}", t, act)).collect() };
+            let Some(said) = names.iter().find_map(|n| k.functions.get(n).or_else(|| k.functions.get(&no_marks(n)))) else { continue };
+            for (n, kind) in &said.inputs {
+                if let Some(p) = f.params.iter().position(|p| plain(p) == plain(n)) {
+                    self.fp.get_mut(&f.name).unwrap()[p] = Some(self.kind_ty(kind, said.line)?);
+                }
+            }
+            if let Some(g) = &said.gives {
+                let t = self.kind_ty(g, said.line)?;
+                if self.fr[&f.name] == Some(Ty::Unit) {
+                    return Err(dg(said.line, format!("`{}` says it gives {}, but it never gives anything back.", act, g.say()), "add a line like:  return 0").hl("gives"));
+                }
+                self.fr.insert(f.name.clone(), Some(t));
+            }
+            self.said.insert(f.name.clone());
+        }
+        for (ln, n, kind) in &k.vars {
+            let t = self.kind_ty(kind, *ln)?;
+            let home = defs.iter().find(|f| *ln > f.line && *ln <= max_line(&f.body) && f.locals.iter().any(|l| plain(l) == n));
+            match home {
+                Some(f) => {
+                    let p = f.params.len() + f.locals.iter().position(|l| plain(l) == n).unwrap();
+                    self.fp.get_mut(&f.name).unwrap()[p] = Some(t);
+                }
+                None => {
+                    let name = self.assigned.iter().find(|a| plain(a) == n).cloned().unwrap_or(n.clone());
+                    self.vars.insert(name, t);
+                }
+            }
+        }
+        for (name, f) in &k.faces {
+            let me = self.things.iter().position(|t| t.0 == *name);
+            for b in &f.by {
+                let Some(i) = self.things.iter().position(|t| t.0 == *b) else { continue };
+                if let Some(me) = me {
+                    let p = self.things[me].1.iter().position(|p| *p == format!("as_{}", b)).unwrap();
+                    self.tf[me][p] = Some(Ty::Thing(i as _));
+                }
+                let bad = |what: String, how: String| Err(dg(f.at.iter().find(|a| a.0 == *b).map_or(f.line, |a| a.1), format!("`{}` says it's `{}`, but {}", b, name, what), how).hl(name));
+                for (p, kind) in &f.parts {
+                    let want = self.kind_ty(kind, f.line)?;
+                    let Some(at) = self.things[i].1.iter().position(|x| plain(x) == p) else {
+                        if self.fnames.contains_key(&format!("{}.{}", b, p)) { continue }
+                        return bad(format!("it has no part called `{}`.", p), format!("add it to its line:  thing {} is {} has {} as {}", b, name, p, kind.say()));
+                    };
+                    match self.tf[i][at] {
+                        Some(t) if t != want => return bad(format!("its `{}` is {} and not {}.", p, self.kind_name(t), self.kind_name(want)), format!("make it  {} as {}", p, kind.say())),
+                        _ => self.tf[i][at] = Some(want),
+                    }
+                    if me.is_some() {
+                        self.fr.insert(format!("{}.{}", name, p), Some(want));
+                    }
+                }
+                for (a, inputs, gives) in &f.can {
+                    let key = format!("{}.{}", b, a);
+                    let names = inputs.iter().map(|i| i.0.clone()).collect::<Vec<_>>().join(", ");
+                    let Some(ps) = self.fnames.get(&key).cloned() else {
+                        return bad(format!("it can't `{}` yet.", a), format!("make it, like:  function {} {} =", key, names));
+                    };
+                    if ps.len() != inputs.len() + 1 {
+                        return bad(format!("its `{}` takes {} input{} and not {}.", a, ps.len() - 1, if ps.len() == 2 { "" } else { "s" }, inputs.len()), format!("it should be:  function {} {} =", key, names));
+                    }
+                    for (n, (p, kind)) in inputs.iter().enumerate() {
+                        let want = self.kind_ty(kind, f.line)?;
+                        match self.fp[&key][n + 1] {
+                            Some(t) if t != want => return bad(format!("its `{}` takes {} for `{}` and not {}.", a, self.kind_name(t), p, self.kind_name(want)), format!("make it  {} as {}", p, kind.say())),
+                            _ => self.fp.get_mut(&key).unwrap()[n + 1] = Some(want),
+                        }
+                        if let Some(v) = self.fp.get_mut(&format!("{}.{}", name, a)) { v[n + 1] = Some(want); }
+                    }
+                    let want = match gives { Some(g) => Some(self.kind_ty(g, f.line)?), None => None };
+                    match (want, self.fr[&key]) {
+                        (Some(w), Some(t)) if t != w => return bad(if t == Ty::Unit { format!("its `{}` doesn't give anything back.", a) } else { format!("its `{}` gives {} and not {}.", a, self.kind_name(t), self.kind_name(w)) }, format!("it should give {}", gives.as_ref().unwrap().say())),
+                        (Some(w), _) => {
+                            self.fr.insert(key.clone(), Some(w));
+                            self.said.insert(key);
+                            if me.is_some() { self.fr.insert(format!("{}.{}", name, a), Some(w)); }
+                        }
+                        _ => {}
+                    }
+                }
+                self.fp.get_mut(&format!("{}.text", b)).map(|v| v[0] = Some(Ty::Thing(i as _)));
+            }
+            if let Some(me) = me {
+                self.faces.push((me, f.by.iter().filter_map(|b| self.things.iter().position(|t| t.0 == *b)).collect()));
+                for (n, ps) in self.fp.iter_mut().filter(|x| x.0.starts_with(&format!("{}.", name))) {
+                    ps[0] = Some(Ty::Thing(me as _));
+                    if n.ends_with(".text") { self.fr.insert(n.clone(), Some(Ty::Text)); }
+                }
+            }
+        }
+        Ok(())
+    }
+    fn kind_ty(&self, k: &kinds::Kind, ln: usize) -> R<Ty> {
+        use kinds::Kind;
+        Ok(match k {
+            Kind::Num => Ty::Num,
+            Kind::Text => Ty::Text,
+            Kind::Bool => Ty::Bool,
+            Kind::List(k) => Ty::List(to_elem(self.kind_ty(k, ln)?).unwrap()),
+            Kind::Dict(k) => Ty::Dict(to_elem(self.kind_ty(k, ln)?).unwrap()),
+            Kind::Thing(n) => match self.things.iter().position(|t| plain(&t.0) == n) {
+                Some(i) => Ty::Thing(i as _),
+                // choices status has new, paid      then   state as status
+                None if sugar::choice_list(n).is_some() => Ty::Text,
+                None => {
+                    let all: Vec<&str> = self.things.iter().map(|t| t.0.as_str()).chain(["number", "text", "list", "dictionary"]).collect();
+                    let d = dg(ln, format!("There's no kind of value called `{}`.", n), "kinds are: number, text, yes/no, list of number, dictionary of text, or the name of a thing").hl(n);
+                    return Err(match suggest(n, all.into_iter()) { Some(s) => d.swap(&s), None => d });
+                }
+            },
+        })
+    }
+    // like tname, with the thing's own name
+    fn kind_name(&self, t: Ty) -> String {
+        let many = |e: E| match elem(e) { Ty::Num => "numbers".to_string(), Ty::Bool => "yes/no".into(), t => self.kind_name(t).trim_start_matches("an ").trim_start_matches("a ").to_string() };
+        match t {
+            Ty::Thing(i) if !self.is_row(t) && !self.is_rec(t) => { let n = plain(&self.things[i as usize].0); format!("{} {}", if n.starts_with(['a', 'e', 'i', 'o', 'u']) { "an" } else { "a" }, n) }
+            Ty::List(e) if e != E::Unknown => format!("a list of {}", many(e)),
+            Ty::Dict(e) if e != E::Unknown => format!("a dictionary of {}", many(e)),
+            t => tname(t),
+        }
+    }
+    // an invoice where something payable is wanted
+    fn as_face(&self, want: Ty, v: (Ty, String)) -> (Ty, String) {
+        // [invoice(5), invoice(7)]  written right here can become a list of payable things. A list that lives somewhere else can't:
+        // adding to the copy wouldn't change the first one
+        if let (Ty::List(we), Ty::List(ve)) = (want, v.0) {
+            let fresh = v.1.starts_with(if self.js { "[" } else { "newlst(vec![" });
+            if we == ve || !fresh || !matches!((elem(we), elem(ve)), (Ty::Thing(_), Ty::Thing(_))) {
+                return v;
+            }
+            let one = self.as_face(elem(we), (elem(ve), if self.js { "x".into() } else { "x.clone()".into() }));
+            return if one.0 != elem(we) { v } else { (want, if self.js { format!("{}.map(x => {})", v.1, one.1) } else { format!("{{ let l = {}; let l = l.borrow().iter().map(|x| {}).collect(); newlst(l) }}", v.1, one.1) }) };
+        }
+        let (Ty::Thing(w), Ty::Thing(i)) = (want, v.0) else { return v };
+        let Some((_, by)) = self.faces.iter().find(|f| f.0 == w as usize && f.1.contains(&(i as usize))) else { return v };
+        let parts: Vec<String> = by.iter().zip(&self.things[w as usize].1).map(|(b, p)| format!("f_{}: {}", rid(p), if *b == i as usize { v.1.clone() } else if self.js { "null".into() } else { "Th(None)".into() })).collect();
+        (want, if self.js { format!("({{ $t: {:?}, {} }})", self.things[w as usize].0, parts.join(", ")) } else { format!("mkth(T{} {{ {} }})", w, parts.join(", ")) })
+    }
     fn fit(&self, want: Ty, v: (Ty, String), name: &str) -> R<String> {
+        let v = self.as_face(want, v);
         if v.0 == want {
             return Ok(v.1);
+        }
+        if v.0 == Ty::No && want != Ty::Py {
+            return Err(self.no_way(want));
         }
         match (want, v.0) {
             (Ty::Py, _) => self.topy(v),
@@ -3875,13 +4312,17 @@ impl C {
                     (Ty::Text, Ty::Num) => format!("to turn the number into text, write:  {} = text(...)", name),
                     _ => format!("use a new name for this value, like:  {}2 = ...", name),
                 };
-                self.e(format!("`{}` holds {}, but this line tries to put {} in it. A variable keeps the same kind of value.", name, tname(want), tname(v.0)), fix)
+                self.e(format!("`{}` holds {}, but this line tries to put {} in it. A variable keeps the same kind of value.", name, self.kind_name(want), self.kind_name(v.0)), fix)
                     .map_err(|d: Diag| d.hl(name))
             }
         }
     }
 
     fn ex(&mut self, e: &Expr) -> R<V> {
+        // something that only had `nothing` in it so far may get a thing later on
+        Ok(self.ex_any(e)?.filter(|v| self.fin || v.0 != Ty::No || v.1 == "null" || v.1 == "Th(None)"))
+    }
+    fn ex_any(&mut self, e: &Expr) -> R<V> {
         Ok(match e {
             Expr::Num(v) => Some((Ty::Num, if self.js { format!("{:?}", v) } else { format!("{:?}_f64", v) })),
             Expr::Str(s) => Some((Ty::Text, if self.js { format!("{:?}", s) } else { format!("String::from({:?})", s) })),
@@ -3926,7 +4367,7 @@ impl C {
                         if js {
                             format!("(await (async () => {{ const n{k} = Math.trunc({n}); for (let c{k} = 1; c{k} <= n{k}; c{k}++) {{ if ({hit}) return {}; }} return {all}; }})())", !all)
                         } else {
-                            format!("{{ let mut ok{k} = {all}; for i{k} in 1..=(({n}) as i64) {{ let c{k} = i{k} as f64; if {hit} {{ ok{k} = {}; break; }} }} ok{k} }}", !all)
+                            format!("{{ let mut ok{k} = {all}; for i{k} in 1..upto({n}) {{ let c{k} = i{k} as f64; if {hit} {{ ok{k} = {}; break; }} }} ok{k} }}", !all)
                         }
                     }
                 };
@@ -3943,6 +4384,8 @@ impl C {
                     // nothing is in it yet, so nothing comes out
                     return Ok(if self.fin { Some((t, "newlst(Vec::new())".into())).map(|v| if self.js { (t, "[]".to_string()) } else { v }) } else { None });
                 }
+                // the letters of a text
+                let (t, oc) = if t == Ty::Text && (*pick || uses_item(body)) { (Ty::List(E::Text), format!("tsplit({r}{}, {r}{})", oc, if self.js { "\"\"" } else { "String::new()" }, r = self.r())) } else { (t, oc) };
                 if *pick && !matches!(t, Ty::List(_)) {
                     return Err(dg(self.ln, format!("`only` picks things out of a list, but this is {}.", tname(t)), "like: only(scores, item > 50)").hl("only"));
                 }
@@ -3981,11 +4424,12 @@ impl C {
                     let keep = if *pick { format!("if {bc} {{ o{k}.push(it{k}.clone()); }}") } else { format!("let x = {bc}; o{k}.push(x);") };
                     match t {
                         Ty::List(_) => format!("{{ let l{k} = {oc}; let mut o{k} = Vec::new(); let mut i{k} = 0usize; loop {{ let it{k} = match l{k}.borrow().get(i{k}) {{ Some(x) => x.clone(), None => break }}; i{k} += 1; let c{k} = i{k} as f64; {keep} }} newlst(o{k}) }}"),
-                        _ => format!("{{ let mut o{k} = Vec::new(); for i{k} in 1..=(({}) as i64) {{ let c{k} = i{k} as f64; {keep} }} newlst(o{k}) }}", self.num((t, oc))?),
+                        _ => format!("{{ let mut o{k} = Vec::new(); for i{k} in 1..upto({}) {{ let c{k} = i{k} as f64; {keep} }} newlst(o{k}) }}", self.num((t, oc))?),
                     }
                 };
                 Some((out, code))
             }
+            Expr::Var(n) if n == "nothing" && !self.assigned.contains(n) && !self.names.iter().any(|x| x.0 == *n) && !self.params.iter().any(|p| p.0 == *n) => Some((Ty::No, if self.js { "null".into() } else { "Th(None)".into() })),
             Expr::Var(n) => {
                 if let Some((_, k, e)) = self.names.iter().rev().find(|x| x.0 == *n).cloned() {
                     return Ok(Some(match e {
@@ -3995,7 +4439,7 @@ impl C {
                     }));
                 }
                 if let Some(i) = self.params.iter().position(|p| p.0 == *n) {
-                    return Ok(self.params[i].1.map(|t| (t, self.rd(format!("l_{}", rid(n)), t))));
+                    return Ok(self.params[i].1.filter(|t| self.fin || *t != Ty::No).map(|t| (t, self.rd(format!("l_{}", rid(n)), t))));
                 }
                 if n == "count" && self.counted > 0 && !self.assigned.contains(n) {
                     return Ok(Some((Ty::Num, format!("c{}", self.counted))));
@@ -4013,7 +4457,7 @@ impl C {
                     if n == "int" {
                         return Err(dg(self.ln, "`int` on its own isn't a Lakerek word.", "to ask for a whole number, write  int.input(\"question? \")").hl("int"));
                     }
-                    if SHADOW.with(|s| s.borrow().contains(n.as_str())) && SOFT.iter().chain(game_list()).any(|b| b.0 == n) {
+                    if SHADOW.with(|s| s.borrow().contains(n.as_str())) && SOFT.iter().chain(game_list()).chain(work::list()).any(|b| b.0 == n) {
                         return Err(dg(self.ln, format!("Your program uses `{}` as a name of its own, so the built-in `{}` is switched off.", n, n), format!("give yours another name everywhere, like: my_{}", n)).hl(n));
                     }
                     let cands: Vec<&str> = self.assigned.iter().map(|s| s.as_str()).chain(self.params.iter().map(|p| p.0.as_str())).collect();
@@ -4027,10 +4471,14 @@ impl C {
                         .swap(&format!("\"{}\"", n)),
                     });
                 }
-                self.vars.get(n).map(|&t| (t, self.rd(format!("g.v_{}", rid(n)), t)))
+                self.vars.get(n).filter(|t| self.fin || **t != Ty::No).map(|&t| (t, self.rd(format!("g.v_{}", rid(n)), t)))
             }
             Expr::Not(a) => {
+                let of = place_name(a);
                 let a = q!(self.ex(a)?);
+                if let Ty::Thing(_) = a.0 {
+                    return Err(dg(self.ln, "`not` only works on checks, and this is a thing.", format!("to see if there's no thing, write it like: if {} is nothing", of)).hl(&of));
+                }
                 if a.0 != Ty::Bool && a.0 != Ty::Py {
                     return Err(dg(self.ln, "`not` only works on checks.", "like: not age < 12").hl("not"));
                 }
@@ -4043,6 +4491,23 @@ impl C {
                 } else {
                     Some((Ty::Num, format!("(-{})", self.num(a)?)))
                 }
+            }
+            // (ages["Sam"] or 0)  and  (names[9] or "nobody"):  what to use when it isn't there
+            Expr::Bin("or", l, r) if matches!(&**l, Expr::Index(..)) && self.or_else(l, r)? => {
+                let Expr::Index(o, i) = &**l else { unreachable!() };
+                let (ov, iv, rv) = (self.ex(o)?.unwrap(), self.ex(i)?, self.ex(r)?.unwrap());
+                let (dict, e) = match ov.0 { Ty::Dict(e) => (true, e), Ty::List(e) => (false, e), _ => unreachable!() };
+                if e == E::Unknown {
+                    return Ok(Some(rv));
+                }
+                let Some(iv) = iv else { return Ok(None) };
+                let Some(m) = merge(elem(e), rv.0) else {
+                    return Err(dg(self.ln, format!("What's in here is {}, but after `or` there's {}.", tname(elem(e)), tname(rv.0)), format!("use the same kind for both, like: {}", if elem(e) == Ty::Num { "ages[\"Sam\"] or 0" } else { "names[9] or \"nobody\"" })).hl("or"));
+                };
+                let alt = self.fit(m, rv, "this")?;
+                let k = if dict { self.txt(iv)? } else { self.num(iv)? };
+                let code = format!("{}({r}{}, {}{}, {})", if dict { "dget_or" } else { "lget_or" }, ov.1, if dict { self.r() } else { "" }, k, alt, r = self.r());
+                Some((m, if m == Ty::Bool { format!("({} || {})", code, alt) } else { code }))
             }
             Expr::Bin(op, l, r) => {
                 let words = [&**l, &**r].into_iter().find_map(|e| match e { Expr::Str(s) if !s.contains('{') && s.trim().parse::<f64>().is_err() => Some(s.clone()), _ => None });
@@ -4114,6 +4579,7 @@ impl C {
             }
             Expr::Call(n, args) if n == "together" => return self.together(args),
             Expr::Call(n, args) if matches!((n.as_str(), args.as_slice()), ("read_things" | "read_thing" | "read_csv", [Expr::Str(_), _])) => return self.read_things(n, args),
+            Expr::Call(n, args) if n.starts_with("db_") && work::word(n).is_none() && builtin(n).is_some() && !self.fnames.contains_key(n) => return self.database(n, args),
             Expr::Call(n, args) => return self.call(n, args),
             Expr::Index(o, i) => {
                 if let Some(e) = self.two_places(o, i)? {
@@ -4125,6 +4591,9 @@ impl C {
                     (Some(a), Some(b)) => (a, b),
                     _ => return Ok(None),
                 };
+                if let Some(p) = self.row_part(ov.0, o, i)? {
+                    return self.ex(&p);
+                }
                 let ln = self.ln;
                 if matches!((ov.0, &**i), (Ty::List(_), Expr::Num(n)) if *n == 0.0) {
                     return Err(dg(ln, "Lakerek counts a list from 1, so there's no number 0 in it.", "the first one is number 1.").hl("[0]").swap("[1]"));
@@ -4180,10 +4649,14 @@ impl C {
                         self.settle_args(&key, args.as_deref().unwrap_or(&[]), &kinds, 1)?;
                         return Ok(r);
                     }
-                    let is_part = self.things[*i as usize].1.contains(&name.to_lowercase());
+                    let is_part = self.things[*i as usize].1.iter().any(|p| p.eq_ignore_ascii_case(name));
                     return self.field(*i as usize, oc.clone(), name, args.as_ref().map_or(false, |a| !a.is_empty() || !is_part));
                 }
                 // names.sorted()   "  hi ".trim().upper()   price.round(2)
+                // stock.red  when stock is a dictionary with a "red" in it
+                if args.is_none() && matches!(ov, Some((Ty::Dict(_), _))) && !matches!(name.as_str(), "keys" | "length" | "values" | "copy") && SAID.with(|s| s.borrow().contains(name)) {
+                    return self.ex(&Expr::Index(o.clone(), b(Expr::Str(name.clone()))));
+                }
                 if let Some((Ty::Num | Ty::Text | Ty::Bool | Ty::List(_) | Ty::Dict(_), _)) = &ov {
                     let n = name.to_lowercase();
                     if self.fnames.contains_key(&n) || builtin(&n).is_some() {
@@ -4224,7 +4697,9 @@ impl C {
                     for x in a {
                         match self.ex(x)? {
                             Some((Ty::Unit, _)) => return self.unit_err(),
-                            Some(v) => parts.push(self.topy(v)?),
+                            // not known yet isn't the same as from Python
+                            Some(v) if known => parts.push(self.topy(v)?),
+                            Some(_) => {}
                             None => known = false,
                         }
                     }
@@ -4299,7 +4774,7 @@ impl C {
             Expr::Dot(o, f, None) => {
                 if let Some((Ty::Thing(i), _)) = self.ex(o)? {
                     let low = f.to_lowercase();
-                    if let Some(k) = self.things[i as usize].1.iter().position(|p| *p == low) {
+                    if let Some(k) = self.things[i as usize].1.iter().position(|p| p.eq_ignore_ascii_case(&low)) {
                         let old = self.tf[i as usize][k];
                         let new = old.map_or(Some(t), |old| merge(old, t));
                         if new.is_some() && new != old {
@@ -4357,6 +4832,9 @@ impl C {
             return self.e(format!("This can hold numbers, text, true/false, things or lists, but this is {}.", tname(v.0)), "wrap it in number( ) or text( ) first.");
         };
         let Some(m) = merge_e(e, ve) else {
+            if ve == E::No || e == E::No {
+                return Err(self.no_way(if e == E::No { v.0 } else { elem(e) }));
+            }
             return Err(dg(self.ln, format!("`{}` is {}, but this is {}.", name, tname(c), tname(v.0)), format!("only put {} in `{}`.", tname(elem(e)), name)).hl(name.split(['[', '.']).next().unwrap_or("")));
         };
         if m != e {
@@ -4370,6 +4848,9 @@ impl C {
 
     // in proven code, whole numbers past 2^53 stop the program instead of losing digits
     fn exact(&self, code: String) -> String {
+        if self.guard.is_none() && decimals_on() {
+            return format!("snap({})", code);
+        }
         match &self.guard {
             Some(g) => format!("xq_{}({}, {})", g, code, self.ln),
             None => code,
@@ -4381,6 +4862,19 @@ impl C {
             return self.unit_err();
         }
         let ln = self.ln;
+        // if p is nothing
+        if (l.0 == Ty::No || r.0 == Ty::No) && l.0 != Ty::Py && r.0 != Ty::Py && !(op == "has" && matches!(l.0, Ty::List(E::Thing(_) | E::No))) {
+            let other = if l.0 == Ty::No { r.0 } else { l.0 };
+            return match (op, other) {
+                ("==" | "!=", Ty::Thing(i)) => {
+                    let of = |v: (Ty, String)| if v.0 == Ty::No && !self.js { format!("Th::<T{}>(None)", i) } else { v.1 };
+                    Ok((Ty::Bool, format!("({} {} {})", of(l), op, of(r))))
+                }
+                ("==" | "!=", Ty::No) => Ok((Ty::Bool, (op == "==").to_string())),
+                ("==" | "!=", t) => Err(self.no_way(t)),
+                _ => Err(dg(ln, format!("`nothing` can't be used with `{}`.", op), "it's only for checking if there's a thing, like: if p is nothing").hl("nothing")),
+            };
+        }
         if op == "has" {
             return match (l.0, r.0) {
                 (Ty::List(e), t) if e != E::Unknown && to_elem(t).and_then(|x| merge_e(e, x)).is_some() => Ok((Ty::Bool, format!("lhas({}{}, {}{})", self.r(), l.1, self.r(), r.1))),
@@ -4431,6 +4925,9 @@ impl C {
         }
         if matches!(l.0, Ty::Thing(_)) || matches!(r.0, Ty::Thing(_)) {
             if l.0 == r.0 && (op == "==" || op == "!=") {
+                if self.js && (self.is_row(l.0) || self.is_rec(l.0)) {
+                    return Ok((Ty::Bool, format!("({}$eq({}, {}))", if op == "!=" { "!" } else { "" }, l.1, r.1)));
+                }
                 return Ok((Ty::Bool, format!("({} {} {})", l.1, op, r.1)));
             }
             return self.e("Things can only be checked with = or !=, to see if they're the same thing.", "to compare a part, write it like: if p.health < 10");
@@ -4457,8 +4954,12 @@ impl C {
             }
             "*" if l.0 == Ty::Text && r.0 == Ty::Num => (Ty::Text, format!("times_text({r}{}, {})", l.1, r.1, r = self.r())),
             "-" | "*" => (Ty::Num, self.exact(format!("({} {} {})", self.num(l)?, op, self.num(r)?))),
+            "/" if decimals_on() => (Ty::Num, format!("snap(div({}, {}, {}))", self.num(l)?, self.num(r)?, ln)),
+            "%" if decimals_on() => (Ty::Num, format!("rem_snap({}, {}, {})", self.num(l)?, self.num(r)?, ln)),
             "/" => (Ty::Num, format!("div({}, {}, {})", self.num(l)?, self.num(r)?, ln)),
             "%" => (Ty::Num, format!("rem({}, {}, {})", self.num(l)?, self.num(r)?, ln)),
+            // name or "friend":  the second one when the first is empty
+            "or" if l.0 == Ty::Text && r.0 == Ty::Text => (Ty::Text, format!("or_text({}, {})", l.1, r.1)),
             "and" | "or" => {
                 if l.0 != Ty::Bool || r.0 != Ty::Bool {
                     return Err(dg(ln, format!("`{}` joins two checks.", op), format!("like: age > 12 {} age < 20", op)).hl(op));
@@ -4478,6 +4979,14 @@ impl C {
                 }
             }
         })
+    }
+
+    // is this  place or value,  and not two checks?
+    fn or_else(&mut self, l: &Expr, r: &Expr) -> R<bool> {
+        let Expr::Index(o, _) = l else { return Ok(false) };
+        let (Some(ov), Some(rv)) = (self.ex(o)?, self.ex(r)?) else { return Ok(false) };
+        let (Ty::Dict(e) | Ty::List(e)) = ov.0 else { return Ok(false) };
+        Ok(rv.0 != Ty::Py && rv.0 != Ty::Unit && if e == E::Bool || e == E::Unknown && rv.0 == Ty::Bool { matches!(r, Expr::Bool(_)) } else { true })
     }
 
     // a function from a C, C++, Rust or JavaScript file
@@ -4539,7 +5048,7 @@ impl C {
             let Some(c) = c else { return Ok(None) };
             let c = self.cond(c, "if")?;
             return match (x, y) {
-                (Some(x), Some(y)) if x.0 == y.0 && x.0 != Ty::Unit => Ok(Some((x.0, if self.js { format!("({} ? {} : {})", c, x.1, y.1) } else { format!("(if {} {{ {} }} else {{ {} }})", c, x.1, y.1) }))),
+                (Some(x), Some(y)) if (x.0 == y.0 || matches!((x.0, y.0), (Ty::Thing(_), Ty::No) | (Ty::No, Ty::Thing(_)))) && x.0 != Ty::Unit => Ok(Some((if x.0 == Ty::No { y.0 } else { x.0 }, if self.js { format!("({} ? {} : {})", c, x.1, y.1) } else { format!("(if {} {{ {} }} else {{ {} }})", c, x.1, y.1) }))),
                 (Some(x), Some(y)) => Err(dg(self.ln, format!("This `if` gives {} one way and {} the other.", tname(x.0), tname(y.0)), "both sides need the same kind of value.").hl("if")),
                 (Some(x), None) | (None, Some(x)) => Ok(Some(x)),
                 _ => Ok(None),
@@ -4630,6 +5139,15 @@ impl C {
                     let k = self.num(one(&mut a))?;
                     (Ty::Num, format!("lw_math({}, {}, {})", k, self.num(one(&mut a))?, self.ln))
                 }
+                // clear names
+                "lw_empty" => {
+                    let v = one(&mut a);
+                    match v.0 {
+                        Ty::List(_) => (Ty::Unit, if self.js { format!("{}.length = 0", v.1) } else { format!("({}).borrow_mut().clear()", v.1) }),
+                        Ty::Dict(_) => (Ty::Unit, if self.js { format!("{}.clear()", v.1) } else { format!("dempty(&{})", v.1) }),
+                        t => return self.e(format!("`clear` empties a list or a dictionary, but this is {}.", tname(t)), "to empty some text, write it like: name = \"\""),
+                    }
+                }
                 "lw_code" => (Ty::Num, format!("lw_code({r}{})", self.txt(one(&mut a))?)),
                 "lw_char" => (Ty::Text, format!("lw_char({})", self.num(one(&mut a))?)),
                 "lw_bytes" => (Ty::List(E::Num), format!("lw_bytes({r}{})", self.txt(one(&mut a))?)),
@@ -4663,6 +5181,7 @@ impl C {
                     }
                     (Ty::Unit, "()".into())
                 }
+                _ if work::word(n).is_some() => work::code(self, n, a)?,
                 _ if game_word(n).is_some() => {
                     let (_, sig, out, how) = *game_word(n).unwrap();
                     let least = sig.chars().filter(|c| c.is_lowercase()).count();
@@ -4705,6 +5224,7 @@ impl C {
                 "sum" | "average" | "biggest" | "smallest" => {
                     let v = one(&mut a);
                     match v.0 {
+                        Ty::List(E::Num) if decimals_on() => (Ty::Num, format!("snap(l{}({r}{}, {}))", n, v.1, self.ln)),
                         Ty::List(E::Num) => (Ty::Num, format!("l{}({r}{}, {})", n, v.1, self.ln)),
                         Ty::List(E::Unknown) if n == "sum" => (Ty::Num, if self.js { "0".into() } else { "0.0_f64".into() }),
                         Ty::List(E::Unknown) => (Ty::Num, if self.js { format!("l{}([], {})", n, self.ln) } else { format!("l{}(&newlst(Vec::<f64>::new()), {})", n, self.ln) }),
@@ -4750,6 +5270,8 @@ impl C {
                         _ => v,
                     }
                 }
+                "open_database" => (Ty::Unit, if self.js { "".to_string() } else { format!("open_database(&{}, {})", self.txt(one(&mut a))?, self.ln) }),
+                "close_database" => (Ty::Unit, if self.js { "".to_string() } else { "close_database()".to_string() }),
                 "grid" => {
                     let w = self.num(one(&mut a))?;
                     let h = self.num(one(&mut a))?;
@@ -4837,9 +5359,38 @@ impl C {
                     })
                 }
                 "env" => (Ty::Text, format!("env_get({r}{})", self.txt(one(&mut a))?)),
+                "setting" if a.is_empty() || a.len() > 2 => return self.e("`setting` takes the setting's name, and what to use when there isn't one.", "like: setting(\"PORT\", \"8080\")"),
+                "setting" => {
+                    if a.len() == 1 {
+                        a.push((Ty::Text, if self.js { "\"\\u0001\"".into() } else { "String::from(\"\\u{1}\")".into() }));
+                    }
+                    let n = self.txt(one(&mut a))?;
+                    let d = self.txt(one(&mut a))?;
+                    (Ty::Text, format!("setting({r}{}, {r}{}, {})", n, d, self.ln))
+                }
+                "write_log" => {
+                    let k = self.txt(one(&mut a))?;
+                    let t = self.txt(one(&mut a))?;
+                    (Ty::Unit, format!("write_log({r}{}, {r}{})", k, t))
+                }
+                "log_to" => (Ty::Unit, format!("log_to({r}{}, {})", self.txt(one(&mut a))?, self.ln)),
                 "args" => (Ty::List(E::Text), "args_list()".into()),
                 "files" => (Ty::List(E::Text), format!("files_in({r}{}, {})", self.txt(one(&mut a))?, self.ln)),
                 "quit" => (Ty::Unit, if self.js { "quit()".into() } else { if self.keeping() { "{ keep(g); flush_out(); std::process::exit(0) }".into() } else { "{ flush_out(); std::process::exit(0) }".into() } }),
+                // fail("no order 7", "missing")     and later   if problem_kind() = "missing"
+                "fail" if a.len() == 2 => {
+                    let said = self.txt(one(&mut a))?;
+                    let kind = one(&mut a);
+                    let kind = if kind.0 == Ty::Num { if self.js { format!("String({})", kind.1) } else { format!("format!(\"{{}}\", {})", kind.1) } } else { self.txt(kind)? };
+                    // the same problem going on to whoever called this keeps the line where it happened
+                    let same = kind.contains("lw_kind") || kind.contains("problem_kind(");
+                    (Ty::Unit, format!("fail_as({}, {}, {})", said, kind, if same { 0 } else { self.ln }))
+                }
+                "problem_kind" => {
+                    let p = self.ex(&Expr::Var("problem".into())).ok().flatten().map(|p| p.1).ok_or_else(|| dg(self.ln, "Nothing has gone wrong yet here, so there's no kind of problem.", "use it after  if it fails").hl("problem_kind"))?;
+                    (Ty::Text, format!("problem_kind({r}{})", p))
+                }
+                "fail" if a.len() > 2 || a.is_empty() => return self.e("`fail` takes the words to show, and a kind if you like.", "like: fail(\"no order 7\", \"missing\")"),
                 "fail" => (Ty::Unit, format!("die({}, {}, {:?})", self.ln, self.txt(one(&mut a))?, "")),
                 "changed" => {
                     let v = self.txt(one(&mut a))?;
@@ -5019,7 +5570,17 @@ impl C {
                         return self.e("A dictionary needs pairs: a key, then its value.", "like: dictionary(\"Sam\", 16, \"Alex\", 15)");
                     }
                     let mut pairs = Vec::new();
+                    let mut kept: Vec<(Ty, String)> = Vec::new();
                     let mut e = E::Unknown;
+                    let mut rec: Option<Vec<String>> = args.iter().step_by(2).map(|k| match k {
+                        Expr::Str(s) if s.starts_with(|c: char| c.is_ascii_alphabetic()) && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') => Some(s.clone()),
+                        _ => None,
+                    }).collect();
+                    if let Some(r) = &rec {
+                        if (0..r.len()).any(|i| r[..i].iter().any(|x| x.eq_ignore_ascii_case(&r[i]))) {
+                            rec = None;
+                        }
+                    }
                     while !a.is_empty() {
                         let k = one(&mut a);
                         let v = one(&mut a);
@@ -5031,8 +5592,25 @@ impl C {
                         };
                         e = match merge_e(e, ve) {
                             Some(m) => m,
+                            // {name: "Sam", age: 16}  is one thing with parts of its own
+                            None if rec.is_some() => {
+                                let mut vals = std::mem::take(&mut kept);
+                                vals.push(v);
+                                while !a.is_empty() {
+                                    one(&mut a);
+                                    vals.push(one(&mut a));
+                                }
+                                if let Some(bad) = vals.iter().find(|v| to_elem(v.0).is_none()) {
+                                    let t = tname(bad.0);
+                                    return self.e(format!("A dictionary can hold numbers, text, true/false, things or lists, but not {}.", t), "put simple values in it.");
+                                }
+                                let kinds: Vec<Ty> = vals.iter().map(|v| v.0).collect();
+                                let i = self.mixed_kind(&kinds, rec.take())?;
+                                return self.make_thing(i, vals.into_iter().map(Some).collect());
+                            }
                             None => return self.e("A dictionary holds one kind of value, but this one mixes them.", "make the values all numbers, or all text."),
                         };
+                        kept.push(v.clone());
                         pairs.push((k.1, v.1));
                     }
                     let code = if self.js {
@@ -5065,6 +5643,7 @@ impl C {
                 "sort" | "reverse" => {
                     let v = one(&mut a);
                     match v.0 {
+                        Ty::Text if n == "reverse" => (Ty::Text, format!("treverse({r}{})", v.1)),
                         Ty::List(E::Thing(_)) if n == "sort" => return self.e("A list of things can't be sorted like this: Lakerek can't tell which thing comes first.", "say what to sort by, like:  sort players by item.score"),
                         Ty::List(E::Of(_)) if n == "sort" => return self.e("A list of lists can't be sorted like this: Lakerek can't tell which one comes first.", "say what to sort by, like:  sort rows by item[1]   or   sort words by length(item)"),
                         Ty::List(_) => (Ty::Unit, format!("l{}({r}{})", n, v.1)),
@@ -5074,6 +5653,11 @@ impl C {
                 "join" => {
                     let v = one(&mut a);
                     let sep = self.txt(one(&mut a))?;
+                    if let (Ty::Thing(i), true) = (v.0, self.is_row(v.0)) {
+                        let n = self.things[i as usize].1.len();
+                        let all: Vec<String> = (1..=n).map(|k| if self.js { format!("show1(r.f_{})", k) } else { format!("r.f_{}.show()", k) }).collect();
+                        return Ok(Some((Ty::Text, if self.js { format!("((r) => [{}].join({}))({})", all.join(", "), sep, v.1) } else { format!("{{ let o = {}; let r = o.get({}); let t = [{}].join(&*({})); t }}", v.1, self.ln, all.join(", "), sep) })));
+                    }
                     match v.0 {
                         Ty::List(_) => (Ty::Text, format!("ljoin({r}{}, {r}{})", v.1, sep)),
                         t => return self.e(format!("`join` sticks the things in a list together, but this is {}.", tname(t)), "like: join(names, \", \")"),
@@ -5083,6 +5667,8 @@ impl C {
                     let v = one(&mut a);
                     if let Ty::Dict(_) = v.0 {
                         (Ty::Num, format!("dlen(&{})", v.1))
+                    } else if let (Ty::Thing(i), true) = (v.0, self.is_row(v.0)) {
+                        (Ty::Num, format!("{}.0", self.things[i as usize].1.len()))
                     } else if let Ty::Thing(_) = v.0 {
                         return self.e("A thing doesn't have a length.", "use one of its parts, like: length(p.name)");
                     } else if v.0 == Ty::List(E::Unknown) && v.1.starts_with("newlst(") {
@@ -5106,11 +5692,25 @@ impl C {
                         };
                         e = match merge_e(e, ve) {
                             Some(m) => m,
-                            None => return self.e("A list holds one kind of thing, but this one mixes them.", "make them all numbers, or all text, like: list(\"Sam\", \"Alex\")"),
+                            None if ve == E::No || e == E::No => return Err(self.no_way(if e == E::No { v.0 } else { elem(e) })),
+                            // [invoice, subscription]  when both are payable
+                            None if self.faces.iter().any(|f| a.iter().all(|v| matches!(v.0, Ty::Thing(i) if f.0 == i as usize || f.1.contains(&(i as usize))))) => {
+                                let w = self.faces.iter().find(|f| a.iter().all(|v| matches!(v.0, Ty::Thing(i) if f.0 == i as usize || f.1.contains(&(i as usize))))).unwrap().0;
+                                a = a.into_iter().map(|v| self.as_face(Ty::Thing(w as _), v)).collect();
+                                e = E::Thing(w as _);
+                                break;
+                            }
+                            // ["Mug", 2, 350]  is a row: each place has its own kind, and row[1] is the text
+                            None if a.len() <= 24 && a.iter().all(|v| to_elem(v.0).is_some() && !matches!(v.0, Ty::No | Ty::Py)) => {
+                                let kinds: Vec<Ty> = a.iter().map(|v| v.0).collect();
+                                let i = self.row_kind(&kinds)?;
+                                return self.make_thing(i, a.into_iter().map(Some).collect());
+                            }
+                            None => return self.e("A list holds one kind of thing, but this one mixes them.", "make them all numbers, or all text. To keep a name and a number together, make a thing, like: thing item has name, price"),
                         };
                     }
                     let codes: Vec<String> = a.into_iter().map(|v| v.1).collect();
-                    (Ty::List(e), if codes.is_empty() { "newlst(Vec::new())".to_string() } else { format!("newlst(vec![{}])", codes.join(", ")) })
+                    (Ty::List(e), if self.js { format!("[{}]", codes.join(", ")) } else if codes.is_empty() { "newlst(Vec::new())".to_string() } else { format!("newlst(vec![{}])", codes.join(", ")) })
                 }
                 "pick" => {
                     let v = one(&mut a);
@@ -5257,7 +5857,8 @@ impl C {
         for (i, v) in vals.into_iter().enumerate() {
             match v {
                 None => known = false,
-                Some((t, c)) => {
+                Some(v) => {
+                    let (t, c) = match self.fp[n][i] { Some(w) if !self.faces.is_empty() => self.as_face(w, v), _ => v };
                     match self.fp[n][i] {
                         None => {
                             self.fp.get_mut(n).unwrap()[i] = Some(t);
@@ -5265,6 +5866,15 @@ impl C {
                                 self.params[i].1 = Some(t);
                             }
                             self.changed = true;
+                        }
+                        Some(pt) if merge(pt, t).is_none() && self.said.contains(n) && kinds::says_kind(n, &pnames[i]) => {
+                            let short = n.split('.').last().unwrap_or(n);
+                            return Err(dg(self.ln, format!("`{}` wants {} for `{}`, but here it gets {}.", short, self.kind_name(pt), pnames[i], self.kind_name(t)), match (pt, t) {
+                                (Ty::Num, Ty::Text) => "to turn text into a number, write:  number(...)".to_string(),
+                                (Ty::Text, _) => "to turn it into text, write:  text(...)".to_string(),
+                                (Ty::List(_), Ty::List(_)) if !self.faces.is_empty() => format!("make the list with its kind, like:  all as list of {} = []", self.kind_name(pt).trim_start_matches("a list of ")),
+                                _ => format!("give it {}.", self.kind_name(pt)),
+                            }).hl(short));
                         }
                         Some(pt) if merge(pt, t).is_none() => {
                             return Err(dg(
@@ -5285,13 +5895,16 @@ impl C {
                         }
                         _ => {}
                     }
+                    if t == Ty::No && self.fin && self.fp[n][i] == Some(Ty::No) {
+                        return Err(dg(self.ln, format!("`{}` is only ever given `nothing` for `{}`, so I can't tell what it's for.", n, pnames[i]), "give it a thing somewhere, or take that input out.").hl("nothing"));
+                    }
                     js_args.push(c.clone());
                     code.push_str(&format!("let a{} = {}; ", i, c));
                 }
             }
         }
         let call_args: Vec<String> = (0..pnames.len()).map(|i| format!(", a{}", i)).collect();
-        code.push_str(&format!("let _c = Cs::at({}); {}(g{}) }}", self.ln, self.fname(n), call_args.concat()));
+        code.push_str(&format!("let _c = Cs::at(g, {}); {}(g{}) }}", self.ln, self.fname(n), call_args.concat()));
         if self.js {
             code = if self.tasks { format!("({}{}({}))", JS_CALL, self.fname(n), js_args.join(", ")) } else { format!("($cs.push({}), $csPop({}{}({})))", self.ln, JS_CALL, self.fname(n), js_args.join(", ")) };
         }
@@ -5305,7 +5918,10 @@ impl C {
     fn field(&mut self, i: usize, oc: String, name: &str, called: bool) -> R<V> {
         let name = name.to_lowercase();
         let (tn, parts) = self.things[i].clone();
-        let Some(k) = parts.iter().position(|p| *p == name) else {
+        let Some(k) = parts.iter().position(|p| p.eq_ignore_ascii_case(&name)) else {
+            if self.is_rec(Ty::Thing(i as _)) {
+                return Err(dg(self.ln, format!("There's no `{}` in this dictionary. It has: {}", name, parts.join(", ")), format!("put it in from the start, like: {{{}: ..., {}: ...}}", parts[0], name)).hl(&name));
+            }
             if called {
                 return Err(dg(self.ln, format!("`{}` has no function called `{}`.", tn, name), format!("make one, like:  function {}.{} =", tn, name)).hl(&name));
             }
@@ -5318,8 +5934,8 @@ impl C {
         if called {
             return Err(dg(self.ln, format!("`{}` is a part of a thing, not a function.", name), format!("leave out the ( ), like: p.{}", name)).hl(&name));
         }
-        let _ = &tn;
-        let Some(t) = self.tf[i][k] else {
+        let name = parts[k].clone();
+        let Some(t) = self.tf[i][k].filter(|t| self.fin || *t != Ty::No) else {
             if self.fin {
                 return Err(dg(self.ln, format!("I couldn't work out what `{}` holds.", name), format!("make a {} somewhere, like: p = {}(...)", tn, tn)).hl(&name));
             }
@@ -5329,6 +5945,61 @@ impl C {
         Ok(Some((t, if self.js { format!("thf({}, {}).f_{}", oc, ln, rid(&name)) } else { format!("{{ let o = {}; let v = o.get({}).f_{}.clone(); v }}", oc, ln, rid(&name)) })))
     }
     // player("Sam", 100)  (making a new thing)
+    // the kind of thing that a row like  ["Mug", 2, 350]  is
+    fn row_kind(&mut self, kinds: &[Ty]) -> R<usize> {
+        self.mixed_kind(kinds, None)
+    }
+    fn mixed_kind(&mut self, kinds: &[Ty], keys: Option<Vec<String>>) -> R<usize> {
+        // one more of a kind that's already here, like the next line in a list of them
+        let start = keys.as_ref().map_or(format!("row__{}_", kinds.len()), |k| format!("rec__{}__", k.join("__")));
+        let mut n = 0;
+        for i in 0..self.things.len() {
+            if !self.things[i].0.starts_with(&start) || self.things[i].1.len() != kinds.len() {
+                continue;
+            }
+            n += 1;
+            let now: Option<Vec<Ty>> = self.tf[i].iter().zip(kinds).map(|(t, k)| t.map_or(Some(*k), |t| merge(t, *k))).collect();
+            if now.is_some() {
+                return Ok(i);
+            }
+        }
+        let name = format!("{}{}", start, n + 1);
+        if self.things.len() > 240 {
+            return self.e("That's too many kinds of lists that mix numbers and text.", "make a thing for them, like: thing item has name, price");
+        }
+        self.things.push((name, keys.unwrap_or_else(|| (1..=kinds.len()).map(|k| k.to_string()).collect())));
+        self.tf.push(kinds.iter().map(|k| Some(*k)).collect());
+        self.changed = true;
+        Ok(self.things.len() - 1)
+    }
+    fn is_row(&self, t: Ty) -> bool {
+        matches!(t, Ty::Thing(i) if self.things[i as usize].0.starts_with("row__"))
+    }
+    // is it a dictionary that mixes kinds, like  {name: "Sam", age: 16}
+    fn is_rec(&self, t: Ty) -> bool {
+        matches!(t, Ty::Thing(i) if self.things[i as usize].0.starts_with("rec__"))
+    }
+    // row[2]  as a part of the row
+    fn row_part(&self, t: Ty, o: &Expr, i: &Expr) -> R<Option<Expr>> {
+        let Ty::Thing(k) = t else { return Ok(None) };
+        if self.is_rec(t) {
+            let parts = &self.things[k as usize].1;
+            return match i {
+                Expr::Str(s) if parts.iter().any(|p| p.eq_ignore_ascii_case(s)) => Ok(Some(Expr::Dot(b(o.clone()), s.clone(), None))),
+                Expr::Str(s) => Err(dg(self.ln, format!("There's no `{}` in this dictionary. It has: {}", s, parts.join(", ")), format!("put it in from the start, like: {{{}: ..., {}: ...}}", parts[0], s)).hl(s)),
+                _ => Err(dg(self.ln, "This dictionary mixes numbers and text, so each key has its own kind and I need to know which one you mean.", format!("write the key, like: person[\"{}\"]", parts[0]))),
+            };
+        }
+        if !self.is_row(t) {
+            return Ok(None);
+        }
+        let n = self.things[k as usize].1.len();
+        match i {
+            Expr::Num(x) if x.fract() == 0.0 && *x >= 1.0 && *x <= n as f64 => Ok(Some(Expr::Dot(b(o.clone()), format!("{}", x), None))),
+            Expr::Num(x) => Err(dg(self.ln, format!("This list has {} things in it, so there's no number {}.", n, x), "check the number.")),
+            _ => Err(dg(self.ln, "This list mixes numbers and text, so each place has its own kind and I need to know which one you mean.", "write its number, like: row[2]   or give the places names: loop name, price in rows")),
+        }
+    }
     fn make_thing(&mut self, ti: usize, vals: Vec<V>) -> R<V> {
         let (tn, parts) = self.things[ti].clone();
         let mut codes = Vec::new();
@@ -5338,6 +6009,9 @@ impl C {
                 known = false;
                 continue;
             };
+            if t == Ty::No && self.fin && matches!(self.tf[ti][k], None | Some(Ty::No)) {
+                return Err(dg(self.ln, format!("The part `{}` of a {} is only ever `nothing`, so I can't tell what goes in it.", parts[k], tn), format!("put a thing in it somewhere, like: p.{} = {}(...)", parts[k], tn)).hl("nothing"));
+            }
             let code = match self.tf[ti][k] {
                 None => {
                     self.tf[ti][k] = Some(t);
@@ -5360,7 +6034,7 @@ impl C {
         if !known {
             return Ok(None);
         }
-        let code = if self.js { format!("({{ $t: {:?}, {} }})", tn, codes.join(", ")) } else { format!("mkth(T{} {{ {} }})", ti, codes.join(", ")) };
+        let code = if self.js { format!("({{ $t: {:?}, {} }})", plain(&tn), codes.join(", ")) } else { format!("mkth(T{} {{ {} }})", ti, codes.join(", ")) };
         Ok(Some((Ty::Thing(ti as u8), code)))
     }
 
@@ -5396,7 +6070,7 @@ impl C {
             "sealed" => (Ty::Bool, format!("signed_ok({}, {}, {}, {})", self.txt(a.remove(0))?, self.txt(a.remove(0))?, self.txt(a.remove(0))?, self.ln)),
             "round" => (Ty::Num, format!("rround({})", self.num(a.remove(0))?)),
             "sqrt" | "abs" | "floor" => (Ty::Num, format!("Math.{}({})", n, self.num(a.remove(0))?)),
-            "sin" | "cos" => (Ty::Num, format!("Math.{}(({}) * Math.PI / 180)", n, self.num(a.remove(0))?)),
+            "sin" | "cos" => (Ty::Num, format!("Math.{}(({}) * (Math.PI / 180))", n, self.num(a.remove(0))?)),
             "length" => {
                 if matches!(a[0].0, Ty::Thing(_)) {
                     return Ok(None);
@@ -5454,7 +6128,7 @@ impl C {
     // read_things(cake, text): JSON text as a list of your own things
     fn read_things(&mut self, n: &str, a: &[Expr]) -> R<V> {
         let Expr::Str(tn) = &a[0] else { unreachable!() };
-        let Some(i) = self.things.iter().position(|t| t.0 == *tn) else {
+        let Some(i) = self.things.iter().position(|t| t.0 == *tn).or_else(|| self.things.iter().position(|t| plain(&t.0) == plain(tn))) else {
             return Err(dg(self.ln, format!("`{}` is a function, and `{}` needs one of your things.", tn, n), format!("make a thing first, like:  thing cake has name, price   and then:  {}(cake, ...)", n)).hl(tn));
         };
         for (k, p) in self.things[i].1.clone().iter().enumerate() {
@@ -5476,7 +6150,18 @@ impl C {
                 return Err(dg(self.ln, format!("`{}` holds a Python value, and that can't be read from text.", p), "use numbers, text, lists, dictionaries or your own things.").hl(tn));
             }
         }
-        let v = self.ex(&a[1])?;
+        let v = if n == "db_read" {
+            let (sql, args) = match a.get(1) {
+                Some(_) => match self.db_sql(n, &a[1..])? { Some(x) => x, None => return Ok(None) },
+                None => (if self.js { "\"\"".to_string() } else { "String::new()".into() }, "vec![]".to_string()),
+            };
+            if self.tf[i].iter().any(|t| t.is_none()) {
+                return Ok(None);
+            }
+            Some((Ty::Text, if self.js { format!("dbRows({:?}, {}, {}, [{}], {})", plain(&tn), self.db_parts(i), sql, args, self.ln) } else { format!("{{ db_table({:?}, &{}, {}); db_rows(&db_select({:?}, &{}), {}, {}) }}", plain(&tn), self.db_parts(i), self.ln, plain(&tn), sql, args, self.ln) }))
+        } else {
+            self.ex(&a[1])?
+        };
         let Some(v) = self.need(v)? else { return Ok(None) };
         if v.0 != Ty::Text {
             return Err(dg(self.ln, format!("`{}` reads text, but this is {}.", n, tname(v.0)), format!("like: {}({}, load(\"file.txt\"))", n, tn)).hl(n));
@@ -5490,6 +6175,102 @@ impl C {
         };
         let t = if many { Ty::List(E::Thing(i as u8)) } else { Ty::Thing(i as u8) };
         Ok(Some((t, if self.js { format!("$readAs({}, {}, {:?}, {})", v.1, cloud::kind_of(t), tn, self.ln) } else { format!("read_as::<{}>(&{}, {}, {:?}, {})", rty(t), v.1, if many { "J::Arr(vec![])" } else { "J::Obj(vec![])" }, tn, self.ln) })))
+    }
+    // the columns of a thing's table
+    fn db_parts(&self, i: usize) -> String {
+        let all: Vec<String> = self.things[i].1.iter().zip(&self.tf[i]).map(|(p, t)| { let k = if matches!(t, Some(Ty::Num | Ty::Bool)) { "REAL" } else { "TEXT" }; if self.js { format!("[{:?}, {:?}]", plain(p), k) } else { format!("({:?}, {:?})", plain(p), k) } }).collect();
+        format!("[{}]", all.join(", "))
+    }
+    // the SQL, and the values for each  ?
+    fn db_sql(&mut self, n: &str, a: &[Expr]) -> R<Option<(String, String)>> {
+        fn joined(e: &Expr) -> bool {
+            matches!(e, Expr::Bin("+", l, r) if joined(l) || joined(r) || !matches!(**l, Expr::Str(_)) || !matches!(**r, Expr::Str(_)))
+        }
+        if joined(&a[0]) {
+            return Err(dg(self.ln, "This puts a value inside the SQL, so a stranger's text could change what the database does.", format!("write ? in its place and give the value after it, like: {}(\"... where name = ?\", name)", n)));
+        }
+        let v = self.ex(&a[0])?;
+        let Some(sql) = self.need(v)? else { return Ok(None) };
+        if sql.0 != Ty::Text {
+            return self.e(format!("`{}` needs its SQL as text, but this is {}.", n, tname(sql.0)), example(n));
+        }
+        let mut all = Vec::new();
+        for x in &a[1..] {
+            let v = self.ex(x)?;
+            let Some(v) = self.need(v)? else { return Ok(None) };
+            all.push(match (v.0, self.js) {
+                (Ty::Num | Ty::Text, true) => v.1,
+                (Ty::Bool, true) => format!("+{}", v.1),
+                (Ty::Num, _) => format!("DbArg::N({})", v.1),
+                (Ty::Bool, _) => format!("DbArg::N({} as i32 as f64)", v.1),
+                (Ty::Text, _) => format!("DbArg::T(({}).to_string())", v.1),
+                (t, _) => return self.e(format!("A database can't be given {} here.", tname(t)), "give it numbers, text or yes/no. To save a whole thing, use  db_add"),
+            });
+        }
+        let args = all.join(", ");
+        Ok(Some((sql.1, if self.js { args } else { format!("vec![{}]", args) })))
+    }
+    fn database(&mut self, n: &str, a: &[Expr]) -> R<V> {
+        let ln = self.ln;
+        match n {
+            "db_read" => match a.first() {
+                Some(Expr::Str(_)) => self.read_things(n, a),
+                _ => self.e("`db_read` needs one of your things first, so it knows what the rows are.", "like: big = db_read(order, \"where total > ?\", 100)"),
+            },
+            "db_begin" | "db_keep" | "db_undo" => {
+                if self.js {
+                    return Err(dg(ln, "`all or nothing` only works in a program on a computer so far, not online.", "make it an exe:  lakerek build file.lak"));
+                }
+                Ok(Some((Ty::Unit, format!("{}({})", n, ln))))
+            }
+            "db_run" | "db_number" | "db_text" => {
+                if a.is_empty() {
+                    return self.e(format!("`{}` needs some SQL.", n), format!("like: {}", example(n)));
+                }
+                let Some((sql, args)) = self.db_sql(n, a)? else { return Ok(None) };
+                let t = if n == "db_text" { Ty::Text } else { Ty::Num };
+                let f = if self.js { match n { "db_run" => "dbRun", "db_number" => "dbNumber", _ => "dbText" } } else { n };
+                Ok(Some((t, if self.js { format!("{}({}, [{}], {})", f, sql, args, ln) } else { format!("{}(&{}, {}, {})", f, sql, args, ln) })))
+            }
+            _ => {
+                if a.len() != 1 {
+                    return self.e(format!("`{}` takes one thing.", n), format!("like: {}", example(n)));
+                }
+                let v = self.ex(&a[0])?;
+                let Some(v) = self.need(v)? else { return Ok(None) };
+                let Ty::Thing(i) = v.0 else {
+                    return self.e(format!("`{}` works with one of your things, but this is {}.", n, tname(v.0)), format!("like: {}", example(n)));
+                };
+                let i = i as usize;
+                let tn = plain(&self.things[i].0).to_string();
+                if self.is_row(v.0) || self.is_rec(v.0) || self.things[i].1[0].starts_with("as_") {
+                    return self.e("A database keeps things that you made with `thing`.", "like: thing order has id as number, name as text");
+                }
+                let id = self.things[i].1.iter().zip(&self.tf[i]).any(|(p, t)| plain(p) == "id" && *t == Some(Ty::Num));
+                if n != "db_add" && !id && self.fin {
+                    return self.e(format!("`{}` finds a {} by its `id`, and this thing has none.", n, tn), format!("add it to its line:  thing {} has id or 0, ...", tn));
+                }
+                if self.tf[i].iter().any(|t| t.is_none()) || !id && n != "db_add" {
+                    return Ok(None);
+                }
+                let parts = self.db_parts(i);
+                let unit = if n == "db_add" { Ty::Num } else { Ty::Unit };
+                Ok(Some((unit, if self.js {
+                    match n {
+                        "db_add" => format!("dbAdd({:?}, {}, {}, {}, {})", tn, parts, v.1, id, ln),
+                        "db_change" => format!("dbChange({:?}, {}, {}, {})", tn, parts, v.1, ln),
+                        _ => format!("dbRemove({:?}, {}, {}, {})", tn, parts, v.1, ln),
+                    }
+                } else {
+                    let get = format!("let x = {}; db_table({:?}, &{}, {ln});", v.1, tn, parts);
+                    match n {
+                        "db_add" => format!("{{ {get} let json = x.get({ln}).js(); let id = db_add({:?}, &json, {ln}); {} id }}", tn, if id { format!("x.get_mut({ln}).f_id = id;") } else { String::new() }),
+                        "db_change" => format!("{{ {get} let json = x.get({ln}).js(); db_change({:?}, &json, {ln}); }}", tn),
+                        _ => format!("{{ {get} let id = x.get({ln}).f_id; db_remove({:?}, id, {ln}); }}", tn),
+                    }
+                })))
+            }
+        }
     }
     fn together(&mut self, a: &[Expr]) -> R<V> {
         let (Some(Expr::Str(f)), Some(list)) = (a.first().cloned(), a.get(1)) else { unreachable!() };
@@ -5606,16 +6387,43 @@ impl C {
     fn locals_code(&self) -> String {
         if self.js {
             let v: Vec<String> = self.params.iter().filter(|p| p.1.is_some()).map(|(n, _)| format!("[{:?}, show1(l_{})]", n, rid(n))).collect();
+            // and the names of the loops we're in
+            let mut v = v;
+            if self.watch {
+                for (n, k, e) in &self.names {
+                    v.push(format!("[{:?}, show1({}{k})]", n, if e.is_some() { "it" } else if self.spans.contains(k) { "v" } else { "c" }));
+                }
+            }
             return format!("[{}]", v.join(", "));
         }
-        let v: Vec<String> = self.params.iter().filter_map(|(n, t)| t.and_then(|t| self.vshow(t, &format!("l_{}", rid(n)))).map(|c| format!("({:?}, {})", n, c))).collect();
+        let mut v: Vec<String> = self.params.iter().filter_map(|(n, t)| t.and_then(|t| self.vshow(t, &format!("l_{}", rid(n)))).map(|c| format!("({:?}, {})", n, c))).collect();
+        // and the names of the loops we're in, for the debugger
+        if self.debug {
+            let count = |k: usize| format!("{}{}", if self.spans.contains(&k) { "v" } else { "c" }, k);
+            let mut loops: Vec<(String, Ty, String)> = self.names.iter().map(|(n, k, e)| (n.clone(), e.map_or(Ty::Num, elem), if e.is_some() { format!("it{}", k) } else { count(*k) })).collect();
+            if let Some(&(k, e)) = self.items.last().filter(|x| !self.names.iter().any(|n| n.1 == x.0)) {
+                loops.push(("item".into(), elem(e), format!("it{}", k)));
+            }
+            if self.counted > 0 {
+                loops.push(("count".into(), Ty::Num, format!("c{}", self.counted)));
+            }
+            loops.retain(|(n, _, _)| n != "count" && n != "item" || !self.assigned.contains(n));
+            v.extend(loops.iter().filter_map(|(n, t, c)| self.vshow(*t, c).map(|c| format!("({:?}, {})", n, c))));
+        }
         format!("&|| vec![{}]", v.join(", "))
     }
 
     fn block(&mut self, b: &[St]) -> R<String> {
         let mut s = String::new();
-        for st in b {
+        let from = std::mem::take(&mut self.if_line);
+        for (i, st) in b.iter().enumerate() {
             self.ln = st.line;
+            if self.watch && !matches!(st.s, S::Name(_)) && !(i == 0 && st.line == from) && st.line <= LIB.with(|l| l.borrow().from) && (i == 0 || b[i - 1].line != st.line) {
+                s.push_str(&format!("$see({}, g, {});\n", st.line, self.locals_code()));
+            }
+            if !self.js && trust::COVER.load(std::sync::atomic::Ordering::Relaxed) && st.line <= LIB.with(|l| l.borrow().from) && !matches!(st.s, S::Name(_)) && !self.cur.as_deref().map_or(true, |f| f.starts_with("lak_test_")) {
+                s.push_str(&trust::mark(st.line));
+            }
             if self.debug && st.line <= LIB.with(|l| l.borrow().from) {
                 s.push_str(&format!("dbg_line({}, g, {});\n", st.line, self.locals_code()));
             }
@@ -5756,20 +6564,30 @@ impl C {
                                 }
                             }
                         }
-                        heads = format!("[{}]", parts.iter().map(|p| format!("[{:?}, {:?}]", p, rid(p))).collect::<Vec<_>>().join(", "));
+                        heads = if tn.starts_with("row__") { "null".into() } else { format!("[{}]", parts.iter().map(|p| format!("[{:?}, {:?}]", p, rid(p))).collect::<Vec<_>>().join(", ")) };
                     }
                     Ty::List(_) | Ty::Dict(_) => {}
                     t => return self.e(format!("`table` shows a list, but this is {}.", tname(t)), "like: table orders   or   table orders \"name price\""),
                 }
                 props.push(format!("rows: {}, heads: {}, pick: {}", v.1, heads, if vals.is_empty() { "\"\"".into() } else { self.txt(vals.remove(0))? }));
             }
-            "chart" => {
+            "tracker" => {
+                let v = vals.remove(0);
+                if !matches!(v.0, Ty::List(E::Text | E::Unknown)) {
+                    return self.e(format!("`tracker` needs a list of steps, but this is {}.", tname(v.0)), "like: tracker [\"Ordered\", \"Printing\", \"Delivered\"] 2");
+                }
+                props.push(format!("steps: {}, now: {}", v.1, self.num(vals.remove(0))?));
+            }
+            "every" => props.push(format!("secs: {}", self.num(vals.remove(0))?)),
+            "qr_code" => props.push(format!("rows: {}", vals.remove(0).1)),
+            "before_after" => props.push(format!("one: {}, two: {}", self.txt(vals.remove(0))?, self.txt(vals.remove(0))?)),
+            "chart" | "pie_chart" | "line_chart" => {
                 let v = vals.remove(0);
                 let (names, nums) = match v.0 {
                     Ty::List(E::Num) => ("null".to_string(), v.1),
                     Ty::List(E::Unknown) | Ty::Dict(E::Unknown) => ("null".to_string(), "[]".to_string()),
                     Ty::Dict(E::Num) => (format!("[...{}.keys()]", v.1), format!("[...{}.values()]", v.1)),
-                    t => return self.e(format!("`chart` draws a list of numbers, but this is {}.", tname(t)), "like: chart [3, 7, 5] [\"Mon\", \"Tue\", \"Wed\"]"),
+                    t => return self.e(format!("`{}` draws a list of numbers, but this is {}.", kind, tname(t)), format!("like: {} [3, 7, 5] [\"Mon\", \"Tue\", \"Wed\"]", kind)),
                 };
                 let names = if matches!(vals.first(), Some((Ty::List(_), _))) { vals.remove(0).1 } else { names };
                 props.push(format!("names: {}, nums: {}", names, nums));
@@ -5953,12 +6771,12 @@ impl C {
             "head" => format!("$head({});", words),
             "style" => String::new(),
             "tagline" if inner.is_empty() => format!("$ui(\"tag\", {{ {} }});", props.join(", ")),
-            "button" | "tagline" | "on" => {
+            "button" | "tagline" | "on" | "every" => {
                 let (inner, own, now) = self.keep(inner, body);
                 let run = format!("(({own}) => async () => {{\n{}}})({now})", inner);
                 match kind {
                     "on" => format!("$on({}, {}, {});", words, run, ln),
-                    k => format!("$ui({:?}, {{ {}, run: {} }});", if k == "button" { k } else { "tag" }, props.join(", "), run),
+                    k => format!("$ui({:?}, {{ {}, run: {} }});", if k == "button" || k == "every" { k } else { "tag" }, props.join(", "), run),
                 }
             }
             "popup" => format!("$open(\"popup\", {{ {} }});\nif ($popTop()) {{\n{}}}\n$close();", props.join(", "), inner),
@@ -5973,6 +6791,14 @@ impl C {
         }
         if v.0 == Ty::Unit {
             return Err(dg(self.ln, format!("This doesn't give back a value, so it can't be put in `{}`.", n), "only functions that use  return  give back a value.").hl(n));
+        }
+        let has = self.params.iter().find(|p| p.0 == n).map_or(self.vars.get(n).copied(), |p| p.1);
+        let only = |t: Ty| { let mut t = t; loop { match t { Ty::List(e) | Ty::Dict(e) if e != E::Unknown => t = elem(e), t => break t == Ty::No } } };
+        if self.fin && only(v.0) && has.map_or(true, only) {
+            if v.0 != Ty::No {
+                return Err(dg(self.ln, format!("`{}` only ever holds `nothing`, so I can't tell what it's for.", n), "put a thing in it somewhere, or use another empty value, like \"\" or 0.").hl("nothing"));
+            }
+            return Err(dg(self.ln, format!("`{}` never holds a thing, only `nothing`, so I can't tell what it's for.", n), format!("put a thing in it somewhere, like: {} = player(\"Sam\", 100)", n)).hl(n));
         }
         if let Some(i) = self.params.iter().position(|p| p.0 == n) {
             let c = match self.params[i].1 {
@@ -6060,6 +6886,7 @@ impl C {
                 if !add && le == E::Unknown {
                     return Ok(String::new());
                 }
+                let v = self.as_face(elem(le), v);
                 self.into_place(place, t, &v, e)?;
                 Ok(if add && self.js { format!("({}).push({});", lc, v.1) } else if add { format!("lpush({}{}, {});", self.r(), lc, v.1) } else { format!("lremove({r}{}, {r}{});", lc, v.1, r = self.r()) })
             }
@@ -6089,13 +6916,18 @@ impl C {
                 let ov = self.ex(o)?;
                 let (Some(iv), Some((t, oc))) = (self.need(iv)?, self.need(ov)?) else { return Ok(String::new()) };
                 let name = place_name(o);
+                if let Some(p) = self.row_part(t, o, i)? {
+                    return self.put(&p, v, from);
+                }
                 match t {
-                    Ty::Dict(_) => {
+                    Ty::Dict(e) => {
                         let k = self.txt(iv)?;
+                        let v = self.as_face(elem(e), v);
                         self.into_place(o, t, &v, from)?;
                         Ok(format!("dset({}{}, {}, {});", self.r(), oc, k, v.1))
                     }
-                    Ty::List(_) => {
+                    Ty::List(e) => {
+                        let v = self.as_face(elem(e), v);
                         self.into_place(o, t, &v, from)?;
                         let iv = self.num(iv)?;
                         if self.js && twice_ok(&oc) && twice_ok(&iv) {
@@ -6109,6 +6941,9 @@ impl C {
             Expr::Dot(o, f, _) => {
                 let ov = self.ex(o)?;
                 let Some((t, oc)) = self.need(ov)? else { return Ok(String::new()) };
+                if matches!(t, Ty::Dict(_)) {
+                    return self.put(&Expr::Index(o.clone(), b(Expr::Str(f.clone()))), v, from);
+                }
                 let name = place_name(o);
                 let first = name.split(['[', '.']).next().unwrap_or("").to_string();
                 let i = match t {
@@ -6121,9 +6956,13 @@ impl C {
                 if sum {
                     self.sums.insert(format!("{}.f_{}", tn, rid(&f)));
                 }
-                let Some(k) = parts.iter().position(|p| *p == f) else {
+                let Some(k) = parts.iter().position(|p| p.eq_ignore_ascii_case(&f)) else {
+                    if self.is_rec(t) {
+                        return Err(dg(ln, format!("There's no `{}` in this dictionary. It has: {}", f, parts.join(", ")), format!("put it in from the start, like: {{{}: ..., {}: ...}}", parts[0], f)).hl(&f));
+                    }
                     return Err(dg(ln, format!("`{}` has no part called `{}`. Its parts are: {}", tn, f, parts.join(", ")), format!("add it to the line  thing {} has ...", tn)).hl(&f));
                 };
+                let f = parts[k].clone();
                 let got = v.0;
                 let code = match self.tf[i][k] {
                     None => {
@@ -6251,7 +7090,7 @@ impl C {
                     Some((Ty::Unit, c)) => Ok(format!("{};", c)),
                     Some((Ty::Py, c)) if matches!(e, Expr::Dot(..)) => Ok(if self.js { format!("{};", c) } else { format!("let _ = {};", c) }),
                     // these do something even if nobody reads the answer
-                    Some((_, c)) if matches!(e, Expr::Call(n, _) if ["send", "request", "command", "fetch", "take"].contains(&n.as_str()) && !self.fr.contains_key(n)) => Ok(if self.js { format!("{};", c) } else { format!("let _ = {};", c) }),
+                    Some((_, c)) if matches!(e, Expr::Call(n, _) if ["send", "request", "command", "fetch", "take", "db_add", "db_run", "visit"].contains(&n.as_str()) && !self.fr.contains_key(n)) => Ok(if self.js { format!("{};", c) } else { format!("let _ = {};", c) }),
                     // your own function, that also prints or changes something
                     Some((_, c)) if match e {
                         Expr::Call(n, _) => self.acts.contains(n),
@@ -6274,6 +7113,7 @@ impl C {
                         Some(v) => Some(self.cond(v, "if")?),
                         None => None,
                     };
+                    self.if_line = *ln;
                     let bc = self.block(body)?;
                     if let Some(cc) = cc {
                         let cc = if self.js { format!("({})", cc) } else { cc };
@@ -6281,6 +7121,7 @@ impl C {
                     }
                 }
                 if let Some(e) = els {
+                    self.if_line = arms.last().map_or(0, |a| a.0);
                     let ec = self.block(e)?;
                     s.push_str(&format!(" else {{\n{}}}", ec));
                 }
@@ -6338,7 +7179,7 @@ impl C {
                     Ok(if self.js {
                         format!("{{ const a{k} = {from}, z{k} = {to}, s{k} = {by}, n{k} = span(a{k}, z{k}, s{k}, {down}, {ln}); for (let c{k} = 1; c{k} <= n{k}; c{k}++) {{ const v{k} = span_at(a{k}, c{k}, s{k}, {down}); {JS_TICK}\n{bc}}} }}")
                     } else {
-                        format!("{{ let a{k} = {from}; let z{k} = {to}; let s{k} = {by}; for i{k} in 1..=span(a{k}, z{k}, s{k}, {down}, {ln}) {{ let c{k} = i{k} as f64; let v{k} = span_at(a{k}, c{k}, s{k}, {down});\n{bc}}} }}")
+                        format!("{{ let a{k} = {from}; let z{k} = {to}; let s{k} = {by}; for i{k} in 1..span(a{k}, z{k}, s{k}, {down}, {ln}) + 1 {{ let c{k} = i{k} as f64; let v{k} = span_at(a{k}, c{k}, s{k}, {down});\n{bc}}} }}")
                     })
                 }
                 Some(c) => {
@@ -6411,7 +7252,7 @@ impl C {
                     let bc = bc?.replace(SKIP, "");
                     Ok(match n {
                         Some(n) if self.js => format!("{{ const n{k} = Math.trunc({n}); for (let c{k} = 1; c{k} <= n{k}; c{k}++) {{ {JS_TICK}\n{bc}}} }}"),
-                        Some(n) => format!("for i{k} in 1..=(({n}) as i64) {{ let c{k} = i{k} as f64;\n{bc}}}"),
+                        Some(n) => format!("for i{k} in 1..upto({n}) {{ let c{k} = i{k} as f64;\n{bc}}}"),
                         None => String::new(),
                     })
                 }
@@ -6486,7 +7327,7 @@ impl C {
                             let sh = |t: Ty, c: String| if t == Ty::Text { format!("JSON.stringify({})", c) } else { format!("show1({})", c) };
                             format!("\"got \" + {} + \", expected \" + {}", sh(lt, lc), sh(rt, rc))
                         } else {
-                            let sh = |t: Ty, c: &str| if t == Ty::List(E::Unknown) { Some("\"[]\"".to_string()) } else { self.vshow(t, c) };
+                            let sh = |t: Ty, c: &str| if t == Ty::List(E::Unknown) { Some("\"[]\"".to_string()) } else if t == Ty::No { Some("\"nothing\"".to_string()) } else { self.vshow(t, c) };
                             match (sh(lt, &lc), sh(rt, &rc)) {
                                 (Some(a), Some(b)) => format!("format!(\"got {{}}, expected {{}}\", {}, {})", a, b),
                                 _ => msg,
@@ -6568,6 +7409,11 @@ impl C {
                         if t == Ty::Unit {
                             return self.unit_err();
                         }
+                        let (t, c) = match self.fr[&f] { Some(w) if !self.faces.is_empty() => self.as_face(w, (t, c)), _ => (t, c) };
+                        // def hello(): ... return None
+                        if t == Ty::No && self.fin && self.fr[&f] == Some(Ty::No) {
+                            return Err(dg(self.ln, format!("`{}` only ever gives back `nothing`, so it doesn't need to say so.", f), "leave the word out.").hl("nothing").swap(""));
+                        }
                         match self.fr[&f] {
                             None => {
                                 self.fr.insert(f, Some(t));
@@ -6582,6 +7428,12 @@ impl C {
                                 self.settle(e, t, m)?;
                             }
                             Some(rt) => {
+                                if t == Ty::No {
+                                    return Err(self.no_way(rt));
+                                }
+                                if self.said.contains(&f) {
+                                    return Err(dg(self.ln, format!("This function says it gives {}, but here it gives back {}.", self.kind_name(rt), self.kind_name(t)), format!("give back {} here, or change what it says after `gives`.", self.kind_name(rt))).hl("return"));
+                                }
                                 return Err(dg(self.ln, format!("This function gives back {} somewhere else, but {} here.", tname(rt), tname(t)), format!("give back {} here too.", tname(rt))).hl("return"))
                             }
                         }
@@ -6881,7 +7733,7 @@ fn round_names(b: &[St]) -> Vec<String> {
                 out.extend(els.iter().flat_map(|e| round_names(e)));
             }
             S::Loop(_, b) => out.extend(round_names(b)),
-            S::Ui(u, b) if !matches!(u.kind, "on" | "button" | "tagline") => out.extend(round_names(b)),
+            S::Ui(u, b) if !matches!(u.kind, "on" | "button" | "tagline" | "every") => out.extend(round_names(b)),
             S::Try(a, c) => {
                 out.extend(round_names(a));
                 out.extend(round_names(c));
@@ -6923,10 +7775,216 @@ fn jdefault(t: Ty) -> &'static str {
         Ty::Py => "null",
         Ty::List(_) => "[]",
         Ty::Dict(_) => "new Map()",
-        Ty::Thing(_) => "null",
+        Ty::Thing(_) | Ty::No => "null",
     }
 }
 
+// text = "hello"   number = 5   line = "a,b"    A variable can have the name of a built-in word that takes inputs.
+// The word itself is the one with a ( after it, or with its input:   text(5)   round 2.7
+fn own_names(lines: &mut [(usize, Vec<Tok>)]) {
+    own_things(lines);
+    own_vars(lines);
+}
+// thing item has name, price     thing line has what, qty       A thing can have the name of a built-in word too:
+// from then on  item("Mug", 350)  makes one, and  item  on its own is still the loop's
+fn own_things(lines: &mut [(usize, Vec<Tok>)]) {
+    let made: HashSet<String> = lines.iter().filter(|(_, t)| t.len() > 2 && t[0].id() == Some("thing")).filter_map(|(_, t)| t[1].id().map(|n| n.to_lowercase()))
+        .filter(|n| matches!(n.as_str(), "item" | "count") || one_builtin(n).is_some() && !soft_word(n) && !KEYWORDS.contains(&n.as_str()) && !matches!(n.as_str(), "print" | "ask" | "text" | "number" | "list" | "dictionary" | "quit" | "wait")).collect();
+    if made.is_empty() {
+        return;
+    }
+    let name = |n: &str| made.contains(&n.to_lowercase()).then(|| format!("{}{}1b", n.to_lowercase(), MARK));
+    for (_, t) in lines.iter_mut() {
+        let head = match t.first().and_then(|x| x.id()) { Some("thing") => true, Some("function") => t.get(2).map_or(false, |x| x.is(".")), _ => false };
+        if head {
+            if let Some(n) = t.get(1).and_then(|x| x.id()).and_then(name) {
+                t[1] = Tok::Id(n);
+            }
+        }
+        // when post "/items" item new
+        if t.first().and_then(|x| x.id()) == Some("when") {
+            for k in 3..t.len().saturating_sub(1) {
+                if let (Some(n), Some(_)) = (t[k].id().and_then(name), t[k + 1].id()) {
+                    t[k] = Tok::Id(n);
+                }
+            }
+        }
+        swap_words(t, &mut |n, open| if open { name(n) } else { None });
+    }
+}
+fn own_vars(lines: &mut [(usize, Vec<Tok>)]) {
+    let can = |n: &str| one_builtin(n).is_some() && !soft_word(n) && !KEYWORDS.contains(&n) && !COLOURS.contains(&n) && !matches!(n, "print" | "ask" | "wait" | "quit" | "only" | "each" | "every" | "some" | "show" | "result" | "problem");
+    let mut own: HashSet<String> = HashSet::new();
+    for (_, t) in lines.iter() {
+        let w = |k: usize| t.get(k).and_then(|x| x.id());
+        let mut add = |x: &Tok| if let Some(n) = x.id().map(|n| n.to_lowercase()).filter(|n| can(n)) {
+            own.insert(n);
+        };
+        match w(0) {
+            Some("input" | "checkbox" | "slider" | "choose" | "tabs" | "robot_check" | "field" | "textbox" | "date" | "photo" | "popup" | "rate") if page_on() && t.len() > 1 && !t[1].is("=") => add(&t[1]),
+            Some("function") => {
+                let from = if t.get(2).map_or(false, |x| x.is(".")) { 4 } else { 2 };
+                t.iter().skip(from).take_while(|x| !x.is("=")).for_each(add);
+            }
+            Some("thing" | "if" | "else" | "test" | "when" | "print" | "import") => {}
+            Some("fixed" | "live" | "saved") if t.get(2).map_or(false, |x| x.is("=")) => add(&t[1]),
+            Some("loop") => t.iter().skip(1).take_while(|x| !matches!(x.id(), Some("in" | "from"))).filter(|_| t.iter().any(|x| matches!(x.id(), Some("in" | "from")))).for_each(add),
+            _ if t.get(1).map_or(false, |x| x.is("=")) => add(&t[0]),
+            // first, last = split(name, " ")
+            _ => if let Some(e) = t.iter().position(|x| x.is("=")) {
+                if e % 2 == 1 && t[..e].iter().enumerate().all(|(i, x)| if i % 2 == 1 { x.is(",") } else { x.id().is_some() }) {
+                    t[..e].iter().step_by(2).for_each(add);
+                }
+            },
+        }
+    }
+    if own.is_empty() {
+        return;
+    }
+    let joins = |w: &str| KEYWORDS.contains(&w) && !matches!(w, "yes" | "no" | "true" | "false" | "not") || matches!(w, "to" | "from" | "in" | "by" | "then" | "between" | "starts" | "ends" | "contains" | "where" | "of" | "unless" | "until");
+    for (_, t) in lines.iter_mut() {
+        if t.first().and_then(|x| x.id()) == Some("thing") {
+            continue;
+        }
+        for i in 0..t.len() {
+            let after = i > 0 && t[i - 1].is(".");
+            let called = match t.get(i + 1) {
+                Some(Tok::Id(w)) => !joins(w),
+                Some(Tok::Num(_) | Tok::Str(_) | Tok::Tpl(_)) => true,
+                Some(x) => x.is("("),
+                None => false,
+            };
+            match &mut t[i] {
+                Tok::Id(n) if !after && !called && own.contains(&n.to_lowercase()) => *n = format!("{}{}0b", n.to_lowercase(), MARK),
+                x @ Tok::Tpl(_) => swap_words(std::slice::from_mut(x), &mut |n, open| (!open && own.contains(n)).then(|| format!("{}{}0b", n, MARK))),
+                _ => {}
+            }
+        }
+        // input text "Your words"
+        if page_on() && t.len() > 1 && matches!(t[0].id(), Some("input" | "checkbox" | "slider" | "choose" | "tabs" | "robot_check" | "field" | "textbox" | "date" | "photo" | "popup" | "rate")) {
+            if let Tok::Id(n) = &mut t[1] {
+                if own.contains(&n.to_lowercase()) {
+                    *n = format!("{}{}0b", n.to_lowercase(), MARK);
+                }
+            }
+        }
+        // function shout text =   : an input's name can have another one after it
+        let head = match t.first().and_then(|x| x.id()) { Some("function") => t.iter().position(|x| x.is("=")).unwrap_or(0), Some("loop") => t.iter().position(|x| matches!(x.id(), Some("in" | "from"))).unwrap_or(0), _ => 0 };
+        for x in t.iter_mut().take(head).skip(2) {
+            if let Tok::Id(n) = x {
+                if own.contains(&n.to_lowercase()) {
+                    *n = format!("{}{}0b", n.to_lowercase(), MARK);
+                }
+            }
+        }
+    }
+}
+// ages = {"Sam": 16, "Jo": 9}   is   dictionary("Sam", 16, "Jo", 9)   and it can go over many lines
+fn dict_marks(lines: Vec<String>) -> Vec<String> {
+    if !lines.iter().any(|l| split_comment(l).0.contains('{')) {
+        return lines;
+    }
+    let all: Vec<Vec<char>> = lines.iter().map(|l| split_comment(l).0.chars().collect()).collect();
+    let mut out: Vec<String> = Vec::with_capacity(lines.len());
+    let mut open: Vec<char> = Vec::new(); // what's open:  {  (  [
+    let mut last = '='; // the last mark before this place, over the lines
+    let word = |c: &[char], mut i: usize| { while i < c.len() && (c[i].is_alphanumeric() || c[i] == '_') { i += 1; } i };
+    // is there a key and a  :  here?
+    let key = |c: &[char], i: usize| -> bool {
+        let z = if i < c.len() && matches!(c[i], '"' | '\'') { (i + 1..c.len()).find(|k| c[*k] == c[i]).map_or(c.len(), |k| k + 1) } else { word(c, i) };
+        z > i && c[z.min(c.len())..].iter().find(|x| !x.is_whitespace()) == Some(&':')
+    };
+    for (n, c) in all.iter().enumerate() {
+        let mut o = String::new();
+        let mut i = 0;
+        if open.is_empty() {
+            last = ' ';
+        }
+        while i < c.len() {
+            let ch = c[i];
+            if matches!(ch, '"' | '\'') && (ch == '"' || c[i + 1..].contains(&ch) && !(i > 0 && c[i - 1].is_alphanumeric())) {
+                let z = text_end(c, i + 1, &[ch]).min(c.len());
+                let z = (z + 1).min(c.len());
+                o.extend(&c[i..z]);
+                i = z;
+                last = '"';
+                continue;
+            }
+            if ch.is_alphabetic() || ch == '_' {
+                let z = word(c, i);
+                let w: String = c[i..z].iter().collect();
+                // {name: "Sam"}   the key is the text  name
+                if open.last() == Some(&'{') && matches!(last, '{' | ',') && key(c, i) {
+                    o.push_str(&format!("\"{}\"", w));
+                } else {
+                    o.push_str(&w);
+                }
+                last = if matches!(w.as_str(), "return" | "in" | "or" | "add" | "print" | "then") { '=' } else { 'a' };
+                i = z;
+                continue;
+            }
+            if ch == '{' && matches!(last, '=' | '(' | ',' | '[' | ':' | '+') || ch == '{' && last == '{' {
+                let next = c[i + 1..].iter().position(|x| !x.is_whitespace()).map(|k| i + 1 + k);
+                let yes = match next {
+                    Some(k) => c[k] == '}' || key(c, k),
+                    None => all[n + 1..].iter().find_map(|l| l.iter().position(|x| !x.is_whitespace()).map(|k| l[k] == '}' || key(l, k))).unwrap_or(false),
+                };
+                if yes {
+                    open.push('{');
+                    o.push_str("dictionary(");
+                    last = '{';
+                    i += 1;
+                    continue;
+                }
+            }
+            match ch {
+                '(' | '[' => open.push(ch),
+                ')' | ']' => { open.pop(); }
+                ':' if open.last() == Some(&'{') => {
+                    o.push(',');
+                    last = ':';
+                    i += 1;
+                    continue;
+                }
+                '}' if open.last() == Some(&'{') => {
+                    open.pop();
+                    // the last one can have a comma after it
+                    let line = if o.trim().is_empty() { out.iter_mut().rev().find(|l| !split_comment(l).0.trim().is_empty()) } else { None }.unwrap_or(&mut o);
+                    let code = split_comment(line).0.trim_end().to_string();
+                    if last == ',' && code.ends_with(',') {
+                        *line = code[..code.len() - 1].to_string();
+                    }
+                    o.push(')');
+                    last = ')';
+                    i += 1;
+                    continue;
+                }
+                _ => {}
+            }
+            if !ch.is_whitespace() {
+                last = ch;
+            }
+            o.push(ch);
+            i += 1;
+        }
+        let full = &lines[n];
+        let code = split_comment(full).0;
+        o.push_str(&full[code.len()..]);
+        out.push(o);
+    }
+    out
+}
+thread_local! {
+    // exact decimals   at the top of a program: 0.1 + 0.2 is 0.3 and nothing else
+    static DECIMALS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+fn decimals_on() -> bool {
+    DECIMALS.with(|d| d.get())
+}
+thread_local! {
+    // every text written in the program, for  person.name  when person is a dictionary
+    static SAID: std::cell::RefCell<HashSet<String>> = Default::default();
+}
 // Same as compile, but `js` makes JavaScript for a browser page instead of Rust.
 fn used_word(lines: &[(usize, Vec<Tok>)], f: impl Fn(&str) -> bool) -> Option<(usize, String)> {
     lines.iter().find_map(|(ln, t)| t.iter().find_map(|x| x.id().filter(|w| f(w)).map(|w| (*ln, w.to_string()))))
@@ -6934,10 +7992,23 @@ fn used_word(lines: &[(usize, Vec<Tok>)], f: impl Fn(&str) -> bool) -> Option<(u
 fn compile_to(src: &str, js: bool) -> R<(String, bool)> {
     native::USED.with(|u| u.borrow_mut().clear());
     LIB.with(|l| *l.borrow_mut() = LibIn { from: usize::MAX, ..Default::default() });
-    compile_in(src, js).map_err(|d| clean_diag(lib_mistake(d, src)))
+    wide::begin();
+    let mut got = compile_in(src, js);
+    // a function that gets a second kind of value gets a second copy
+    while matches!(&got, Err(d) if wide::again(d)) { got = compile_in(src, js); }
+    if got.is_ok() && wide::some_same() {
+        let once = compile_in(src, js);
+        if once.is_ok() { got = once; } else { wide::begin(); got = compile_in(src, js); while matches!(&got, Err(d) if wide::again(d)) { got = compile_in(src, js); } }
+    }
+    got.map_err(|d| clean_diag(lib_mistake(d, src)))
 }
 fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
+    let (headless, head) = trust::head(src)?;
+    let src = &headless[..];
+    trust::begin();
+    easy::own_words(src);
     let mut tests: Vec<(String, String, usize)> = Vec::new();
+    let mut around: Vec<&str> = Vec::new();
     let raw: Vec<String> = src
         .lines()
         .enumerate()
@@ -6951,6 +8022,14 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
                     return format!("{}function {} =", ind, n);
                 }
             }
+            // before each test  /  after each test
+            let low = split_comment(t).0.trim().to_lowercase();
+            if low == "before each test" || low == "after each test" {
+                let n = if low.starts_with('b') { "lak_test_before" } else { "lak_test_after" };
+                around.push(n);
+                return format!("{}function {} =", ind, n);
+            }
+            if low == "end before" || low == "end after" { return format!("{}end function", ind); }
             if t.trim_end().eq_ignore_ascii_case("end test") {
                 return format!("{}end function", ind);
             }
@@ -6959,10 +8038,20 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
         .collect();
     // 1. words -> tokens
     let mut lines = Vec::new();
-    for (i, l) in long_texts(&raw)?.iter().enumerate() {
+    for (i, l) in dict_marks(long_texts(&raw)?).iter().enumerate() {
         lines.push((i + 1, lex(l, i + 1)?));
     }
     easy::join(&mut lines);
+    DECIMALS.with(|d| d.set(false));
+    for (_, t) in lines.iter_mut() {
+        if t.len() == 2 && t[0].id() == Some("exact") && t[1].id() == Some("decimals") {
+            DECIMALS.with(|d| d.set(true));
+            t.clear();
+        }
+    }
+    SAID.with(|s| *s.borrow_mut() = lines.iter().flat_map(|l| &l.1).filter_map(|t| match t { Tok::Str(s) => Some(s.clone()), _ => None }).collect());
+    names::first(&mut lines)?;
+    wide::copies(&mut lines, &raw)?;
     if let Some((ln, w)) = lines.iter().find_map(|(ln, t)| t.first().and_then(|x| x.id()).filter(|w| KEYWORDS.contains(w) && t.get(1).map_or(false, |x| x.is("="))).map(|w| (*ln, w.to_string()))) {
         return Err(dg(ln, format!("`{}` is a special Lakerek word, so it can't be a variable name.", w), format!("pick another name, like: my_{}", w)).hl(&w).swap(&format!("my_{}", w)));
     }
@@ -6970,6 +8059,8 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
     // page shop_name  counts too, when there's an  end page
     let page_ends = lines.iter().any(|(_, t)| t.len() == 2 && t[0].id() == Some("end") && t[1].id() == Some("page"));
     PAGE_ON.with(|p| p.set(lines.iter().any(|(_, t)| t.first().and_then(|x| x.id()) == Some("page") && (matches!(t.get(1), None | Some(Tok::Str(_) | Tok::Tpl(_))) || page_ends && matches!(t.get(1), Some(Tok::Id(_)))))));
+    own_names(&mut lines);
+    names::locals(&mut lines);
     // when get "/hello/{name}"  -> a function, plus a route that calls it
     let mut routes: Vec<RouteDef> = Vec::new();
     let thing_names: HashSet<String> = lines.iter().filter(|(_, t)| t.first().and_then(|x| x.id()) == Some("thing")).filter_map(|(_, t)| t.get(1).and_then(|x| x.id()).map(String::from)).collect();
@@ -7062,7 +8153,7 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
                 for x in &t[3..] {
                     match x {
                         Tok::Sym(",") => {}
-                        Tok::Id(f) if !reserved(f) && !parts.contains(f) => parts.push(f.clone()),
+                        Tok::Id(f) if (!reserved(f) || matches!(f.as_str(), "start" | "end" | "check" | "pause" | "expect") || one_builtin(f).is_some() && !KEYWORDS.contains(&f.as_str()) && !proof_on()) && !parts.contains(f) => parts.push(f.clone()),
                         Tok::Id(f) if parts.contains(f) => return Err(dg(ln, format!("`{}` is written twice.", f), "give each part its own name.").hl(f).stop()),
                         other => {
                             let s = other.show();
@@ -7175,7 +8266,7 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
         }
     });
     // 3. tokens -> tree
-    let mut p = P { lines, i: 0, funcs, known, imports, defs: Vec::new(), depth: 0, loops: 0, in_func: false, timers: Vec::new(), fixed, live: live_at, saved: saved_at, things: things.iter().cloned().collect() };
+    let mut p = P { lines, i: 0, funcs, known, imports, defs: Vec::new(), depth: 0, loops: 0, in_func: false, in_page: false, timers: Vec::new(), fixed, live: live_at, saved: saved_at, things: things.iter().cloned().collect() };
     let (mut top, end) = p.block()?;
     top.splice(0..0, std::mem::take(&mut p.timers));
     match end {
@@ -7214,9 +8305,19 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
     let uses_win = p.lines.iter().any(|(_, t)| t.iter().any(|x| x.id().map_or(false, |w| WIN_WORDS.contains(&w))));
     let uses_win = uses_win || p.lines.iter().any(|(_, t)| t.iter().any(|x| x.id().map_or(false, |w| WIN_SOFT.contains(&w) && builtin(w).is_some())));
     let uses_web = p.lines.iter().any(|(_, t)| t.iter().any(|x| x.id().map_or(false, |w| WEB_WORDS.contains(&w))));
-    let used = |ws: &[&str]| p.lines.iter().find_map(|(ln, t)| t.iter().find_map(|x| x.id().filter(|w| ws.contains(w) && builtin(w).is_some()).map(|w| (*ln, w.to_string()))));
-    let uses_api = !routes.is_empty() || used(API_WORDS).is_some();
-    let uses_net = uses_api || used(NET_WORDS).is_some() || used(&["keys"]).is_some() || !saved.is_empty();
+    let used = |ws: &[&str]| p.lines.iter().find_map(|(ln, t)| t.iter().find_map(|x| match x {
+        // "hi {env("NAME")}"  uses it too
+        Tok::Tpl(s) if s.contains('{') => s.split('{').skip(1).filter_map(|p| p.split_once('}')).find_map(|(p, _)| {
+            p.split(|c: char| !c.is_alphanumeric() && c != '_').find(|w| ws.contains(w) && builtin(w).is_some() && p.contains(&format!("{}(", w))).map(|w| (*ln, w.to_string()))
+        }),
+        _ => x.id().filter(|w| ws.contains(w) && builtin(w).is_some()).map(|w| (*ln, w.to_string())),
+    }));
+    trust::allowed(&p.lines, &head)?;
+    let uses_sign = used(&work::part("sign")).is_some();
+    let uses_db = used(DB_WORDS).or_else(|| used(&work::part("db"))).is_some();
+    let uses_cloud = used(&work::part("cloud")).is_some();
+    let uses_api = !routes.is_empty() || uses_sign || used(API_WORDS).is_some() || used(&work::part("api")).is_some();
+    let uses_net = uses_api || uses_db || uses_cloud || used(&work::part("net")).is_some() || used(NET_WORDS).is_some() || used(&["keys"]).is_some() || !saved.is_empty() || library::on();
     if js {
         if cloud_on() {
             if let Some((ln, w)) = p.live.keys().min().map(|l| (*l, "live".to_string())).or_else(|| used(&["people"])) {
@@ -7233,6 +8334,9 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
             }
         } else if let Some((ln, w)) = routes.first().map(|r| (r.line, "when".to_string())).or_else(|| used(API_WORDS)) {
             return Err(dg(ln, format!("`{}` is a web server word. A browser page can't be a server.", w), "make the server an exe instead:  lakerek build file.lak").hl(&w));
+        }
+        if let Some((ln, w)) = used(&work::list().iter().map(|w| w.0).collect::<Vec<_>>()) {
+            return Err(dg(ln, format!("`{}` is for programs and servers on a computer, and {} doesn't have it yet.", w, if cloud_on() { "the cloud" } else { "a browser page" }), "build an exe instead:  lakerek build file.lak").hl(&w));
         }
         if let (false, Some((ln, w))) = (cloud_on(), used(EXE_WORDS)) {
             return Err(dg(ln, format!("A browser page isn't allowed to use `{}`, to keep people's computers safe.", w), "make an exe instead:  lakerek build file.lak").hl(&w));
@@ -7268,8 +8372,7 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
         let mut why = None;
         let mut calls = Vec::new();
         for (_, toks) in p.lines.iter().filter(|x| x.0 >= f.line && x.0 <= end) {
-            for tk in toks {
-                let Some(w) = tk.id().map(|w| w.to_lowercase()) else { continue };
+            for w in work::words_in(toks) {
                 if f.params.contains(&w) || f.locals.contains(&w) || w == f.name {
                     continue;
                 }
@@ -7305,6 +8408,7 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
         }
         impure.extend(more);
     }
+    let alone = work::alone(&p.lines, &defs, &assigned, &p_fixed, &top);
     let acts = acting(&defs, &assigned);
     let mut c = C {
         src: raw.clone(),
@@ -7313,6 +8417,8 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
         fp: HashMap::new(),
         fr: HashMap::new(),
         fnames: HashMap::new(),
+        said: HashSet::new(),
+        faces: Vec::new(),
         changed: true,
         fin: false,
         params: Vec::new(),
@@ -7355,8 +8461,16 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
         ln: 0,
         js,
         py_mods: Vec::new(),
-        tf: things.iter().map(|t| vec![None; t.1.len()]).collect(),
+        // a part with a value to start from holds that kind, even when nothing makes one yet:  thing player has health = 100
+        tf: things.iter().map(|t| t.1.iter().map(|p| match sugar::ready(plain(&t.0), p) {
+            Some(sugar::Ready::Num(_)) => Some(Ty::Num),
+            Some(sugar::Ready::Text(_)) => Some(Ty::Text),
+            Some(sugar::Ready::Bool(_)) => Some(Ty::Bool),
+            _ => None,
+        }).collect()).collect(),
         debug: DEBUG_MODE.load(std::sync::atomic::Ordering::Relaxed) && !js,
+        watch: WATCH_MODE.load(std::sync::atomic::Ordering::Relaxed) && js,
+        if_line: 0,
         tasks,
         impure,
         acts,
@@ -7394,6 +8508,9 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
         let ret = if f.one.is_some() || has_value_return(&f.body) { None } else { Some(Ty::Unit) };
         c.fr.insert(f.name.clone(), ret);
     }
+    kinds::keep_hidden(&c.things, &defs, &top)?;
+    maybe::check(&kinds::KINDS.with(|k| k.borrow().maybe.clone()), &defs, &top)?;
+    c.say_kinds(&defs)?;
     for r in &routes {
         for (i, k) in r.kinds.iter().enumerate() {
             c.fp.get_mut(&r.func).unwrap()[i] = k.as_ref().map(|k| match k.as_str() {
@@ -7433,7 +8550,7 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
                 .filter(|st| {
                     let mut ok = matches!(st.s, S::Assign(..) | S::Live(..) | S::Add(..) | S::AddAt(..) | S::Put(..) | S::SetItem(..) | S::SetField(..));
                     prove::walk_b(std::slice::from_ref(st), &mut |_| {}, &mut |e, _| if let Expr::Call(n, _) = e {
-                        ok &= !["ask", "input", "int.input", "visitor", "listen", "fetch", "send", "request", "command", "visit", "pressed", "key", "load", "readlines", "wait"].contains(&n.as_str()) && !WIN_WORDS.contains(&n.as_str());
+                        ok &= !["ask", "input", "int.input", "visitor", "listen", "fetch", "send", "request", "command", "visit", "pressed", "key", "load", "readlines", "wait", "db_read", "db_run", "db_number", "db_text", "db_add", "db_change", "db_remove", "bedrock", "azure_ai"].contains(&n.as_str()) && !n.starts_with("cloud_") && !n.starts_with("queue_") && !WIN_WORDS.contains(&n.as_str());
                     });
                     ok
                 })
@@ -7446,6 +8563,10 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
         if c.tasks {
             main_code = if js { format!("{}await $waitJobs();\n", main_code) } else { format!("tasks_begin();\n{}wait_jobs(g);\n", main_code) };
         }
+        if c.watch {
+            main_code.push_str("$see(0, g, []);\n");
+        }
+        if c.fin { wide::settle(|n| defs.iter().find(|f| f.name == n).map(|f| format!("{:?}", &c.fp[n][..f.params.len()]))); }
         let mut fn_code = String::new();
         for f in &defs {
             let ptys = c.fp[&f.name].clone();
@@ -7477,6 +8598,10 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
                 match c.need(v)? {
                     None => String::new(),
                     Some((t, code)) => {
+                        let (t, code) = match c.fr[&f.name] { Some(w) if !c.faces.is_empty() => c.as_face(w, (t, code)), _ => (t, code) };
+                        if let Some(w) = c.fr[&f.name].filter(|w| c.said.contains(&f.name) && merge(*w, t).is_none()) {
+                            return Err(dg(f.line, format!("This function says it gives {}, but it gives back {}.", c.kind_name(w), c.kind_name(t)), "change what it says after `gives`, or what's after the `=`.").hl("gives"));
+                        }
                         if c.fr[&f.name].is_none() {
                             c.fr.insert(f.name.clone(), Some(t));
                             c.changed = true;
@@ -7517,6 +8642,7 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
                 let ps: Vec<String> = c.params[..np].iter().map(|(n, t)| format!(", mut l_{}: {}", rid(n), rty(t.unwrap()))).collect();
                 let tail = if rt == Ty::Unit || f.one.is_some() { String::new() } else { format!("\n{}", rdefault(rt)) };
                 let arrow = if rt == Ty::Unit { String::new() } else { format!(" -> {}", rty(rt)) };
+                let body = if f.one.is_some() && c.fin && trust::COVER.load(std::sync::atomic::Ordering::Relaxed) && f.line <= LIB.with(|l| l.borrow().from) { format!("{}{}", trust::mark(f.line), body) } else { body };
                 fn_code.push_str(&format!("fn f_{}(g: &mut G{}){} {{\n{}{}\n}}\n\n", rid(&f.name), ps.concat(), arrow, body, tail));
                 if let Some((t, code)) = copy {
                     fn_code.push_str(&format!("fn p_{}(g: &mut G{}){} {{\n{}{}\n}}\n\n", rid(&f.name), ps.concat(), arrow, code, if t == Ty::Unit { ";" } else { "" }));
@@ -7531,6 +8657,7 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
         if c.fin {
             let unused: Vec<String> = defs.iter().filter(|f| c.fp[&f.name][..f.params.len()].iter().any(|t| t.is_none())).map(|f| f.name.clone()).collect();
             look::find(&top, &defs, &unused);
+            library::collect(&c, &defs, raw.len());
             fn_code.push_str("/*PROOF*/\n");
             if !c.contracts.is_empty() || find_prove(&top) {
                 PROOF_IN.with(|p| {
@@ -7554,7 +8681,7 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
             names.sort();
             let fields: String = names.iter().map(|n| format!("    v_{}: {},\n", rid(n), rty(c.vars[*n]))).collect();
             let inits: String = names.iter().map(|n| format!("v_{}: {}, ", rid(n), rdefault(c.vars[*n]))).collect();
-            let src_list: Vec<String> = raw.iter().map(|l| format!("{:?}", l)).collect();
+            let src_list: Vec<String> = raw.iter().map(|l| format!("{:?}", no_marks(l))).collect();
             if js {
                 let inits: String = names.iter().map(|n| format!("v_{}: {}, ", rid(n), jdefault(c.vars[*n]))).collect();
                 let (main_code, fns) = settle_js(&main_code, &fn_code.replace("/*PROOF*/\n", ""));
@@ -7584,7 +8711,8 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
                 out.push_str(PRELUDE_PY);
             }
             if uses_win {
-                out.push_str(if target_windows() { PRELUDE_WIN } else { PRELUDE_WIN_STUB });
+                out.push_str(if target_windows() { PRELUDE_WIN } else { PRELUDE_UNIX_WIN });
+                out.push_str(PRELUDE_DRAW);
             }
             if uses_net {
                 out.push_str(PRELUDE_NET);
@@ -7593,12 +8721,28 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
             if used(MORE_WORDS).is_some() {
                 out.push_str(include_str!("prelude_more.rs"));
             }
+            if uses_cloud {
+                out.push_str(include_str!("prelude_cloud.rs"));
+            }
+            if uses_db {
+                out.push_str(include_str!("prelude_tls.rs"));
+                out.push_str(include_str!("prelude_pg.rs"));
+                out.push_str(include_str!("prelude_db.rs"));
+                // while  all or nothing  is open, nobody else gets a turn, so their lines can't end up in it
+                for f in ["fn gil_off() {", "fn gil_tick(g: &mut G) {", "fn take_turn() {", "fn visit_off() {", "fn visit_on() {"] {
+                    out = out.replacen(f, &format!("{} if DB_HOLD.with(|h| h.get()) {{ return; }}", f), 1);
+                }
+            }
             if uses_web || uses_api {
                 out.push_str(PRELUDE_WEB);
             }
             if uses_api {
                 out.push_str(PRELUDE_API);
-                fn_code.push_str(&api_code(&c, &routes, &raw));
+                out.push_str(if uses_db { "fn free_start() -> bool { db_free_begin() }\nfn free_stop() { db_free_end() }\n" } else { "fn free_start() -> bool { true }\nfn free_stop() {}\n" });
+                if uses_sign {
+                    out.push_str(include_str!("prelude_sign.rs"));
+                }
+                fn_code.push_str(&api_code(&c, &routes, &raw, &alone));
             }
             out.push_str(&format!("static SRC: &[&str] = &[{}];\nstatic WHERE: &[&str] = &[];\n\n", src_list.join(", ")));
             for (i, (tn, parts)) in c.things.iter().enumerate() {
@@ -7608,33 +8752,41 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
                 }
                 let fields: Vec<String> = parts.iter().zip(tys).map(|(p, t)| format!("f_{}: {}", rid(p), rty(t.unwrap()))).collect();
                 let shows: Vec<String> = parts.iter().zip(tys).map(|(p, t)| if t.unwrap() == Ty::Py { format!("py_s(&self.f_{})", rid(p)) } else { format!("self.f_{}.show()", rid(p)) }).collect();
-                let fmt: Vec<String> = parts.iter().map(|p| format!("{}: {{}}", p)).collect();
+                let (row, rec) = (tn.starts_with("row__"), tn.starts_with("rec__"));
+                // something seen through an interface shows as itself
+                let face = parts[0].starts_with("as_");
+                let seen: String = if face { parts.iter().map(|p| format!("if self.f_{0}.0.is_some() {{ return self.f_{0}.show(); }} ", rid(p))).collect() } else { String::new() };
+                let fmt: Vec<String> = parts.iter().map(|p| if row { "{}".to_string() } else { format!("{}: {{}}", p) }).collect();
                 out.push_str(&format!(
-                    "struct T{i} {{ {} }}\nimpl Show for T{i} {{ fn show(&self) -> String {{ format!(\"{}({})\", {}) }} }}\n\n",
+                    "struct T{i} {{ {} }}\nimpl Show for T{i} {{ fn show(&self) -> String {{ {}format!(\"{}{}{}\", {}) }} }}\n\n",
                     fields.join(", "),
-                    tn,
+                    seen,
+                    if row { "[".to_string() } else if rec { "{{".to_string() } else { format!("{}(", plain(tn)) },
                     fmt.join(", "),
+                    if row { "]" } else if rec { "}}" } else { ")" },
                     shows.join(", ")
                 ));
+                let same: Vec<String> = parts.iter().map(|p| format!("self.f_{0} == o.f_{0}", rid(p))).collect();
+                out.push_str(&if row || rec || parts[0].starts_with("as_") { format!("impl Same for T{i} {{ fn same(&self, o: &Self) -> bool {{ {} }} }}\n", same.join(" && ")) } else { format!("impl Same for T{i} {{}}\n") });
                 let dups: Vec<String> = parts.iter().zip(tys).map(|(p, t)| if t.unwrap() == Ty::Py { format!("f_{0}: self.f_{0}.clone()", rid(p)) } else { format!("f_{0}: self.f_{0}.dup()", rid(p)) }).collect();
                 out.push_str(&format!("impl T{i} {{ fn parts(&self) -> Self {{ T{i} {{ {} }} }} }}\n", dups.join(", ")));
                 if uses_net {
                     let py = |t: &Option<Ty>| *t == Some(Ty::Py);
                     let js: Vec<String> = parts.iter().zip(tys).map(|(p, t)| if py(t) { "String::from(\"null\")".to_string() } else { format!("self.f_{}.js()", rid(p)) }).collect();
-                    let holes: Vec<String> = parts.iter().map(|p| format!("\\\"{}\\\":{{}}", p)).collect();
-                    let takes: Vec<String> = parts.iter().zip(tys).map(|(p, t)| if py(t) { format!("f_{}: py_none()", rid(p)) } else { match (sugar::ready(tn, p), t) {
+                    let holes: Vec<String> = parts.iter().map(|p| if row { "{}".into() } else { format!("\\\"{}\\\":{{}}", p) }).collect();
+                    let takes: Vec<String> = parts.iter().zip(tys).map(|(p, t)| if py(t) { format!("f_{}: py_none()", rid(p)) } else { match (sugar::ready(plain(tn), p), t) {
                         (Some(sugar::Ready::Num(n)), Some(Ty::Num)) => format!("f_{}: part_or(j, {:?}, {:?})?", rid(p), p, n),
                         (Some(sugar::Ready::Text(s)), Some(Ty::Text)) => format!("f_{}: part_or(j, {:?}, {:?}.to_string())?", rid(p), p, s),
                         (Some(sugar::Ready::Bool(b)), Some(Ty::Bool)) => format!("f_{}: part_or(j, {:?}, {})?", rid(p), p, b),
                         _ => format!("f_{}: part_of(j, {:?})?", rid(p), p),
-                    } }).collect();
-                    out.push_str(&format!("impl Js for T{i} {{ fn js(&self) -> String {{ format!(\"{{{{{}}}}}\", {}) }} }}\n", holes.join(","), js.join(", ")));
+                    } }).map(|x| if c.said.contains(&format!("thing {}", plain(tn))) { x.replacen(": part_or(j,", ": part_left(j,", 1) } else { x }).collect();
+                    out.push_str(&format!("impl Js for T{i} {{ fn js(&self) -> String {{ format!(\"{}\", {}) }} }}\n", if row { format!("[{}]", holes.join(",")) } else { format!("{{{{{}}}}}", holes.join(",")) }, js.join(", ")).replacen("{ format!(", &format!("{{ {}format!(", seen.replace(".show()", ".js()")), 1));
                     if !tys.iter().any(py) {
-                        out.push_str(&format!("impl Take for T{i} {{ fn take(j: &J) -> Result<Self, String> {{ Ok(T{i} {{ {} }}) }} fn what() -> String {{ \"a {} with {}\".into() }} }}\n", takes.join(", "), tn, parts.join(", ")));
+                        out.push_str(&format!("impl Take for T{i} {{ fn take(j: &J) -> Result<Self, String> {{ Ok(T{i} {{ {} }}) }} fn what() -> String {{ \"{}\".into() }} }}\n", takes.join(", "), if row { format!("a list of {}", parts.len()) } else { format!("a {} with {}", plain(tn), parts.join(", ")) }));
                     }
                 }
             }
-            out.push_str(&format!("struct G {{\n{}}}\n\n", fields));
+            out.push_str(&format!("struct G {{\nk_: Calls,\n{}}}\n\n", fields));
             if c.keeping() {
                 let all: Vec<String> = saved.iter().filter(|n| c.vars.contains_key(*n)).map(|n| format!("({:?}, |g| g.v_{}.js())", n, rid(n))).collect();
                 out.push_str(&format!("const KEEP_FILE: &str = {:?};\nstatic KEEPS: &[(&str, fn(&G) -> String)] = &[{}];\n{}", keep_file(), all.join(", "), include_str!("prelude_keep.rs")));
@@ -7642,14 +8794,16 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
                 out.push_str("fn keep(_: &G) {}\n\n");
             }
             out.push_str(&format!(
-                "fn program() {{\n    {}\n    let mut g = G {{ {}}};\n    {}run(&mut g);\n    {}flush_out();\n    {}\n    {}\n}}\n{}\n\n",
+                "fn program() {{\n    {}\n    let mut g = G {{ k_: calls_here(), {}}};\n    g_here(&mut g);\n    {}run(&mut g);\n    {}flush_out();\n    {}\n    {}\n}}\n{}\n\n",
                 if c.debug { "STEP.with(|s| s.set(true)); eprintln!(\"Debugging: Enter = run the next line, v = show variables, c = keep running, q = stop\");" } else { "" },
                 inits,
                 if c.keeping() { "keep_start(&g);\n    " } else { "" },
                 if c.keeping() { "keep(&g);\n    " } else { "" },
                 if uses_py { "py_finish();" } else { "" },
                 if uses_win { "w_finish();" } else { "" },
-                if uses_win || uses_py {
+                if uses_win && !target_windows() {
+                    "fn main() {\n    enable_vt();\n    window_main(program);\n}"
+                } else if uses_win || uses_py {
                     // windows and Python want the program's first thread
                     "fn main() {\n    enable_vt();\n    stack_room(if cfg!(windows) { 1 << 20 } else { 8 << 20 });\n    program();\n}"
                 } else {
@@ -7657,10 +8811,12 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
                     "fn main() {\n    enable_vt();\n    match std::thread::Builder::new().stack_size(256 << 20).spawn(|| { stack_room(256 << 20); program() }) {\n        Ok(t) => if t.join().is_err() { std::process::exit(101) },\n        Err(_) => program(),\n    }\n}"
                 }
             ));
+            let (main_code, fn_code) = quick::both(&main_code, &fn_code, &fields);
             out.push_str(&format!("fn run(g: &mut G) {{\n{}}}\n\n", main_code));
             if TEST_MODE.load(std::sync::atomic::Ordering::Relaxed) {
+                let around_test = |n: &str| if around.contains(&n) { format!("Some(|g: &mut G| {{ let _ = f_{}(g); }})", n) } else { "None".to_string() };
                 let list: Vec<String> = c.tests.iter().map(|(n, title, ln)| format!("({:?}, {}, |g: &mut G| {{ let _ = f_{}(g); }})", title, ln, rid(n))).collect();
-                out.push_str(&format!("fn run_tests(g: &mut G) -> i32 {{\n    test_setup(g);\n    let t: Vec<(&'static str, usize, fn(&mut G))> = vec![{}];\n    run_test_list(g, t)\n}}\n\nfn test_setup(g: &mut G) {{\n{}}}\n\n", list.join(", "), setup));
+                out.push_str(&format!("fn run_tests(g: &mut G) -> i32 {{\n    {}test_setup(g);\n    let t: Vec<(&'static str, usize, fn(&mut G))> = vec![{}];\n    run_test_list(g, t, {}, {})\n}}\n\nfn test_setup(g: &mut G) {{\n{}}}\n\n", if main_code.starts_with("tasks_begin();") { "tasks_begin();\n    " } else { "" }, list.join(", "), around_test("lak_test_before"), around_test("lak_test_after"), setup));
             }
             let dumps: Vec<String> = names.iter().filter_map(|n| c.vshow(c.vars[*n], &format!("g.v_{}", rid(n))).map(|code| format!("({:?}, {})", n, code))).collect();
             out.push_str(&format!("fn dump_globals(g: &G) -> Vec<(&'static str, String)> {{\n    vec![{}]\n}}\n\n", dumps.join(", ")));
@@ -7670,10 +8826,30 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
                 other => tname(other),
             };
             let info = TypeInfo {
-                vars: c.looped.iter().chain(c.vars.iter()).map(|(k, v)| (k.clone(), word(*v))).collect(),
-                params: c.fp.iter().map(|(k, v)| (k.clone(), v[..c.fnames[k].len()].iter().map(|t| t.map(word).unwrap_or_default()).collect())).collect(),
-                rets: c.fr.iter().map(|(k, v)| (k.clone(), v.map(word).unwrap_or_default())).collect(),
-                parts: c.things.iter().zip(&c.tf).map(|(t, f)| (t.0.clone(), f.iter().map(|x| x.map(word).unwrap_or_default()).collect())).collect(),
+                vars: c.looped.iter().chain(c.vars.iter()).filter(|(k, _)| !k.ends_with("4b")).map(|(k, v)| (no_marks(k), word(*v))).collect(),
+                params: {
+                    // a function that's used with more than one kind takes anything
+                    let mut all: HashMap<String, HashMap<String, String>> = HashMap::new();
+                    for (k, v) in &c.fp {
+                        let f = all.entry(no_marks(k)).or_default();
+                        for (n, t) in c.fnames[k].iter().zip(v) {
+                            let t = t.map(word).unwrap_or_default();
+                            let was = f.entry(no_marks(n)).or_insert_with(|| t.clone());
+                            if *was != t { *was = "anything".into(); }
+                        }
+                    }
+                    all
+                },
+                rets: {
+                    let mut all: HashMap<String, String> = HashMap::new();
+                    for (k, v) in &c.fr {
+                        let t = v.map(word).unwrap_or_default();
+                        let was = all.entry(no_marks(k)).or_insert_with(|| t.clone());
+                        if *was != t { *was = "anything".into(); }
+                    }
+                    all
+                },
+                parts: c.things.iter().zip(&c.tf).map(|(t, f)| (no_marks(&t.0), f.iter().map(|x| x.map(word).unwrap_or_default()).collect())).collect(),
             };
             TYPES.with(|t| *t.borrow_mut() = Some(info));
             return Ok((out, uses_py));
@@ -7704,7 +8880,7 @@ fn names_in(lines: &[String]) -> HashSet<String> {
         let first = words.next().unwrap_or("");
         if matches!(first, "function" | "thing" | "choices" | "remember") {
             out.extend(words.take(2).map(String::from));
-        } else if low[first.len()..].trim_start().starts_with('=') && !low[first.len()..].trim_start().starts_with("==") {
+        } else if low.strip_prefix(first).map_or(false, |r| r.trim_start().starts_with('=') && !r.trim_start().starts_with("==")) {
             out.insert(first.to_string());
         }
     }
@@ -7738,7 +8914,10 @@ fn better(mut d: Diag, lines: &[String], ends: &HashMap<usize, &'static str>, ow
             let r = rest.trim().get(..w.len()).filter(|n| n.eq_ignore_ascii_case(w)).and(rest.trim().get(w.len()..))?;
             let r = match kind { "function" => r.split('=').next()?, "thing" => r.trim_start().strip_prefix("has ")?, _ => return None };
             r.starts_with([' ', '(']).then_some(()).or((kind == "thing").then_some(()))?;
-            let names: Vec<String> = r.trim().trim_matches(['(', ')']).split(if kind == "thing" { &[','][..] } else { &[',', ' '][..] }).filter_map(|n| n.split_whitespace().next()).map(String::from).collect();
+            // a as number, b as list of text gives number:   only the names
+            let r = r.split(" gives ").next().unwrap_or(r);
+            let kinds = r.contains(" as ");
+            let names: Vec<String> = r.trim().trim_matches(['(', ')']).split(if kind == "thing" || kinds { &[','][..] } else { &[',', ' '][..] }).filter_map(|n| n.split_whitespace().find(|w| *w != "private")).map(String::from).collect();
             (!names.is_empty()).then(|| names.join(", "))
         });
         if let Some(n) = made {
@@ -7853,8 +9032,8 @@ fn better(mut d: Diag, lines: &[String], ends: &HashMap<usize, &'static str>, ow
         return Diag { msg: format!("Lakerek writes `{}` as `me`.", hl), fix: "`me` is the thing that a function like  function player.hit  belongs to.".into(), swap: Some("me".into()), ..d };
     }
     // null, None...
-    if d.msg.contains("never given a value") && matches!(hl.as_str(), "null" | "none" | "nil" | "undefined") {
-        return Diag { msg: format!("Lakerek has no `{}`: every name always holds something.", hl), fix: "start with an empty value of the right kind:  \"\" for text, 0 for a number, [] for a list, no for a check.".into(), swap: None, ..d };
+    if d.msg.contains("never given a value") && matches!(hl.as_str(), "null" | "none" | "nil" | "undefined" | "nobody") {
+        return Diag { msg: format!("Lakerek has no `{}`: every name always holds something.", hl), fix: "where a thing goes, write  nothing . Anything else starts with an empty value:  \"\" for text, 0 for a number, [] for a list, no for a check.".into(), swap: None, ..d };
     }
     // 5 = x
     if let Some((a, z)) = code.split_once('=').map(|(a, z)| (a.trim(), z.trim())).filter(|(a, z)| a.parse::<f64>().is_ok() && !z.is_empty() && z.chars().all(|c| c.is_alphanumeric() || c == '_')) {
@@ -7891,8 +9070,8 @@ fn better(mut d: Diag, lines: &[String], ends: &HashMap<usize, &'static str>, ow
     }
     // loop i in 1 to 5
     if hl == "to" && code.trim_start().to_lowercase().starts_with("loop ") && code.contains(" in ") {
-        d.msg = "To count between two numbers, write `from`.".into();
-        d.fix = "like: loop i from 1 to 5".into();
+        d.msg = "To count, say how many rounds.".into();
+        d.fix = "like: loop 5 . In it, `count` is the number of the round.".into();
         d.instead = Some(line(code.replacen(" in ", " from ", 1)));
         return d;
     }
@@ -7929,6 +9108,20 @@ fn better(mut d: Diag, lines: &[String], ends: &HashMap<usize, &'static str>, ow
             d.msg = "Numbers don't have commas in them.".into();
             d.fix = "write it without. To show it with commas, use  commas(number) .".into();
             d.instead = Some(line(c[..i].iter().chain(&c[i + 1..]).collect()));
+        }
+    }
+    // if found        if not found
+    if d.instead.is_none() && (d.msg.ends_with("needs a check, but this is a thing.") || d.msg.ends_with("and this is a thing.")) {
+        let head = code.trim_start();
+        let from = ["if ", "else if ", "loop while "].iter().find(|w| head.starts_with(**w)).map(|w| code.len() - head.len() + w.len());
+        if let Some(p) = from {
+            let rest = code[p..].trim_start();
+            let (no, name) = rest.strip_prefix("not ").map_or((false, rest), |r| (true, r.trim_start()));
+            let n = name.find(|c: char| !c.is_alphanumeric() && c != '_' && c != '.').unwrap_or(name.len());
+            let after = name[n..].trim_start();
+            if n > 0 && (after.is_empty() || after.starts_with(',') || after.starts_with("then ")) {
+                d.instead = Some(line(format!("{}{} is {}{}", &code[..p], &name[..n], if no { "nothing" } else { "not nothing" }, &name[n..])));
+            }
         }
     }
     // "x" in quotes is only a good guess where some text could go
@@ -8194,6 +9387,11 @@ fn span(text: &str, d: &Diag) -> (usize, usize) {
     (start, end.max(start))
 }
 
+// a counting loop is shown as  loop 10
+fn count_tip(mut d: Diag) -> Diag {
+    if let Some((now, how)) = d.instead.as_ref().and_then(|l| counts::tip(l)) { d.instead = Some(now); d.fix = how; }
+    d
+}
 fn instead(text: &str, d: &Diag) -> Option<String> {
     let squash = |t: &str| t.chars().filter(|c| !c.is_whitespace()).collect::<String>().to_lowercase();
     if let Some(i) = &d.instead {
@@ -8238,13 +9436,14 @@ fn enable_vt() {
 }
 
 fn show(src: &str, ds: &[Diag], file: &str) {
+    let ds: Vec<Diag> = ds.iter().cloned().map(count_tip).collect();
     let color = std::io::stderr().is_terminal();
     if color {
         enable_vt();
     }
     let (red, green, bold, dim, rst) = if color { ("\x1b[31m", "\x1b[32m", "\x1b[1m", "\x1b[2m", "\x1b[0m") } else { ("", "", "", "", "") };
     let lines: Vec<&str> = src.lines().collect();
-    for d in ds {
+    for d in &ds {
         let text = lines.get(d.line.wrapping_sub(1)).copied().unwrap_or("");
         let chars: Vec<char> = text.chars().collect();
         let (s, e) = span(text, d);
@@ -8287,7 +9486,7 @@ fn json_str(s: &str) -> String {
 // ---- what the editor needs: every function, thing and variable, with its kind and where it's made ----
 struct TypeInfo {
     vars: HashMap<String, String>,
-    params: HashMap<String, Vec<String>>,
+    params: HashMap<String, HashMap<String, String>>, // function -> input -> kind
     rets: HashMap<String, String>,
     parts: HashMap<String, Vec<String>>,
 }
@@ -8313,6 +9512,9 @@ fn outline_json(j: &Joined) -> String {
         let d = json_str(&doc.join("\n"));
         doc.clear();
         let low = t.to_lowercase();
+        let low = low.strip_prefix("private ").unwrap_or(&low).to_string();
+        let full = low.clone();
+        let low = if low.starts_with("function ") || low.starts_with("remember ") || low.starts_with("thing ") { kinds::bare(&low) } else { low };
         // choices mood has happy, sad
         if let Some((name, rest)) = low.strip_prefix("choices ").and_then(|r| r.split_once(" has ")) {
             vars.push(format!("{{\"name\":{},\"type\":{},\"doc\":{},{}}}", json_str(name.trim()), json_str(&format!("choices: {}", rest.trim())), d, at));
@@ -8328,7 +9530,9 @@ fn outline_json(j: &Joined) -> String {
             if name.contains('.') {
                 params.insert(0, "me".into());
             }
-            let pt = ti.as_ref().and_then(|x| x.params.get(&name).cloned()).unwrap_or_default();
+            let _ = &full;
+            let known = ti.as_ref().and_then(|x| x.params.get(&name));
+            let pt: Vec<String> = known.map(|k| params.iter().map(|p| k.get(p).cloned().unwrap_or_else(|| "a function".into())).collect()).unwrap_or_default();
             let rt = ti.as_ref().and_then(|x| x.rets.get(&name).cloned()).unwrap_or_default();
             funcs.push(format!("{{\"name\":{},\"params\":{},\"types\":{},\"returns\":{},\"doc\":{},{}}}", json_str(&name), jl(&params), jl(&pt), json_str(&rt), d, at));
             inside = body.trim().is_empty();
@@ -8341,7 +9545,8 @@ fn outline_json(j: &Joined) -> String {
         if let Some(rest) = low.strip_prefix("thing ") {
             if let Some((name, parts)) = rest.split_once(" has ") {
                 // thing dog is a pet has tricks or 0   has the pet's parts too
-                let (name, parent) = name.split_once(" is a").map_or((name, ""), |(n, p)| (n, p.trim_start_matches('n').trim()));
+                let (name, parent) = name.split_once(" is a").filter(|x| x.1.starts_with([' ', 'n'])).map_or((name.split(" is ").next().unwrap_or(name), ""), |(n, p)| (n, p.trim_start_matches('n').trim()));
+                let parent = parent.split([' ', ',']).next().unwrap_or("");
                 let name = name.trim().to_string();
                 let mut all: Vec<String> = parts_of.get(parent).cloned().unwrap_or_default();
                 all.extend(parts.split(',').map(|p| p.split_once(" or ").map_or(p, |x| x.0).trim().to_string()).filter(|p| !p.is_empty()));
@@ -8385,6 +9590,7 @@ fn outline_json(j: &Joined) -> String {
 }
 
 fn to_json(src: &str, ds: &[Diag]) -> String {
+    let ds: Vec<Diag> = ds.iter().cloned().map(count_tip).collect();
     let lines: Vec<&str> = src.lines().collect();
     let items: Vec<String> = ds
         .iter()
@@ -8580,14 +9786,28 @@ fn web_page(title: &str, js: &str) -> String {
 }
 
 fn native(code: &str, rs: &Path, exe: &Path) -> Result<(), String> {
+    native_as(code, rs, exe, &[])
+}
+fn native_as(code: &str, rs: &Path, exe: &Path, more: &[&str]) -> Result<(), String> {
     std::fs::write(rs, code).map_err(|e| format!("Couldn't write {}: {}", rs.display(), e))?;
-    let out = Command::new(rustc())
+    let make = || Command::new(rustc())
         .args(if code.contains("catch_unwind") { vec![] } else { vec!["-C", "panic=abort"] })
-        .args(["--edition", "2021", "-O", "-C", "strip=symbols", "--crate-name", "lakerek_program", "-o"])
+        .args(["--edition", "2021", "-O", "-C", "strip=symbols", "--crate-name", "lakerek_program"])
+        .args(more)
+        .arg("-o")
         .arg(exe)
         .arg(rs)
         .output()
-        .map_err(|_| "Lakerek needs Rust installed to make programs. Get it from https://rustup.rs".to_string())?;
+        .map_err(|_| "Lakerek needs Rust installed to make programs. Get it from https://rustup.rs".to_string());
+    let mut out = make()?;
+    if !out.status.success() {
+        // the quicker way didn't fit this program: use the plain one
+        if let Some(plain) = quick::plain(code) {
+            if std::env::var("LAKEREK_STRICT").is_ok() { eprintln!("QUICK {}", String::from_utf8_lossy(&out.stderr)); }
+            std::fs::write(rs, plain).map_err(|e| format!("Couldn't write {}: {}", rs.display(), e))?;
+            out = make()?;
+        }
+    }
     if !out.status.success() {
         // a mistake in a .rs file of the program's own
         let said = String::from_utf8_lossy(&out.stderr).to_string();
@@ -8632,10 +9852,58 @@ fn join_files(path: &Path, src: &str) -> Result<Joined, Diag> {
     let mut seen = vec![std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())];
     let dir = path.parent().map(|p| p.to_path_buf()).unwrap_or_default();
     add_file(&dir, src, 0, None, &mut j, &mut lines, &mut seen)?;
+    keep_private(&mut lines, &j)?;
     j.src = lines.join("\n");
     // import "proof" switches on needs, promise, always, prove...
     PROOF_ON.with(|p| p.set(j.files.iter().skip(1).any(|f| f.trim_end_matches(".lak") == "proof")));
     Ok(j)
+}
+// private function helper x = ...      private rate = 18      private thing node has ...
+// Only the file it's in can use it. Two files can each have a private `helper`, and nobody notices
+fn keep_private(lines: &mut [String], j: &Joined) -> Result<(), Diag> {
+    let mut mine: Vec<(usize, String, usize)> = Vec::new(); // its file, its name, its line
+    for (i, l) in lines.iter_mut().enumerate() {
+        let t = l.trim_start();
+        let Some(r) = t.strip_prefix("private ") else { continue };
+        let r = r.trim_start();
+        let rest = ["function ", "thing ", "fixed ", "interface ", "remember function "].iter().find_map(|w| r.strip_prefix(w)).unwrap_or(r);
+        let name: String = rest.trim_start().chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+        let after = rest.trim_start()[name.len()..].trim_start();
+        if name.is_empty() || rest.len() == r.len() && !after.starts_with('=') && !after.starts_with("as ") {
+            continue; // `private` is a name of its own here
+        }
+        if after.starts_with('.') {
+            return Err(dg(j.from[i].2, "A thing's function can't be private yet.", format!("make it a function of its own, like:  private function {}_{} me =", name, after[1..].split(|c: char| !c.is_alphanumeric() && c != '_').next().unwrap_or(""))).hl("private").stop());
+        }
+        let ind = l[..l.len() - t.len()].to_string();
+        let now = format!("{}{}", ind, r);
+        *l = now;
+        mine.push((j.from[i].0, name.to_lowercase(), i));
+    }
+    for (n, (file, name, at)) in mine.iter().enumerate() {
+        let uses = |l: &str| { let mut w = Vec::new(); free_words(&lex(l, 1).unwrap_or_default(), &mut w); w.iter().any(|x| x == name) };
+        // the other files: one with its own of that name is fine
+        let makes = |f: usize| mine.iter().any(|m| m.0 == f && m.1 == *name) || lines.iter().enumerate().any(|(i, l)| j.from[i].0 == f && (l.trim_start().strip_prefix("function ").or_else(|| l.trim_start().strip_prefix("thing ")).unwrap_or(l.trim_start()).to_lowercase().strip_prefix(name.as_str()).map_or(false, |r| l.contains("function ") || r.trim_start().starts_with('=') || l.contains("thing "))));
+        for f in 0..j.files.len() {
+            if f == *file || makes(f) {
+                continue;
+            }
+            if let Some(i) = (0..lines.len()).find(|i| j.from[*i].0 == f && uses(&lines[*i])) {
+                let home = Path::new(&j.files[*file]).file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default();
+                return Err(dg(j.from[i].2, format!("`{}` is private: only {} can use it.", name, home), format!("use something else from {}, or take the word `private` off its line there.", home)).hl(name));
+            }
+        }
+        if j.files.len() > 1 {
+            let new = format!("{}{}{}b", name, MARK, 900 + n);
+            for i in 0..lines.len() {
+                if j.from[i].0 == *file {
+                    lines[i] = fix::rename_in(&lines[i], name, &new, true);
+                }
+            }
+        }
+        let _ = at;
+    }
+    Ok(())
 }
 fn add_file(dir: &Path, src: &str, fi: usize, main_line: Option<usize>, j: &mut Joined, lines: &mut Vec<String>, seen: &mut Vec<PathBuf>) -> Result<(), Diag> {
     for (i, l) in src.lines().enumerate() {
@@ -8748,6 +10016,10 @@ fn get_packages(from: Option<&str>) -> Result<i32, String> {
         } else {
             w
         };
+        // https://github.com/someone/maths@v1.2   is one version of it
+        let whole = w;
+        let (w, version) = packs::split_version(w);
+        let w = &w;
         let name = w.trim_end_matches(['/', '\\']).rsplit(['/', '\\']).next().unwrap_or(w).trim_end_matches(".git").to_lowercase();
         let dest = dir.join(&name);
         if dest.exists() {
@@ -8757,13 +10029,20 @@ fn get_packages(from: Option<&str>) -> Result<i32, String> {
             continue;
         }
         let local = Path::new(w);
+        let held = packs::read(&dir).into_iter().find(|l| l.name == name);
+        let mut commit = String::from("folder");
         let ok = if local.is_dir() {
             copy_dir(local, &dest).map_err(|e| format!("I couldn't copy {}: {}", w, e))?;
             true
-        } else if w.starts_with("http://") || w.starts_with("https://") || w.starts_with("git@") {
-            match Command::new("git").args(["clone", "--depth", "1", "--quiet", w.as_str()]).arg(&dest).status() {
-                Ok(s) => s.success(),
-                Err(_) => return Err("Getting a package from the internet needs git.\nWhat to do: install it from git-scm.com, then try again.".to_string()),
+        } else if ["http://", "https://", "git@", "ssh://", "file://"].iter().any(|x| w.starts_with(x)) {
+            // the locked commit when there is one, unless they ask for another version
+            let at = version.clone().or_else(|| held.as_ref().filter(|_| from.is_none()).and_then(|l| l.version.split_whitespace().last().map(String::from)).filter(|v| v.len() == 40));
+            match packs::clone(w, at.as_deref(), &dest)? {
+                Some(c) => {
+                    commit = if let Some(v) = version.as_ref().filter(|v| **v != c) { format!("{} {}", v, c) } else { c };
+                    true
+                }
+                None => false,
             }
         } else {
             println!("I can't find a folder or link called \"{}\".", w);
@@ -8774,12 +10053,24 @@ fn get_packages(from: Option<&str>) -> Result<i32, String> {
             continue;
         }
         let _ = std::fs::remove_dir_all(dest.join(".git"));
+        let print = packs::fingerprint(&dest).map_err(|e| e.to_string())?;
+        if let Some(l) = held.filter(|l| from.is_none() && l.print != print) {
+            // it was only just put there, so it can go again
+            let _ = std::fs::remove_dir_all(&dest);
+            println!("{} isn't the copy this program was made with, so I didn't keep it.\nWhat to do: if the new one is right, get it by its link:  lakerek get {}", name, l.from);
+            bad += 1;
+            continue;
+        }
+        let mut locks: Vec<packs::Lock> = packs::read(&dir).into_iter().filter(|l| l.name != name).collect();
+        locks.push(packs::Lock { name: name.clone(), from: w.clone(), version: commit.clone(), print });
+        packs::write(&dir, &locks)?;
         if !dest.join(format!("{}.lak", name)).is_file() && !dest.join("main.lak").is_file() {
             println!("Note: packages/{} has no {}.lak or main.lak, so import \"{}\" won't find it.", name, name, name);
         }
-        if !saved.contains(w) {
-            let mut all = saved.clone();
-            all.push(w.clone());
+        if !saved.contains(whole) {
+            // one line for each package: a new version takes the old one's place
+            let mut all: Vec<String> = std::fs::read_to_string(&list_path).unwrap_or_default().lines().filter(|l| packs::split_version(l.trim()).0 != *w).map(String::from).collect();
+            all.push(whole.clone());
             let _ = std::fs::write(&list_path, all.join("\n") + "\n");
         }
         println!("Got {}. Use it with:  import \"{}\"", name, name);
@@ -8987,20 +10278,96 @@ fn closers(ch: char, after: &[char]) -> &'static [char] {
         _ => &['\'', '‘', '’'],
     }
 }
+fn jsonish(t: &str) -> bool {
+    let t = t.trim();
+    t.starts_with("{\"") || t.starts_with("[{\"") || t.starts_with("[\"") || t.starts_with("{ \"") || t.starts_with("[ {")
+}
+// "one\ntwo"  has a new line in it, and \t is a tab. In a place on a computer they're part of a name:  "C:\notes\today.txt"
+fn new_lines(t: String) -> String {
+    // JSON in ' ' has its own  \"  and  \n
+    if t.starts_with(['[', '{']) && t.contains("\"") && t.replace("\\\"", "").contains('"') && jsonish(&t) {
+        return t;
+    }
+    let t = if t.contains("\\\"") || t.contains("\\'") { t.replace("\\\"", "\"").replace("\\'", "'") } else { t };
+    if !t.contains("\\n") && !t.contains("\\t") {
+        return t;
+    }
+    let path = t.contains(":\\") || t.starts_with("\\\\") || t.starts_with(".\\") || !t.contains(' ') && {
+        let end = t.rsplit('\\').next().unwrap_or("");
+        end.split_once('.').map_or(false, |(a, z)| a.len() > 1 && (2..5).contains(&z.len()) && z.chars().all(|c| c.is_ascii_alphanumeric())) && !t.contains(['{', '<', ',', ':'])
+    };
+    if path { t } else { t.replace("\\n", "\n").replace("\\t", "\t") }
+}
+// "Names: {join(names, ", ")}!"   The text goes on after a quote mark that's inside the brackets of a { }.
+// Gives where the text that starts after `from` ends. "{go(" + x + ")}" is still three pieces
+fn text_end(c: &[char], from: usize, close: &[char]) -> usize {
+    let (mut i, mut hole, mut deep, mut said) = (from, None::<usize>, 0i32, false);
+    while i < c.len() {
+        let ch = c[i];
+        // "He said \"hi\" to me"     but  "C:\photos\"  ends there
+        // and so does  "photos\" + name   or a text that's only  "\"
+        let slash = close.contains(&ch) && i > from && c[i - 1] == '\\' && c[i + 1..].contains(&ch) && (said || {
+            let next = c[i + 1..].iter().find(|x| !x.is_whitespace());
+            c[from..i].iter().rev().take_while(|x| **x == '\\').count() == 1
+                && !matches!(next, Some(',' | ')' | '+' | ']' | ':' | '=' | '#'))
+                && !c[from..i].windows(2).any(|w| w == [':', '\\'])
+        });
+        if slash {
+            said = true;
+        } else if close.contains(&ch) {
+            // {name or "friend"}   {if n > 1 then "many" else "one"}
+            let before = |h: usize| c[h + 1..i].iter().collect::<String>().trim_end().to_lowercase();
+            let inside = hole.map_or(false, |h| c.get(h + 1).map_or(false, |x| x.is_alphabetic()) && (deep > 0 || ["[", " then", " else", " or", " is", " has", " with", " by", " of", " contains", " in", "=", "+"].iter().any(|w| before(h).ends_with(w))));
+            let z = (i + 1..c.len()).find(|k| close.contains(&c[*k])).filter(|z| {
+                let mid: String = c[i + 1..*z].iter().collect();
+                let m = mid.trim();
+                let glue = m.len() > 2 && m.starts_with(['+', ',']) && m.ends_with(['+', ',']);
+                // the brackets and the { } have to finish in this same text
+                let mut d = deep;
+                let end = if deep == 0 { Some(0) } else { c[*z + 1..].iter().position(|x| { d += (*x == '(') as i32 - (*x == ')') as i32; d == 0 }) };
+                let done = end.and_then(|e| c[z + 1 + e..].iter().position(|x| *x == '}').map(|p| z + 1 + e + p));
+                !glue && done.map_or(false, |d| c[d..].iter().any(|x| close.contains(x)))
+            });
+            match (inside, z) {
+                (true, Some(z)) => i = z,
+                _ => return i,
+            }
+        } else if ch == '{' {
+            hole = Some(i);
+            deep = 0;
+        } else if ch == '}' {
+            hole = None;
+        } else if hole.is_some() {
+            deep += (ch == '(') as i32 - (ch == ')') as i32;
+        }
+        i += 1;
+    }
+    i
+}
 // where the code part of a line ends (a # outside strings starts a comment)
 fn split_comment(l: &str) -> (&str, &str) {
     let mut q: Option<&[char]> = None;
     let rest: Vec<char> = l.chars().collect();
+    let mut end = 0;
     for (n, (i, ch)) in l.char_indices().enumerate() {
         match q {
-            Some(c) if c.contains(&ch) => q = None,
+            Some(c) if n >= end && c.contains(&ch) => q = None,
             Some(_) => {}
-            None if matches!(ch, '"' | '“' | '”' | '\'' | '‘' | '’') => q = Some(closers(ch, &rest[n + 1..])),
+            None if matches!(ch, '"' | '“' | '”' | '\'' | '‘' | '’') => {
+                let c = closers(ch, &rest[n + 1..]);
+                end = text_end(&rest, n + 1, c);
+                q = Some(c);
+            }
             None if ch == '#' => return (&l[..i], &l[i..]),
             None => {}
         }
     }
     (l, "")
+}
+fn uses_item(e: &Expr) -> bool {
+    let mut yes = false;
+    prove::walk(e, &mut |x| yes |= matches!(x, Expr::Var(n) if n == "item"));
+    yes
 }
 // is there a comma outside brackets and strings? (`if x, print(x)` is a one-line if)
 // tag "div.box"  goes around the lines under it.  tag "p" "words"  and  tag "br"  are finished on their own line
@@ -9085,7 +10452,7 @@ fn format_src(src: &str) -> String {
         }
         let low = tidy.to_lowercase();
         let first = low.split(|c: char| !c.is_alphanumeric() && c != '_').next().unwrap_or("");
-        let mid = low == "if it fails" || first == "else" || first == "is" || first == "otherwise";
+        let mid = low.starts_with("if it fails") || first == "else" || first == "is" || first == "otherwise" || low.trim() == "always";
         let closes = first == "end";
         let opens = match first {
             _ if mid => false,
@@ -9168,11 +10535,14 @@ fn read_src(file: &str) -> Result<(PathBuf, String), String> {
     Ok((p, src))
 }
 
-const USAGE: &str = "Lakerek 2.2.0
+const USAGE: &str = "Lakerek 3.0.0
 
   lakerek play              write and run programs in your browser, with lessons (or: lakerek play file.lak)
   lakerek run   file.lak    check, compile and run it (words after the file go to args())
   lakerek build file.lak    make file.exe you can share
+  lakerek library file.lak  its functions for C, C++, C#, Rust, Go, Java, JavaScript, TypeScript and Python programs
+  lakerek convert shop.py   turn a Python, JavaScript or TypeScript program into Lakerek
+  lakerek docs file.lak     a page that says what each function takes and gives, from the notes above them
   lakerek share file.lak    let people on your wifi join a program with `live` values
   lakerek web   file.lak    make file.html that runs in any browser
   lakerek web   folder      make a website from every page in the folder
@@ -9182,38 +10552,71 @@ const USAGE: &str = "Lakerek 2.2.0
   lakerek files file.lak folder --server https://...   its pages and pictures in a folder, for another web host like Firebase
   lakerek secret file.lak NAME   give the online program a password that only it can read
   lakerek debug file.lak    run it one line at a time
-  lakerek test  file.lak    run its test blocks
+  lakerek editor            help for your code editor: mistakes, suggestions, renaming (editors start this themselves)
+  lakerek debugger          lets your code editor stop a program at any line (editors start this themselves)
+  lakerek test  file.lak    run its test blocks (--report results.xml writes them down for a build server)
+  lakerek test  file.lak --cover   how much of it the tests ran (--need 80 stops a build below 80%, --lcov lines.info for other tools)
+  lakerek audit file.lak    what it can touch, where its parts come from, and what isn't safe (--sbom parts.json lists its parts)
   lakerek prove file.lak    prove the promises in it (import \"proof\")
+  lakerek ship  file.lak    everything Docker, Kubernetes, Amazon and Azure need to run it, in a folder
   lakerek format file.lak   tidy its spacing and indenting
-  lakerek check file.lak    only look for mistakes
+  lakerek check file.lak    only look for mistakes (--sarif found.sarif lists them for GitHub and other code checkers)
+  lakerek explain file.lak  what it does, line by line, in plain English (or one line: lakerek explain file.lak 12)
   lakerek undo  file.lak    put a program back to how it was before its last fix
   lakerek fix   file.lak    put the mistakes in it right for you
   lakerek check folder      every program in a folder at once (also: test, fix, undo and format)
-  lakerek get <link>        get a package (or: lakerek get  to get every package in packages/list.txt)
+  lakerek get <link>        get a package, or one version of it with @v1.2 at the end (or: lakerek get  to get every package in packages/list.txt)
+  lakerek get check         are the packages still exactly the locked copies? (get lock: lock them as they are)
   lakerek packages          list the packages you can import
   lakerek search <word>     find a package in the package index
   lakerek words             what words there are (lakerek words money  shows the ones about money)
-  lakerek new mygame game   start a new folder: program, page, game, shop or server
+  lakerek new mygame game   start a new folder: program, page, shop, orders, server, company or game
   lakerek watch file.lak    run it again every time you save
   lakerek time  file.lak    run it and say how long it took
   lakerek file.lak          same as run";
 
 fn run_cmd(args: &[String]) -> Result<i32, String> {
+    // lakerek test shop --report results.xml:  what a build server reads (the JUnit way, from Java)
+    if let Some(k) = args.iter().position(|a| a == "--report").filter(|_| args.first().map_or(false, |a| a == "test")) {
+        let Some(out) = args.get(k + 1) else {
+            println!("Say where the report goes, like:  lakerek test shop.lak --report results.xml");
+            return Ok(1);
+        };
+        let list = std::env::temp_dir().join(format!("lakerek-report-{}.txt", std::process::id()));
+        std::fs::write(&list, "").map_err(|e| e.to_string())?;
+        std::env::set_var("LAKEREK_REPORT", &list);
+        let rest: Vec<String> = args.iter().enumerate().filter(|(i, _)| *i != k && *i != k + 1).map(|x| x.1.clone()).collect();
+        let code = run_cmd(&rest)?;
+        let got = std::fs::read_to_string(&list).unwrap_or_default();
+        let _ = std::fs::remove_file(&list);
+        tools::report(&got, Path::new(out), rest.get(1).map_or("tests", |x| x.as_str()), code)?;
+        println!("The report is in {}", out);
+        return Ok(code);
+    }
+    if args.first().map_or(false, |a| a == "test") && args.iter().any(|a| a == "--cover") { return trust::cover(args); }
+    if args.first().map_or(false, |a| a == "check") && args.iter().any(|a| a == "--sarif") { return trust::sarif(args); }
+    if args.first().map_or(false, |a| a == "audit") { return trust::audit(args); }
     let all_args = args.to_vec();
     let json = args.iter().any(|a| a == "--json");
     let outline = args.iter().any(|a| a == "--outline");
     let args: Vec<&String> = args.iter().filter(|a| *a != "--json" && *a != "--outline").collect();
     match args.as_slice() {
+        [c] if matches!(c.as_str(), "editor" | "lsp") => return Ok(lsp::serve()),
+        [c] if c.as_str() == "debugger" => return Ok(dap::serve()),
         [c] if c.as_str() == "get" => return get_packages(None),
         [c] if c.as_str() == "packages" => return Ok(list_packages()),
         [c] if c.as_str() == "search" => return Ok(search_packages("")),
         [c, f] if c.as_str() == "search" => return Ok(search_packages(f)),
+        [c, f] if c.as_str() == "get" && f.as_str() == "check" => return packs::check(),
+        [c, f] if c.as_str() == "get" && f.as_str() == "lock" => return packs::lock_now(),
         [c, f] if c.as_str() == "get" => return get_packages(Some(f.as_str())),
         [c] if c.as_str() == "words" => return Ok(tools::words(None)),
         [c, w @ ..] if c.as_str() == "words" => return Ok(tools::words(Some(&w.iter().map(|x| x.as_str()).collect::<Vec<_>>().join("_")))),
         [c, n] if c.as_str() == "new" => return tools::new(n, None),
         [c, n, k] if c.as_str() == "new" => return tools::new(n, Some(k.as_str())),
         [c, w @ ..] if c.as_str() == "watch" => return tools::watch(w),
+        [c, f] if c.as_str() == "convert" => return convert::run(f, None),
+        [c, f, to] if c.as_str() == "convert" => return convert::run(f, Some(to.as_str())),
         _ => {}
     }
     // lakerek run mysite: the whole website, on this computer
@@ -9226,11 +10629,11 @@ fn run_cmd(args: &[String]) -> Result<i32, String> {
     let mut given: Vec<String> = vec![];
     let mut args = args;
     let file_at = if args.first().map_or(false, |a| a.ends_with(".lak")) { 0 } else { 1 };
-    if args.len() > file_at + 1 && (file_at == 0 || args[0] == "run") {
+    if args.len() > file_at + 1 && (file_at == 0 || args[0] == "run" || args[0] == "debug") {
         given = args.split_off(file_at + 1).into_iter().cloned().collect();
     }
     let mut extra: Vec<String> = vec![];
-    if args.len() > 2 && matches!(args[0].as_str(), "cloud" | "publish" | "secret" | "files") {
+    if args.len() > 2 && matches!(args[0].as_str(), "cloud" | "publish" | "secret" | "files" | "explain") {
         extra = args.split_off(2).into_iter().cloned().collect();
     }
     if args.len() == 2 && matches!(args[0].as_str(), "check" | "test" | "fix" | "undo" | "format") && Path::new(args[1].as_str()).is_dir() {
@@ -9281,21 +10684,31 @@ fn run_cmd(args: &[String]) -> Result<i32, String> {
         let (path, main_src) = read_src(file)?;
         return cloud::run(cmd, &path, &main_src, extra);
     }
-    if !matches!(cmd, "run" | "build" | "check" | "rust" | "web" | "js" | "debug" | "test" | "prove" | "time" | "share" | "play-make") {
+    if !matches!(cmd, "explain" | "docs" | "run" | "build" | "library" | "check" | "rust" | "web" | "js" | "debug" | "test" | "prove" | "time" | "share" | "ship" | "play-make" | "play-watch") {
         println!("{}", USAGE);
         return Ok(1);
     }
     let (path, main_src) = read_src(file)?;
     *PROGRAM.lock().unwrap_or_else(|e| e.into_inner()) = path.file_stem().map(|s| s.to_string_lossy().to_string()).filter(|s| s != "-").unwrap_or_default();
+    if cmd == "ship" {
+        std::env::set_var("LAKEREK_TARGET", "linux"); // what's inside a container is always Linux
+    }
     let testing = cmd == "test";
     let timing = cmd == "time";
+    if cmd == "library" || cmd == "docs" {
+        library::ON.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
     let cmd = if timing {
         "run"
+    } else if cmd == "play-watch" {
+        WATCH_MODE.store(true, std::sync::atomic::Ordering::Relaxed);
+        "play-make"
     } else if cmd == "debug" {
         DEBUG_MODE.store(true, std::sync::atomic::Ordering::Relaxed);
         "run"
     } else if testing {
         TEST_MODE.store(true, std::sync::atomic::Ordering::Relaxed);
+        if std::env::var("LAKEREK_COVER_LIST").is_ok() { trust::COVER.store(true, std::sync::atomic::Ordering::Relaxed); }
         "run"
     } else {
         cmd
@@ -9322,6 +10735,10 @@ fn run_cmd(args: &[String]) -> Result<i32, String> {
     let clock = std::time::Instant::now();
     let (diags, compiled) = check_all(&src);
     let diags = remap(diags, &joined);
+    let (diags, compiled) = match if diags.is_empty() && !matches!(cmd, "prove" | "explain") { trust::strict(&main_src, look::all(&main_src, &joined)) } else { vec![] } {
+        slips if slips.is_empty() => (diags, compiled),
+        slips => (slips, None),
+    };
     if cmd == "prove" {
         let rep = REPORT.with(|r| r.borrow_mut().take()).unwrap_or_default();
         if rep.items.is_empty() && diags.is_empty() {
@@ -9336,6 +10753,15 @@ fn run_cmd(args: &[String]) -> Result<i32, String> {
             show(&main_src, &diags, &path.display().to_string());
             return fix::offer(&path, &main_src, &all_args);
         }
+        return Ok(0);
+    }
+    if cmd == "explain" {
+        if !diags.is_empty() {
+            show(&main_src, &diags, &path.display().to_string());
+            println!("A program can only be explained when it has no mistakes.");
+            return fix::offer(&path, &main_src, &all_args);
+        }
+        print!("{}", explain::explain(&main_src.lines().map(|l| { let t = l.trim_start(); match t.strip_prefix("private ").filter(|r| !r.trim_start().starts_with('=')) { Some(r) => format!("{}{}", &l[..l.len() - t.len()], r), None => l.to_string() } }).collect::<Vec<_>>().join("\n"), extra.first().and_then(|n| n.parse().ok()), &path.file_name().unwrap_or_default().to_string_lossy()));
         return Ok(0);
     }
     let many = joined.files.len() > 1;
@@ -9371,8 +10797,18 @@ fn run_cmd(args: &[String]) -> Result<i32, String> {
         show(&main_src, &diags, &path.display().to_string());
         return fix::offer(&path, &main_src, &all_args);
     }
+    if cmd == "docs" {
+        if !diags.is_empty() {
+            show(&main_src, &diags, &path.display().to_string());
+            return Ok(1);
+        }
+        return tools::docs(&path, &main_src);
+    }
     // a program with a `page` lives in the browser
     let live = LIVE_ON.with(|l| l.get());
+    if live || page_on() || browser_on() {
+        dap::page();
+    }
     if live && matches!(cmd, "run" | "build" | "share") && !testing {
         return live_cmd(cmd, &path, &main_src, diags, compiled.is_some(), &joined);
     }
@@ -9447,6 +10883,9 @@ fn run_cmd(args: &[String]) -> Result<i32, String> {
     if many {
         code = code.replacen("static WHERE: &[&str] = &[];", &where_table(&joined, false), 1);
     }
+    if testing && std::env::var("LAKEREK_COVER_LIST").is_ok() {
+        code = trust::table(&code);
+    }
     if testing {
         code = code.replacen("    run(&mut g);\n", "    let code = run_tests(&mut g);\n    flush_out();\n    std::process::exit(code);\n", 1);
     }
@@ -9454,25 +10893,62 @@ fn run_cmd(args: &[String]) -> Result<i32, String> {
         code = code.replace("\"__LAKEREK_PY_HOME__\"", &format!("{:?}", python_home()?));
         offer_pip(&src);
     }
+    code = dap::dress(code, &joined, &path);
     match cmd {
+        "ship" => {
+            if uses_py {
+                println!("{} uses Python, and `lakerek ship` can't pack Python yet.\nWhat to do: take out the Python import, or ask Python over the internet with  fetch", path.display());
+                return Ok(1);
+            }
+            if code.contains("fn w_window(") {
+                println!("{} opens a window, and a server in a cloud doesn't have a screen.\nWhat to do: make it a page instead:  lakerek web {}", path.display(), file);
+                return Ok(1);
+            }
+            let lines: Vec<(usize, Vec<Tok>)> = src.lines().enumerate().filter_map(|(i, l)| lex(l, i + 1).ok().map(|t| (i + 1, t))).collect();
+            ship::make(&path, &lines, &code, code.contains("const KEEP_FILE"), &work::WRITTEN.with(|w| w.borrow().clone()))
+        }
         "run" => {
             let dir = std::env::temp_dir().join("lakerek-cache");
             std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
             let h = format!("{:016x}", hash(&code));
             let exe = dir.join(format!("{}{}", h, std::env::consts::EXE_SUFFIX));
             if !exe.exists() {
-                native(&code, &dir.join(format!("{}.rs", h)), &exe)?;
+                // made under a name of its own first, so two Lakereks that run the same program at once don't get in each other's way
+                let mine = dir.join(format!("{}-{}", h, std::process::id()));
+                let made = mine.with_extension("tmp.exe");
+                native(&code, &mine.with_extension("rs"), &made)?;
+                let _ = std::fs::remove_file(mine.with_extension("rs"));
+                if std::fs::rename(&made, &exe).is_err() {
+                    let _ = std::fs::remove_file(&made);
+                    if !exe.exists() { return Err(format!("Couldn't write {}.", exe.display())); }
+                }
             }
             let began = std::time::Instant::now();
-            let st = Command::new(&exe).args(&given).status().map_err(|e| e.to_string())?;
+            let ran = std::env::temp_dir().join(format!("lakerek-ran-{}.txt", std::process::id()));
+            let mut go = Command::new(&exe);
+            go.args(&given).env("LAKEREK_FILE", path.display().to_string());
+            if testing && std::env::var("LAKEREK_COVER_LIST").is_ok() { go.env("LAKEREK_COVER", &ran); }
+            let st = go.status().map_err(|e| e.to_string())?;
+            if let (true, Ok(list), Ok(got)) = (testing, std::env::var("LAKEREK_COVER_LIST"), std::fs::read_to_string(&ran)) {
+                let _ = std::fs::remove_file(&ran);
+                trust::keep(&got, &list, &joined, &path);
+            }
             if timing {
                 println!("\nIt ran for {:.3} seconds. (Getting it ready took {:.3}.)", began.elapsed().as_secs_f64(), (began - clock).as_secs_f64());
             }
             Ok(st.code().unwrap_or(1))
         }
+        "library" => {
+            let (js, _) = compile_to(&src, true).map_err(|d| d.msg)?;
+            let mut js = js.replacen("/*PROOF*/", &guards(true), 1);
+            if many {
+                js = js.replacen("const WHERE = [];", &where_table(&joined, true), 1);
+            }
+            library::make(&path, &main_src, &code, &js)
+        }
         "build" => {
             let exe = path.with_extension(std::env::consts::EXE_EXTENSION);
-            let rs = std::env::temp_dir().join(format!("lakerek-{:016x}.rs", hash(&code)));
+            let rs = std::env::temp_dir().join(format!("lakerek-{:016x}-{}.rs", hash(&code), std::process::id()));
             native(&code, &rs, &exe)?;
             let _ = std::fs::remove_file(&rs);
             println!("Made {}", exe.display());
@@ -9578,7 +11054,7 @@ fn run_packed() -> Option<i32> {
 // opens a link this program made itself (always http://localhost:...)
 // every word and how to write it, for the playground's help and colours
 fn words_json() -> String {
-    let mut all: Vec<(String, String)> = BUILTINS.iter().chain(SOFT).chain(game_list()).map(|b| (b.0.to_string(), b.2.to_string())).collect();
+    let mut all: Vec<(String, String)> = BUILTINS.iter().chain(SOFT).chain(game_list()).chain(work::list()).map(|b| (b.0.to_string(), b.2.to_string())).collect();
     all.extend(PAGE_BLOCKS.iter().chain(PAGE_WORDS).map(|w| (w.to_string(), page_like(w).to_string())));
     all.extend(lib_words().iter().filter(|w| !w.like.is_empty()).map(|w| (w.name.clone(), w.like.clone())));
     let mut seen = HashSet::new();
@@ -9598,11 +11074,12 @@ fn main() {
         std::process::exit(c);
     }
     let args: Vec<String> = std::env::args().skip(1).collect();
+    dap::hello();
     match run_cmd(&args) {
-        Ok(c) => std::process::exit(c),
+        Ok(c) => std::process::exit(dap::bye(c)),
         Err(e) => {
             eprintln!("{}", e);
-            std::process::exit(1)
+            std::process::exit(dap::bye(1))
         }
     }
 }

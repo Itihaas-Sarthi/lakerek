@@ -1,0 +1,34 @@
+thing customer has id = 0, name = "", owes = 0
+
+open_database setting("DB")
+db_step "1 customers", "create table if not exists customer (id bigserial primary key, name text, owes numeric)"
+db_step "2 phone", "alter table customer add column phone text"
+db_step "2 phone", "alter table customer add column phone text"
+keep_history()
+
+a = customer(0, "Asha", 12.5)
+a.id = db_add(a)
+print "added {a.id}"
+a.owes = 0.1 + 0.2
+db_change(a)
+all = db_read(customer, "where name = ?", "Asha")
+print length(all)
+print all[1].owes
+
+try
+  all or nothing
+    db_add(customer(0, "Half", 1))
+    fail "stop here"
+  end all
+if it fails
+  print "undone: {problem}"
+end try
+print db_number("select count(*) from customer where name = ?", "Half")
+print db_text("select what || ' ' || thing || ' ' || thing_id from history order by id desc limit 1")
+db_run("delete from customer")
+print db_number("select count(*) from customer")
+try
+  db_run("selec 1")
+if it fails
+  print problem
+end try

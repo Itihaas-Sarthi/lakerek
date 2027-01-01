@@ -154,6 +154,8 @@ fn jquote(s: &str) -> String {
     o
 }
 impl J {
+    // the words themselves, without the quote marks JSON puts around them
+    fn plain(&self) -> String { if let J::Str(s) = self { s.clone() } else { self.text() } }
     fn text(&self) -> String {
         match self {
             J::Null => "null".into(),
@@ -238,6 +240,7 @@ impl Take for bool {
         match j {
             J::Bool(b) => Ok(*b),
             J::Str(s) if ["true", "yes", "on", "1"].contains(&s.to_lowercase().as_str()) => Ok(true),
+            J::Num(n) if TAKE_SOFT.with(|t| t.get()) && (*n == 0.0 || *n == 1.0) => Ok(*n == 1.0),
             J::Str(s) if ["false", "no", "off", "0", ""].contains(&s.to_lowercase().as_str()) => Ok(false),
             x => Err(format!("needs to be true or false, but it was {}", x.text())),
         }
@@ -287,6 +290,13 @@ fn take_in<T: Take>(j: &J) -> Result<T, String> {
     match (j, TAKE_SOFT.with(|s| s.get())) {
         (J::Null, true) => T::blank().map_or_else(|| T::take(j), Ok),
         _ => T::take(j),
+    }
+}
+// a part with a ready-made value that says its kind can be left out:  price as number or 5
+fn part_left<T: Take>(j: &J, name: &str, ready: T) -> Result<T, String> {
+    match j {
+        J::Obj(v) if !v.iter().any(|(k, _)| k.to_lowercase() == name) => Ok(ready),
+        _ => part_or(j, name, ready),
     }
 }
 // a part with a ready-made value:  price or 5
@@ -372,6 +382,10 @@ fn cut_short(s: &str) -> String {
     if s.chars().count() > 160 { format!("{}...", s.chars().take(160).collect::<String>()) } else { s.to_string() }
 }
 fn part_of<T: Take>(j: &J, name: &str) -> Result<T, String> {
+    // a row like  ["Mug", 2]  has places in place of names
+    if let (J::Arr(v), Ok(n)) = (j, name.parse::<usize>()) {
+        return v.get(n - 1).map_or(Err(format!("needs {} or more things in it", n)), |x| T::take(x).map_err(|e| format!("has a mistake: number {} {}", n, e)));
+    }
     let J::Obj(v) = j else { return Err(format!("needs to look like {{\"{}\": ...}}, but it was {}", name, j.text())) };
     let soft = TAKE_SOFT.with(|s| s.get());
     match v.iter().find(|(k, x)| k.to_lowercase() == name && !(soft && matches!(x, J::Null))) {
@@ -435,6 +449,9 @@ fn dig_all(s: &str, path: &str, line: usize) -> Lst<String> {
 // fetch("https://...")  and  send("https://...", data).  curl comes with Windows, Mac and Linux, and does https.
 fn web_get(url: &str, data: Option<String>, key: &str, line: usize) -> String {
     let url = url.trim();
+    if let Some(t) = pretended(if data.is_some() { "POST" } else { "GET" }, url, data.as_deref().unwrap_or(""), line) {
+        return t;
+    }
     let low = url.to_lowercase();
     if !(low.starts_with("http://") || low.starts_with("https://")) || url.chars().any(|c| c.is_control()) {
         die(line, format!("\"{}\" isn't a web address.", url), "web addresses start with https://  like: fetch(\"https://example.com\")");
@@ -487,6 +504,9 @@ fn web_get(url: &str, data: Option<String>, key: &str, line: usize) -> String {
 // request("PATCH", url, data, dictionary("apikey", key)): any way of asking, with your own headers. Everything goes in quietly
 fn web_request(method: &str, url: &str, data: &str, heads: &[(String, String)], line: usize) -> String {
     let (url, method) = (url.trim(), method.trim().to_uppercase());
+    if let Some(t) = pretended(&method, url, data, line) {
+        return t;
+    }
     let low = url.to_lowercase();
     if !(low.starts_with("http://") || low.starts_with("https://")) || url.chars().any(|c| c.is_control()) {
         die(line, format!("\"{}\" isn't a web address.", url), "web addresses start with https://");
@@ -520,6 +540,137 @@ fn web_request(method: &str, url: &str, data: &str, heads: &[(String, String)], 
     body.to_string()
 }
 
+// a setting comes from the computer's own settings first, then  settings.txt  and  anything.secrets.txt  beside the program, with a line for each:  PORT = 8080
+fn setting(n: &str, ready: &str, line: usize) -> String {
+    static READ: std::sync::OnceLock<Vec<(String, String)>> = std::sync::OnceLock::new();
+    if let Ok(v) = std::env::var(n) {
+        return v;
+    }
+    let all = READ.get_or_init(|| {
+        let mut out = Vec::new();
+        let beside = std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf()));
+        for folder in [Some(std::path::PathBuf::from(".")), beside].into_iter().flatten() {
+            let mut files: Vec<_> = std::fs::read_dir(&folder).into_iter().flatten().flatten().map(|f| f.path()).filter(|p| p.file_name().and_then(|n| n.to_str()).map_or(false, |n| n == "settings.txt" || n.ends_with(".secrets.txt") || n == "secrets.txt")).collect();
+            files.sort();
+            for f in files {
+                for l in std::fs::read_to_string(f).unwrap_or_default().trim_start_matches('\u{feff}').lines() {
+                    if let Some((k, v)) = l.split_once('=').filter(|_| !l.trim_start().starts_with('#')) {
+                        let v = v.trim();
+                        let v = v.strip_prefix('"').and_then(|v| v.strip_suffix('"')).unwrap_or(v);
+                        out.push((k.trim().to_string(), v.to_string()));
+                    }
+                }
+            }
+        }
+        out
+    });
+    match all.iter().find(|p| p.0 == n) {
+        Some(p) => p.1.clone(),
+        None if ready == "\u{1}" => die(line, format!("There's no setting called \"{}\".", n), &format!("put a line like  {} = ...  in  settings.txt  beside the program", n)),
+        None => ready.to_string(),
+    }
+}
+static LOG: std::sync::Mutex<Option<(String, u64)>> = std::sync::Mutex::new(None);
+const LOG_FULL: u64 = 5_000_000;
+// one line each, whatever is in the text, so nobody can write a line that looks like the program's own
+fn write_log(kind: &str, said: &str) {
+    let t = local_now();
+    let id = REQUEST_ID.with(|r| r.borrow().clone());
+    let said: String = said.trim_end().chars().map(|c| if c == '\n' || c == '\r' || c.is_control() { ' ' } else { c }).collect();
+    let row = format!("{:04}-{:02}-{:02} {:02}:{:02}:{:02}  {:<7}  {}\n", t[0], t[1], t[2], t[3], t[4], t[5], kind, said);
+    let row = if !LOG_JSON.load(std::sync::atomic::Ordering::Relaxed) { row } else {
+        let who = WHO_IS.with(|w| w.borrow().clone());
+        let more = [("request", &id), ("who", &who)].iter().filter(|x| !x.1.is_empty()).map(|(k, v)| format!(",\"{}\":{}", k, jquote(v))).collect::<String>();
+        format!("{{\"time\":\"{}\",\"level\":\"{}\",\"message\":{}{}}}\n", utc_now(), match kind { "problem" => "error", k => k }, jquote(&said), more)
+    };
+    use std::io::Write;
+    let _ = std::io::stderr().write_all(row.as_bytes());
+    let mut to = LOG.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((file, size)) = to.as_mut() {
+        // a full file moves over:  shop.log  is new again, and the old ones are  shop.log.1  to  shop.log.5
+        if *size > LOG_FULL {
+            for i in (1..5).rev() {
+                let _ = std::fs::rename(format!("{}.{}", file, i), format!("{}.{}", file, i + 1));
+            }
+            let _ = std::fs::rename(&*file, format!("{}.1", file));
+            *size = 0;
+        }
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&*file) {
+            let _ = f.write_all(row.as_bytes());
+            *size += row.len() as u64;
+        }
+    }
+}
+fn log_to(file: &str, line: usize) {
+    if let Err(e) = std::fs::OpenOptions::new().create(true).append(true).open(file) {
+        die(line, format!("The log can't be written to \"{}\": {}", file, e), "check the folder is there");
+    }
+    let size = std::fs::metadata(file).map(|m| m.len()).unwrap_or(0);
+    *LOG.lock().unwrap_or_else(|e| e.into_inner()) = Some((file.to_string(), size));
+}
+static LOG_JSON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+// log_as "json":  one JSON object a line, which is what log programs like Splunk, Datadog and Loki read
+fn w_log_as(line: usize, how: &str) {
+    match how.trim().to_lowercase().as_str() {
+        "json" => LOG_JSON.store(true, std::sync::atomic::Ordering::Relaxed),
+        "words" | "text" => LOG_JSON.store(false, std::sync::atomic::Ordering::Relaxed),
+        o => die(line, format!("I can't write a log as \"{}\".", o), "use  log_as \"json\"  or  log_as \"words\""),
+    }
+}
+fn w_request_id(_: usize) -> String { REQUEST_ID.with(|r| r.borrow().clone()) }
+
+// ---- stand-ins for the internet, in a test ----
+// pretend "https://api.bank.com/rate", "83.2":  fetch, send and request get this answer from every address that starts like that
+struct Fake { at: String, answer: Result<String, String> }
+static FAKES: std::sync::Mutex<Vec<Fake>> = std::sync::Mutex::new(Vec::new());
+static SENT: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
+fn only_in_tests(word: &str, line: usize) {
+    if !TESTING.load(std::sync::atomic::Ordering::Relaxed) {
+        die(line, format!("`{}` only works in a test.", word), "put it between  test  and  end test");
+    }
+}
+fn fake(line: usize, at: &str, answer: Result<String, String>) {
+    only_in_tests("pretend", line);
+    FAKES.lock().unwrap_or_else(|e| e.into_inner()).insert(0, Fake { at: at.trim().to_string(), answer });
+    TEST_ENDS.with(|t| t.borrow_mut().push(|| {
+        FAKES.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        SENT.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    }));
+}
+fn w_pretend(line: usize, at: &str, answer: &str) { fake(line, at, Ok(answer.to_string())) }
+fn w_pretend_problem(line: usize, at: &str, what: &str) { fake(line, at, Err(what.to_string())) }
+fn w_pretend_time(line: usize, t: &str) {
+    only_in_tests("pretend_time", line);
+    let n: Vec<i64> = t.split(|c: char| !c.is_ascii_digit()).filter(|x| !x.is_empty()).filter_map(|x| x.parse().ok()).collect();
+    let (y, m, d) = match n[..] { [y, m, d, ..] if (1..=12).contains(&m) && (1..=31).contains(&d) => (y, m, d), _ => die(line, format!("\"{}\" isn't a day.", t), "like: pretend_time \"2027-01-31 09:00\"") };
+    let (a, b) = (if m <= 2 { y - 1 } else { y }, if m > 2 { m - 3 } else { m + 9 });
+    let era = a.div_euclid(400);
+    let doe = (a - era * 400) * 365 + (a - era * 400) / 4 - (a - era * 400) / 100 + (153 * b + 2) / 5 + d - 1;
+    let at = |k: usize| n.get(k).copied().unwrap_or(0);
+    *PRETEND_TIME.lock().unwrap_or_else(|e| e.into_inner()) = Some((era * 146097 + doe - 719468) * 86400 + at(3) * 3600 + at(4) * 60 + at(5));
+    TEST_ENDS.with(|t| t.borrow_mut().push(|| *PRETEND_TIME.lock().unwrap_or_else(|e| e.into_inner()) = None));
+}
+// asked("https://api.bank.com"):  everything the program sent there in this test, oldest first
+fn w_asked(line: usize, at: &str) -> Lst<String> {
+    only_in_tests("asked", line);
+    newlst(SENT.lock().unwrap_or_else(|e| e.into_inner()).iter().filter(|s| s.0.split_once(' ').map_or(false, |x| x.1.starts_with(at.trim())) || s.0.starts_with(at.trim())).map(|s| if s.1.is_empty() { s.0.clone() } else { format!("{} {}", s.0, s.1) }).collect())
+}
+fn pretended(how: &str, url: &str, data: &str, line: usize) -> Option<String> {
+    let got = {
+        let f = FAKES.lock().unwrap_or_else(|e| e.into_inner());
+        if f.is_empty() {
+            return None;
+        }
+        f.iter().find(|x| url.starts_with(x.at.as_str())).map(|x| x.answer.clone())
+    };
+    SENT.lock().unwrap_or_else(|e| e.into_inner()).push((format!("{} {}", how, url), data.to_string()));
+    match got {
+        Some(Ok(t)) => Some(t),
+        Some(Err(e)) => die(line, match e.trim().parse::<u32>() { Ok(n) => format!("{} answered with mistake {}.", url, n), _ => format!("I couldn't open {} ({}).", url, e) }, "check your internet, and the address."),
+        // once a test pretends, it never reaches the real internet by accident
+        None => die(line, format!("This test doesn't pretend anything for {}.", url), "add a line like:  pretend \"https://...\", \"the answer\""),
+    }
+}
 fn env_get(n: &str) -> String { std::env::var(n).unwrap_or_default() }
 fn args_list() -> Lst<String> { newlst(std::env::args().skip(1).collect()) }
 fn file_exists(p: &str) -> bool { std::path::Path::new(p).exists() }
@@ -594,6 +745,9 @@ fn mail_head(s: &str) -> String {
     if s.bytes().all(|b| (32..127).contains(&b)) { s } else { format!("=?UTF-8?B?{}?=", b64(s.as_bytes())) }
 }
 fn send_mail(to: &str, subject: &str, body: &str, line: usize) {
+    if pretended("EMAIL", &format!("mailto:{}", to), &format!("{}: {}", subject, body), line).is_some() {
+        return;
+    }
     let to = to.trim();
     let bad = |c: char| c.is_whitespace() || c.is_control() || "@<>(),;:\\\"".contains(c);
     let ok = to.len() <= 254 && to.split_once('@').map_or(false, |(a, b)| !a.is_empty() && !a.contains(bad) && !b.contains(bad) && b.split('.').count() > 1 && b.split('.').all(|x| !x.is_empty()));

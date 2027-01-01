@@ -1,0 +1,9 @@
+# used by ../bigger_programs.lak
+private rate = 18
+private function helper x = x * rate / 100
+# tax on a price, at the usual rate unless you give another
+function tax price as number, at as number or 0 gives number =
+  if at > 0, return price * at / 100
+  return helper(price)
+end function
+function shared_name = "from prices"

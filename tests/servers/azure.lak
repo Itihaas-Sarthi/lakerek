@@ -1,0 +1,16 @@
+place = "azure://devstoreaccount1/reports/"
+cloud_save place + "a b/july.csv", "x,y\nनमस्ते"
+cloud_save place + "empty.txt", ""
+cloud_put "in.bin", place + "in.bin"
+cloud_get place + "in.bin", "out.bin"
+print cloud_load(place + "a b/july.csv")
+loop cloud_files(place)
+  print "file {item}"
+end loop
+cloud_delete place + "in.bin"
+print length(cloud_files(place))
+q = "https://devstoreaccount1.queue.core.windows.net/orders"
+queue_add q, "job <1> & more"
+print "job " + queue_next(q)
+queue_done()
+print "then [{queue_next(q)}]"

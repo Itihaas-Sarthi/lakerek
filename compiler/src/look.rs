@@ -3,16 +3,20 @@ use super::*;
 
 thread_local! {
     static ODD: std::cell::RefCell<Vec<Diag>> = std::cell::RefCell::new(Vec::new()); // { } that are shown as they stand
+    static STAYS: std::cell::RefCell<HashMap<String, f64>> = std::cell::RefCell::new(HashMap::new()); // numbers that never change: burger = 250
     static SEEN: std::cell::RefCell<Vec<Diag>> = std::cell::RefCell::new(Vec::new());
 }
 
 // "you have {score +}"  is shown just like that, with its { }
 pub fn braces(line: usize, inner: &str, known: &HashSet<String>) {
     let first = inner.trim_start().split(|c: char| !c.is_alphanumeric() && c != '_').next().unwrap_or("").to_lowercase();
-    if known.contains(&first) && !inner.contains([':', ';', '"', '\n']) || inner.trim_start().starts_with(&format!("{}(", first)) && !first.is_empty() && builtin(&first).is_some() {
+    if known.contains(&first) && !inner.contains([':', ';', '"', '\n']) || inner.trim_start().starts_with(&format!("{}(", first)) && !first.is_empty() && (builtin(&first).is_some() || inner.trim_end().ends_with(')')) {
         ODD.with(|o| o.borrow_mut().push(dg(line, if inner.trim() == first { format!("The `{{` before `{}` has no `}}` after it, so it's shown just like that.", first) } else { format!("I can't work out what's in `{{{}}}`, so it's shown just like that.", inner) }, "check it for a missing `}`, bracket or value.").hl(inner.trim())));
     }
 }
+
+// a function and the main program that count with the same name
+pub fn two_names(d: Vec<Diag>) { ODD.with(|o| { let mut o = o.borrow_mut(); for x in d { if !o.iter().any(|y| y.line == x.line && y.msg == x.msg) { o.push(x); } } }) }
 
 // what a line can change
 fn changes(b: &[St], out: &mut HashSet<String>) {
@@ -26,17 +30,43 @@ fn changes(b: &[St], out: &mut HashSet<String>) {
             }
         }
     };
-    prove::walk_b(b, &mut |st| match &st.s {
+    prove::walk_b(b, &mut |st| change(st, &base, out), &mut |_, _| {});
+}
+fn change(st: &St, base: &dyn Fn(&Expr) -> Option<String>, out: &mut dyn Extend1) {
+    match &st.s {
         S::Assign(n, _) | S::Live(n, _) | S::Import(_, n) | S::Add(_, n) | S::Remove(_, n) | S::SetItem(n, _, _) | S::SetField(n, _, _) | S::Span(n, _) | S::Name(n) => {
-            out.insert(n.clone());
+            out.one(n.clone());
         }
-        S::Put(p, _) | S::AddAt(_, p, _) | S::SortBy(p, _, _) => out.extend(base(p)),
+        S::Put(p, _) | S::AddAt(_, p, _) | S::SortBy(p, _, _) => { base(p).map(|n| out.one(n)); }
         S::Ui(u, _) => {
-            out.extend(u.bind.clone());
-            out.extend(u.place.as_ref().and_then(|p| base(p)));
+            u.bind.clone().map(|n| out.one(n));
+            u.place.as_ref().and_then(|p| base(p)).map(|n| out.one(n));
         }
         _ => {}
-    }, &mut |_, _| {});
+    }
+}
+trait Extend1 {
+    fn one(&mut self, n: String);
+}
+impl Extend1 for HashSet<String> {
+    fn one(&mut self, n: String) {
+        self.insert(n);
+    }
+}
+impl Extend1 for Vec<String> {
+    fn one(&mut self, n: String) {
+        self.push(n);
+    }
+}
+// the names that get one number at the top of the program and keep it
+fn stays(top: &[St], defs: &[Func]) -> HashMap<String, f64> {
+    let mut all: Vec<String> = Vec::new();
+    let of = |e: &Expr| match e { Expr::Index(a, _) | Expr::Dot(a, _, _) => match &**a { Expr::Var(n) => Some(n.clone()), _ => None }, Expr::Var(n) => Some(n.clone()), _ => None };
+    for b in std::iter::once(top).chain(defs.iter().map(|f| &f.body[..])) {
+        prove::walk_b(b, &mut |st| change(st, &of, &mut all), &mut |_, _| {});
+    }
+    all.extend(defs.iter().flat_map(|f| f.params.iter().cloned()));
+    top.iter().filter_map(|s| match &s.s { S::Assign(n, e) if all.iter().filter(|x| *x == n).count() == 1 => Some((n.clone(), num(e)?)), _ => None }).collect()
 }
 fn names(e: &Expr) -> HashSet<String> {
     let mut out = HashSet::new();
@@ -60,6 +90,10 @@ fn num(e: &Expr) -> Option<f64> {
     match e {
         Expr::Num(n) => Some(*n),
         Expr::Neg(x) => num(x).map(|n| -n),
+        Expr::Var(n) => STAYS.with(|s| s.borrow().get(n).copied()),
+        Expr::Bin("+", a, b) => Some(num(a)? + num(b)?),
+        Expr::Bin("-", a, b) => Some(num(a)? - num(b)?),
+        Expr::Bin("*", a, b) => Some(num(a)? * num(b)?),
         _ => None,
     }
 }
@@ -189,6 +223,10 @@ impl Look<'_> {
     fn check(&mut self, line: usize, e: &Expr) {
         let mut found = Vec::new();
         prove::walk(e, &mut |x| match x {
+            // age >= 18 and age >= 18
+            Expr::Bin(op @ ("and" | "or"), a, b) if format!("{:?}", a) == format!("{:?}", b) && steady(a) => {
+                found.push(if *op == "and" { ("and", "Both sides of this `and` are the same.", "take one out, or check something else on that side.") } else { ("or", "Both sides of this `or` are the same.", "take one out, or check something else on that side.") });
+            }
             Expr::Bin(op @ ("and" | "or"), a, b) => {
                 if let Some(yes) = both(op, a, b) {
                     found.push(if yes {
@@ -208,6 +246,39 @@ impl Look<'_> {
             self.say(line, m, f, hl);
         }
     }
+    // if order = burger  with  if order = pizza  inside it:  both can't be true, so the inner lines never run
+    fn inside(&mut self, b: &[St], sure: &[(usize, &Expr)]) {
+        let mut sure: Vec<(usize, &Expr)> = sure.to_vec();
+        for st in b {
+            if let S::If(arms, els) = &st.s {
+                for (i, (line, c, body)) in arms.iter().enumerate() {
+                    let hit = if i == 0 && steady(c) { sure.iter().find(|s| both("and", s.1, c) == Some(false)) } else { None };
+                    if let Some((l, _)) = hit {
+                        self.say(*line, format!("This check can never be yes, because it's inside the one on line {}, and both can't be true.", l), "to check one after the other, write  else if  in line with the first one.", "");
+                    }
+                    let mut more = sure.clone();
+                    if steady(c) {
+                        more.push((*line, c));
+                    }
+                    self.inside(body, &more);
+                }
+                if let Some(e) = els {
+                    self.inside(e, &sure);
+                }
+            } else {
+                for body in match &st.s { S::Loop(_, b) | S::Ui(_, b) => vec![b], S::Try(a, b) => vec![a, b], _ => vec![] } {
+                    self.inside(body, &[]);
+                }
+            }
+            // what changes here isn't sure any more
+            let mut now = HashSet::new();
+            let one = std::slice::from_ref(st);
+            changes(one, &mut now);
+            let mut calls = false;
+            prove::walk_b(one, &mut |_| {}, &mut |e, _| calls |= match e { Expr::Call(n, _) => self.defs.iter().any(|f| f.name == *n), Expr::Dot(_, _, Some(_)) => true, _ => false });
+            sure.retain(|s| !calls && !names(s.1).iter().any(|n| now.contains(n)));
+        }
+    }
     fn block(&mut self, b: &[St]) {
         for (k, st) in b.iter().enumerate() {
             let what = match &st.s {
@@ -220,6 +291,12 @@ impl Look<'_> {
                 self.say(n.line, format!("This line never runs: `{}` on line {} leaves before it.", what, st.line), format!("move it above line {}, or take it out.", st.line), "");
             }
             match &st.s {
+                // print(bill = "250")
+                S::Do(Expr::Call(p, a)) if p == "print" && matches!(&a[..], [Expr::Bin("==", v, x)] if matches!(**v, Expr::Var(_)) && matches!(**x, Expr::Str(_) | Expr::Num(_))) => {
+                    let [Expr::Bin(_, v, x)] = &a[..] else { continue };
+                    let (Expr::Var(n), x) = (&**v, match &**x { Expr::Str(s) if s.trim().parse::<f64>().is_err() => format!("\"{}\"", s), Expr::Str(s) => s.trim().to_string(), Expr::Num(x) => format!("{}", x), _ => continue }) else { continue };
+                    self.say(st.line, "This prints true or false, because `=` inside print( ) is a check.", format!("to put it in `{n}` and show it, use two lines:  {n} = {x}   and   print({n})"), "=");
+                }
                 S::Do(e) | S::Add(e, _) | S::Remove(e, _) | S::SetField(_, _, e) | S::Put(_, e) | S::SetItem(_, _, e) => self.check(st.line, e),
                 S::Assign(n, e) => {
                     self.check(st.line, e);
@@ -368,11 +445,15 @@ pub fn find(top: &[St], defs: &[Func], unused: &[String]) {
     for b in std::iter::once(top).chain(defs.iter().map(|f| &f.body[..])) {
         prove::walk_b(b, &mut |st| line.set(st.line), &mut |e, _| see(e));
     }
+    explain::keep(top, defs);
     let mut l = Look { defs, out: ODD.with(|o| std::mem::take(&mut *o.borrow_mut())) };
     l.out.extend(slips);
+    STAYS.with(|s| *s.borrow_mut() = stays(top, defs));
     l.block(top);
+    l.inside(top, &[]);
     for f in defs {
         l.block(&f.body);
+        l.inside(&f.body, &[]);
         if let Some(e) = &f.one {
             l.check(f.line, e);
         }
@@ -391,13 +472,17 @@ pub fn find(top: &[St], defs: &[Func], unused: &[String]) {
 // everything worth a look in the main file
 pub fn all(src: &str, joined: &Joined) -> Vec<Diag> {
     let mut out: Vec<Diag> = SEEN.with(|s| s.borrow().clone()).into_iter().filter(|d| joined.from.get(d.line.wrapping_sub(1)).map_or(false, |f| f.0 == 0)).collect();
-    out = remap(out, joined);
+    out = remap(out, joined).into_iter().map(clean_diag).collect();
     for (l, n, o) in mend::worth_a_look(src) {
         out.push(dg(l, format!("`{}` gets a value here and nothing uses it.", n), format!("if you meant `{}`, change it.", o)).hl(&n));
     }
     out.sort_by_key(|d| d.line);
     out.dedup_by(|a, b| a.line == b.line && a.msg == b.msg);
     out
+}
+// the ones in this file, when the program has no mistakes
+pub fn here(joined: &Joined, file: usize) -> Vec<Diag> {
+    SEEN.with(|s| s.borrow().iter().filter_map(|d| joined.from.get(d.line.wrapping_sub(1)).filter(|f| f.0 == file).map(|f| Diag { line: f.1, ..d.clone() })).collect())
 }
 pub fn show(list: &[Diag]) {
     for d in list {

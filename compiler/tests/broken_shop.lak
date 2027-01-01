@@ -1,0 +1,286 @@
+thing product has title, cost, stock, tag_name
+thing client has full_name, balance, vip, cart
+
+live visitors = 0
+saved total_sales = 0
+saved shop_open = true
+
+list = ["PLA", "Resin", "PETG", "Nylon"]
+prnt("Booting inventory system...)
+
+catalog = [
+  product("Dragon Model", 250, 12, "PLA"),
+  product("Tree House", 450, 5, "PLA"),
+  product("Elephant Mini", 200, 18, "PETG"),
+  product("Custom Bracket", 150, 30, "Nylon"),
+  product("Desk Organizer", 350, 8, "Resin"),
+  product("Phone Stand", 120, 25, "PLA")
+]
+
+clients = [
+  client("Aarav", 1500, true, []),
+  client("Meera", 300, false, []),
+  client("Kabir", 2400, true, []),
+  client("Riya", 80, false, [])
+]
+
+orders = dictionary("ORD-101", 500, "ORD-102", 750)
+orders "ORD-103" = 1200
+
+def calc_discount(price, is_vip):
+  if is_vip == true:
+    return price * 0.85
+  elif price > 400:
+    return price * 0.90
+  else:
+    return price
+
+function add_stock item, qty =
+  if qty <= 0
+    prnt("Invalid stock amount")
+    return
+  item.stock = item.stock + qty
+  print("Updated stock for " + item.title)
+
+function find_item query_name =
+  for p in catalog:
+    if p.title == query_name:
+      return p
+  return nothing
+
+function checkout_order buyer, item_name, count_qty =
+  found = find_item(item_name)
+  if found is nothing
+    print("Missing item: " + item_name)
+    return false
+  end if
+  if found.stock < count_qty
+    print("Not enough stock for " + found.title)
+    return false
+  end if
+  unit_cost = calc_discount(found.cost, buyer.vip)
+  final_bill = unit_cost * count_qty
+  if buyer.balance < final_bill
+    prnt("Insufficient funds for " + buyer.full_name)
+    return false
+  end if
+  buyer.balance -= final_bill
+  found.stock -= count_qty
+  total_sales += final_bill
+  buyer.cart.append(found.title)
+  return true
+end function
+
+function restock_low limit_num =
+  for i in range(1, length(catalog) + 1):
+    entry = catalog[i]
+    if entry.stock < limit_num
+      add_stock(entry, 10)
+    end if
+end function
+
+function average_price items_list =
+  sum_val = 0
+  if length(items_list) = 0, return 0 / 0
+  loop p in items_list
+    sum_val += p.cost
+  end loop
+  return sum_val / length(items_list)
+end function
+
+function dead_loop_check start_n =
+  counter = start_n
+  loop while counter < 10
+    print("Waiting on queue...")
+  end loop
+  return counter
+  print("This line never runs")
+end function
+
+function validate_age age_val =
+  if age_val > 25 and age_val < 15
+    print("Impossible range")
+  end if
+  if age_val >= 18 and age_val >= 18
+    return true
+  end if
+  return false
+end function
+
+function unused_helper x =
+  temp = x * 2
+  temp = temp
+  return temp
+end function
+
+function process_batch batch_names =
+  clean_list = []
+  loop b in batch_names
+    trimmed = trim(upper(b))
+    if trimmed != ""
+      clean_list.append(trimmed)
+    end if
+  end loop
+  return clean_list
+end function
+
+function summarize_catalog =
+  high_items = only(catalog, item.cost >= 300)
+  titles = each(high_items, item.title)
+  print("Premium items count: " + length(titles))
+  sorted_list = sort(titles)
+  loop t in sorted_list
+    print(" - " + t)
+  end loop
+end function
+
+function simulate_day =
+  visitors += 14
+  ok1 = checkout_order(clients[1], "Dragon Model", 2)
+  ok2 = checkout_order(clients[2], "Tree House", 1)
+  ok3 = checkout_order(clients[3], "Desk Organizer", 3)
+  ok4 = checkout_order(clients[4], "Phone Stand", 5)
+  print("Checkout results:", ok1, ok2, ok3, ok4)
+  restock_low(10)
+  avg = average_price(catalog)
+  print("Average price:", round(avg, 2))
+end function
+
+function format_receipt buyer =
+  header = "=== RECEIPT FOR " + upper(buyer.full_name) + " ==="
+  print(header)
+  if length(buyer.cart) = 0
+    print("No items purchased yet.)
+  else
+    loop item_label in buyer.cart
+      print("* " + item_label)
+    end loop
+  end if
+  print("Remaining balance: " + rupees(buyer.balance))
+end function
+
+function export_report file_path =
+  lines = ["Title,Cost,Stock,Material"]
+  loop p in catalog
+    row_line = "{p.title},{p.cost},{p.stock},{p.tag_name}"
+    add row_line to lines
+  end loop
+  body = join(lines, "\n")
+  save(file_path, body)
+  print("Saved CSV report to " + file_path)
+end function
+
+function inspect_orders =
+  total_rev = 0
+  loop key_id in orders
+    amt = orders[key_id]
+    total_rev += amt
+    if amt > 1000
+      print("Large order:", key_id, rupees(amt))
+    end if
+  end loop
+  return total_rev
+end function
+
+function search_material mat_name =
+  matches = []
+  loop p in catalog
+    if lower(p.tag_name) == lower(mat_name)
+      add p to matches
+    end if
+  end loop
+  return matches
+end function
+
+function apply_tax amount_val, rate_pct =
+  if rate_pct < 0 or rate_pct > 100
+    print("Bad tax rate")
+    return amount_val
+  end if
+  tax_part = amount_val * (rate_pct / 100)
+  return amount_val + tax_part
+end function
+
+function check_promo code_text =
+  cleaned = upper(trim(code_text))
+  if cleaned == "SAVE10"
+    return 10
+  elif cleaned == "VIP20"
+    return 20
+  elif cleaned == "WELCOME"
+    return 15
+  else
+    return 0
+  end if
+end function
+
+function audit_balances =
+  low_count = 0
+  loop c in clients
+    if c.balance < 200
+      low_count += 1
+      print("Low balance alert:", c.full_name)
+    end if
+  end loop
+  return low_count
+end function
+
+selected_item = "Dragon Model"
+order_qty = 1
+promo_input = ""
+status_msg = "Ready"
+
+page "Storefront Checker"
+  title "3D Print Shop Control Panel"
+  text "Active visitors: {visitors}"
+  text "Total sales: {rupees(total_sales)}"
+  row
+    choose selected_item ["Dragon Model", "Tree House", "Elephant Mini", "Desk Organizer"] "Item"
+    slider order_qty 1 10 "Quantity"
+  end row
+  input promo_input "Promo Code"
+  row
+    button "Run Simulation"
+      simulate_day()
+      status_msg = "Simulation complete"
+    end button
+    button "Export CSV"
+      export_report("catalog_out.csv")
+      status_msg = "Exported"
+    end button
+    button "Reset Sales" red
+      total_sales = 0
+      visitors = 0
+      status_msg = "Reset done"
+    end button
+  end row
+  text status_msg bold
+  table catalog "title cost stock tag_name"
+end page
+
+test "discount logic"
+  expect calc_discount(100, true) = 85
+  expect calc_discount(500, false) = 450
+  expect calc_discount(200, false) = 200
+end test
+
+test "tax calculation"
+  expect apply_tax(1000, 18) = 1180
+  expect apply_tax(500, 0) = 500
+end test
+
+test "promo codes"
+  expect check_promo("save10") = 10
+  expect check_promo("vip20") = 20
+  expect check_promo("none") = 0
+end test
+
+simulate_day()
+summarize_catalog()
+rev = inspect_orders()
+print("Order ledger sum:", rupees(rev))
+lows = audit_balances()
+print("Low balance clients:", lows)
+loop c in clients
+  format_receipt(c)
+end loop

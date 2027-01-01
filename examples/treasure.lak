@@ -1,6 +1,6 @@
 # Treasure cave: collect every coin, keep away from the bats, and find the door.
 #   lakerek run examples/treasure.lak      Arrow keys, a controller, or the buttons on a phone.
-# Draw your own cave: # is a wall, o is a coin, D is the door, P is where you start, B is a bat.
+# Draw your own cave: # is a wall, o is a coin, D is the door, P is where you start, B is a bat, G is a ghost that finds its way to you.
 fixed cave = [
   "##############################",
   "#P..o....#.......o...#......o#",
@@ -9,7 +9,7 @@ fixed cave = [
   "#.#.####.###.#.###.#####.#.#.#",
   "#...#..B.....#....o......#...#",
   "###.#.######.#####.#####.###.#",
-  "#o..#.#..o.#.....#.....#...#.#",
+  "#o..#.#..o.#.G...#.....#...#.#",
   "#.###.#.##.#####.#.###.###.#.#",
   "#...o.#..........B...#..o..#D#",
   "##############################"
@@ -31,6 +31,8 @@ won = no
 bats = []
 loop spot in map_places(cave, "B", size), add bat(spot[1] + 8, spot[2] + 8, 2, 0) to bats
 
+ghosts = map_places(cave, "G", size)
+
 function wall ax ay = map_hit(cave, ax, ay, 24, 24, size, "#")
 
 function draw_bat b =
@@ -51,11 +53,22 @@ function move_bat b =
   end if
 end function
 
+function caught =
+  lives -= 1
+  effect "hit"
+  shake 8
+  sparks x + 12 y + 12 red
+  x = start_at[1] + 8
+  y = start_at[2] + 8
+  ghosts = map_places(cave, "G", size)
+end function
+
 function again =
   level = cave
   coins = 0
   lives = 3
   won = no
+  ghosts = map_places(cave, "G", size)
   x = start_at[1] + 8
   y = start_at[2] + 8
 end function
@@ -85,14 +98,14 @@ loop
     end if
     loop b in bats
       move_bat(b)
-      if distance(x, y, b.x, b.y) < 20
-        lives -= 1
-        effect "hit"
-        shake 8
-        sparks x + 12 y + 12 red
-        x = start_at[1] + 8
-        y = start_at[2] + 8
-      end if
+      if distance(x, y, b.x, b.y) < 20, caught()
+    end loop
+    loop g in ghosts
+      # one step along the shortest way to you
+      to = map_chase(level, g[1], g[2], x + 12, y + 12, 0.8, size, "#")
+      g[1] = to[1]
+      g[2] = to[2]
+      if distance(x + 12, y + 12, g[1] + 20, g[2] + 20) < 22, caught()
     end loop
   else if tapped enter
     again()
@@ -103,6 +116,12 @@ loop
   loop spot in map_places(level, "o", size), circle spot[1] + 20 spot[2] + 20 8 yellow
   loop spot in map_places(level, "D", size), box spot[1] + 6 spot[2] 28 40 brown
   loop b in bats, draw_bat(b)
+  loop g in ghosts
+    circle g[1] + 20 g[2] + 18 12 white
+    box g[1] + 8 g[2] + 18 24 14 white
+    circle g[1] + 16 g[2] + 17 2 black
+    circle g[1] + 24 g[2] + 17 2 black
+  end loop
   circle x + 12 y + 12 12 cyan
   camera_off
 

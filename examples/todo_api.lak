@@ -1,0 +1,97 @@
+# A to-do list as a web API with its own sign-in, and tests that try every line of it
+#   lakerek test examples/todo_api.lak --cover --need 90
+#   lakerek run examples/todo_api.lak       Then open http://localhost:8080/docs
+# Put a long secret in settings.txt beside this program first. This makes one:  print(secret(40))
+#   SIGN_KEY = the forty letters
+allow visitors, database, settings, files
+
+thing person has id as number or 0, name as text, locked as text
+thing job has id as number or 0, owner as text, words as text, done as yes/no or no
+
+open_database setting("DATABASE", "todo.db")
+sign_in_key setting("SIGN_KEY")
+health_pages()
+log_visits()
+
+# someone's own job. Somebody else's isn't there, as far as they can tell
+function my_job id as number gives job =
+  found = db_read(job, "where id = ? and owner = ?", id, signed_in())
+  if length(found) = 0, fail("you have no job {id}", "missing")
+  return found[1]
+end function
+
+# Makes an account
+when post "/join" text name, text password
+  limit 5, 60
+  if length(password) < 10, fail("a password needs 10 letters or more", "bad password")
+  if length(db_read(person, "where name = ?", name)) > 0, fail("{name} is taken", "taken")
+  db_add(person(0, name, lock(password)))
+  return "Welcome {name}!"
+end when
+
+# Gives a token that works for 8 hours. Send it along as  Authorization: Bearer ...
+when post "/sign-in" text name, text password
+  limit 5, 60
+  found = db_read(person, "where name = ?", name)
+  if length(found) = 0, fail("that's not right", "not signed in")
+  if not unlocks(password, found[1].locked), fail("that's not right", "not signed in")
+  return make_token(name, "", 480)
+end when
+
+# My jobs, the ones to do first
+when get "/jobs" return db_read(job, "where owner = ? order by done, id", signed_in())
+
+# Adds a job
+when post "/jobs" text words
+  one = job(0, signed_in(), trim(words))
+  if one.words = "", fail("what has to be done?", "bad job")
+  one.id = db_add(one)
+  return one
+end when
+
+# It's done
+when put "/jobs/:id/done" id as number
+  one = my_job(id)
+  one.done = yes
+  db_change(one)
+  return one
+end when
+
+when delete "/jobs/:id" id as number
+  db_remove(my_job(id))
+  return "gone"
+end when
+
+serve number(setting("PORT", "8080"))
+
+test "an account"
+  sign_in_key "only-for-this-test-only-for-this-test"
+  expect visit("/join", {name: "asha", password: "short"}) contains "10 letters"
+  expect visit("/join", {name: "asha", password: "correct horse"}) = "Welcome asha!"
+  expect visit("/join", {name: "asha", password: "correct horse"}) contains "taken"
+  expect visit("/sign-in", {name: "asha", password: "wrong horse"}) contains "not right"
+  expect visit("/sign-in", {name: "zed", password: "correct horse"}) contains "not right"
+  # a token has three parts with dots between them
+  expect length(split(visit("/sign-in", {name: "asha", password: "correct horse"}), ".")) = 3
+end test
+
+test "a job from start to end"
+  pretend_sign_in "asha"
+  expect visit("/jobs", {words: "water the plants"}) contains '"id":1'
+  expect visit("/jobs", {words: "  "}) contains "what has to be done?"
+  expect visit("PUT /jobs/1/done") contains '"done":true'
+  expect visit("DELETE /jobs/1") = "gone"
+  expect visit("/jobs") = "[]"
+end test
+
+test "nobody sees somebody else's jobs"
+  pretend_sign_in "asha"
+  visit("/jobs", {words: "a secret plan"})
+  pretend_sign_in "ravi"
+  expect visit("/jobs") = "[]"
+  expect visit("PUT /jobs/1/done") contains "you have no job 1"
+end test
+
+test "without signing in"
+  expect visit("/jobs") contains "Sign in first"
+end test

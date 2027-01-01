@@ -58,6 +58,9 @@ fn pieces(t: &[Tok]) -> Vec<Vec<Tok>> {
 fn cat(parts: &[&[Tok]]) -> Vec<Tok> {
     parts.concat()
 }
+fn step_all(t: &[Tok]) -> i32 {
+    t.iter().map(step).sum()
+}
 fn is_end(t: &[Tok], what: &str) -> bool {
     t.len() == 2 && w(t, 0) == Some("end") && w(t, 1) == Some(what)
 }
@@ -69,6 +72,8 @@ fn one_liner(t: &[Tok]) -> bool {
 pub fn sugar(lines: Vec<Line>, raw: &[String]) -> R<Vec<Line>> {
     SIGS.with(|s| s.borrow_mut().clear());
     CHOICES.with(|s| s.borrow_mut().clear());
+    let lines = kinds::kinds(lines)?;
+    let lines = all_or_nothing(lines)?;
     // a program that uses one of the new words as its own name keeps it
     let mut own: HashSet<String> = HashSet::new();
     for (_, t) in &lines {
@@ -83,6 +88,18 @@ pub fn sugar(lines: Vec<Line>, raw: &[String]) -> R<Vec<Line>> {
     let lines = choices(lines)?;
     let lines = built_on(lines)?;
     let lines = kept(lines)?;
+    // rows = [["Ann", 3], ["Bob", 1]]:   loop name, n in rows  gives names to the two parts of each row
+    for (_, t) in &lines {
+        if t.len() > 7 && t[1].is("=") && t[2].is("[") && t[3].is("[") {
+            let z = top(&t[3..], 0, |k| t[3 + k].is("]")).map(|k| 3 + k);
+            let kind = |x: &Tok| match x { Tok::Str(_) | Tok::Tpl(_) => 1, Tok::Num(_) => 2, x if matches!(x.id(), Some("yes" | "no" | "true" | "false")) => 3, _ => 0 };
+            if let (Some(z), Some(n)) = (z, t[0].id()) {
+                if z == 7 && t[5].is(",") && kind(&t[4]) > 0 && kind(&t[6]) > 0 && kind(&t[4]) != kind(&t[6]) {
+                    own.insert(format!("[2]{}", n));
+                }
+            }
+        }
+    }
     let lines = short_lines(lines, raw, &own)?;
     let lines = whole_functions(lines, &own)?;
     ready_values(lines)
@@ -154,6 +171,65 @@ fn function_end(lines: &[Line], at: usize, why: &str) -> R<usize> {
 }
 
 // ---- thing boss is a monster has rage ----
+// all or nothing            either every line in it happens to the database, or none of them
+//   ...
+// end all
+// Also:  db_read(order, ...)  has the name of a thing in it
+fn all_or_nothing(lines: Vec<Line>) -> R<Vec<Line>> {
+    let mut out = Vec::with_capacity(lines.len());
+    let mut open: Vec<(usize, usize)> = Vec::new(); // where it starts, and how many loops are open in it
+    for (ln, mut t) in lines {
+        for k in 0..t.len().saturating_sub(2) {
+            if t[k].id() == Some("db_read") && t[k + 1].is("(") && t.get(k + 3).map_or(false, |x| x.is(",") || x.is(")")) {
+                if let Tok::Id(n) = &t[k + 2] {
+                    t[k + 2] = Tok::Str(n.to_lowercase());
+                }
+            }
+        }
+        // the same inside text:  "{length(db_read(order))} waiting"
+        for x in t.iter_mut() {
+            if let Tok::Tpl(s) = x {
+                let mut from = 0;
+                while let Some(i) = s[from..].find("db_read(").map(|i| from + i + 8) {
+                    let n: String = s[i..].chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+                    if !n.is_empty() && s[i + n.len()..].trim_start().starts_with([',', ')']) { s.replace_range(i..i + n.len(), &format!("'{}'", n.to_lowercase())); }
+                    from = i;
+                }
+            }
+        }
+        if t.len() == 3 && w(&t, 0) == Some("all") && w(&t, 1) == Some("or") && w(&t, 2) == Some("nothing") {
+            open.push((ln, 0));
+            out.push((ln, lex("db_begin()", ln)?));
+            out.push((ln, lex("try", ln)?));
+            continue;
+        }
+        if is_end(&t, "all") {
+            if open.pop().is_none() {
+                return Err(dg(ln, "There's an `end all` here, but nothing to end.", "start it with a line that says  all or nothing").hl("end").stop());
+            }
+            for l in ["db_keep()", "if it fails", "db_undo()", "fail(problem)", "end try"] {
+                out.push((ln, lex(l, ln)?));
+            }
+            continue;
+        }
+        if let Some(o) = open.last_mut() {
+            match w(&t, 0) {
+                Some("loop") if comma(&t, 1).is_none() => o.1 += 1,
+                Some("end") if w(&t, 1) == Some("loop") => o.1 = o.1.saturating_sub(1),
+                _ => {}
+            }
+            let first = t.iter().find_map(|x| x.id().filter(|x| matches!(*x, "return" | "loopend" | "skip")));
+            if let Some(x) = first.filter(|x| *x == "return" || o.1 == 0 && w(&t, 0) != Some("loop")) {
+                return Err(dg(ln, format!("`{}` would leave `all or nothing` halfway.", x), "keep the answer in a variable, and use it after  end all").hl(x).stop());
+            }
+        }
+        out.push((ln, t));
+    }
+    if let Some((ln, _)) = open.first() {
+        return Err(dg(*ln, "This `all or nothing` never ends.", "add a line with  end all  after the last line that belongs to it.").stop());
+    }
+    Ok(out)
+}
 fn built_on(mut lines: Vec<Line>) -> R<Vec<Line>> {
     let kids: Vec<(usize, String, String)> = lines
         .iter()
@@ -238,7 +314,75 @@ fn kept(lines: Vec<Line>) -> R<Vec<Line>> {
 }
 
 // ---- lines that turn into a few plainer lines ----
+// grade = check score
+//   is over 75 then "A"
+//   otherwise "C"
+// end check
+fn check_values(lines: Vec<Line>) -> Vec<Line> {
+    let mut open: Vec<Option<Vec<Tok>>> = Vec::new(); // the checks we're inside, with what goes in front of each value
+    let mut out = Vec::with_capacity(lines.len());
+    for (ln, mut t) in lines {
+        let at = if w(&t, 0) == Some("return") { 1 } else { t.iter().position(|x| x.is("=")).map_or(usize::MAX, |p| p + 1) };
+        if w(&t, 0) == Some("check") && !t.get(1).map_or(true, |x| x.is("=") || x.is(".")) {
+            open.push(None);
+        } else if at < 9 && at + 1 < t.len() && w(&t, at) == Some("check") && !matches!(w(&t, 0), Some("if" | "loop" | "function")) {
+            let rest = t.split_off(at);
+            open.push(Some(t));
+            t = rest;
+        } else if is_end(&t, "check") {
+            open.pop();
+        } else if let (Some(Some(to)), Some("otherwise")) = (open.last(), w(&t, 0)) {
+            if t.len() > 1 {
+                let from = 1 + t[1].is(",") as usize;
+                t = cat(&[&t[..1], &[Tok::Sym(",")], to, &t[from..]]);
+            }
+        } else if let (Some(top_of), Some("is")) = (open.last(), w(&t, 0)) {
+            let then = top(&t, 1, |k| w(&t, k) == Some("then")).filter(|k| k + 1 < t.len());
+            if let Some(k) = then.or(if top_of.is_some() { comma(&t, 1).filter(|k| k + 1 < t.len()) } else { None }) {
+                t = cat(&[&t[..k], &[Tok::Sym(",")], top_of.as_deref().unwrap_or(&[]), &t[k + 1..]]);
+            }
+        }
+        out.push((ln, t));
+    }
+    out
+}
+// loop j in sort(jobs, item.hours)      print(sort(names, length(item)))
+// Gives the lines that make the sorted list, and the line with the list's name in it
+fn sorted_first(t: &[Tok], ln: usize, k: usize, own: &HashSet<String>) -> R<Option<(Vec<Vec<Tok>>, Vec<Tok>)>> {
+    let first = w(t, 0);
+    if matches!(first, Some("else" | "function" | "is" | "otherwise")) || first == Some("loop") && matches!(w(t, 1), Some("while" | "until")) {
+        return Ok(None);
+    }
+    let n = t.len();
+    for i in 1..n.saturating_sub(4) {
+        if !matches!(w(t, i), Some("sort" | "sorted")) || !t[i + 1].is("(") || t[i - 1].is(".") || own.contains(w(t, i).unwrap()) {
+            continue;
+        }
+        let Some(z) = (i + 1..n).find(|k| step_all(&t[i + 1..=*k]) == 0) else { break };
+        let Some(c) = comma(&t[i + 2..z], 0).map(|c| c + i + 2) else { continue };
+        if !t[c..z].iter().any(|x| x.id() == Some("item")) || t[i + 2..c].iter().any(|x| x.id() == Some("item")) {
+            continue;
+        }
+        let name = Tok::Id(format!("list_{}{}", ln, if k > 0 { format!("_{}", k) } else { String::new() }));
+        let make = cat(&[&[name.clone()], &lex("= copy(", ln)?, &t[i + 2..c], &[Tok::Sym(")")]]);
+        let order = cat(&[&lex("sort", ln)?, &[name.clone()], &lex("by", ln)?, &t[c + 1..z]]);
+        return Ok(Some((vec![make, order], cat(&[&t[..i], &[name], &t[z + 1..]]))));
+    }
+    Ok(None)
+}
 fn short_lines(lines: Vec<Line>, raw: &[String], own: &HashSet<String>) -> R<Vec<Line>> {
+    let lines = check_values(lines);
+    let mut sorted = Vec::with_capacity(lines.len());
+    for (ln, mut t) in lines {
+        let mut k = 0;
+        while let Some((more, now)) = sorted_first(&t, ln, k, own)? {
+            sorted.extend(more.into_iter().map(|l| (ln, l)));
+            t = now;
+            k += 1;
+        }
+        sorted.push((ln, t));
+    }
+    let lines = sorted;
     let mut out: Vec<Line> = Vec::with_capacity(lines.len());
     let mut unless: Vec<bool> = Vec::new(); // the ifs we're inside: true for an unless
     let mut tries: Vec<(bool, usize)> = Vec::new(); // the trys we're inside: (tries again, which line)
@@ -303,7 +447,26 @@ fn short_lines(lines: Vec<Line>, raw: &[String], own: &HashSet<String>) -> R<Vec
         if one_liner(&t) {
             if let Some(c) = comma(&t, 1) {
                 let tail = t[c + 1..].to_vec();
-                if !tail.is_empty() && !(w(&t, 0) == Some("loop") && w(&t, 4) == Some("in") && t[2].is(",")) {
+                // loop n in names, if n = "Sam", print(n)
+                if w(&tail, 0) == Some("if") && matches!(w(&t, 0), Some("loop" | "if" | "every")) {
+                    let mut inner = easy::ifs(vec![(ln, tail.clone())]);
+                    if inner.len() == 1 {
+                        let l = inner.remove(0).1;
+                        if let Some(c) = comma(&l, 1).filter(|c| c + 1 < l.len()) {
+                            inner = vec![(ln, l[..c].to_vec()), (ln, l[c + 1..].to_vec()), (ln, lex("end if", ln)?)];
+                        }
+                    }
+                    if inner.len() > 1 {
+                        let kind = w(&t, 0).unwrap().to_string();
+                        out.push((ln, t[..c].to_vec()));
+                        for (_, l) in inner {
+                            out.extend(expand(l, ln, raw, own)?.into_iter().map(|l| (ln, l)));
+                        }
+                        out.push((ln, lex(&format!("end {}", kind), ln)?));
+                        continue;
+                    }
+                }
+                if !tail.is_empty() && !(w(&t, 0) == Some("loop") && t.iter().position(|x| x.id() == Some("in")).map_or(false, |p| p > 3 && p % 2 == 0 && t[1..p].iter().enumerate().all(|(i, x)| if i % 2 == 1 { x.is(",") } else { x.id().is_some() }))) {
                     let more = expand(tail.clone(), ln, raw, own)?;
                     if more.len() == 1 {
                         out.push((ln, cat(&[&t[..=c], &more[0]])));
@@ -353,6 +516,54 @@ fn expand(t: Vec<Tok>, ln: usize, raw: &[String], own: &HashSet<String>) -> R<Ve
         let cond = &t[1..last.unwrap_or(n)];
         return Ok(vec![cat(&[&lex("if not (", ln)?, cond, &[Tok::Sym(")"), Tok::Sym(","), Tok::Id("fail".into()), Tok::Sym("("), said, Tok::Sym(")")]])]);
     }
+    // if n > most, best = name, most = n      a = 1, b = 2      loop x in list, total += x, count += 1
+    let does = |x: &[Tok]| x.len() > 2 && x[0].id().is_some() && (x[1].is("=") && !x[2].is("=") || matches!(x[1], Tok::Sym("+" | "-" | "*" | "/")) && x[2].is("=") || x[0].id() == Some("print") && x[1].is("(") || matches!(x[0].id(), Some("add" | "remove")))
+        || x.len() == 1 && matches!(x[0].id(), Some("skip" | "stop"));
+    let body = match first {
+        Some("if") => comma(&t, 1).or_else(|| top(&t, 1, |k| t[k].id() == Some("then"))).map(|c| c + 1),
+        Some("loop") => t.iter().position(|x| matches!(x.id(), Some("in" | "from" | "while" | "until"))).and_then(|p| comma(&t, p)).map(|c| c + 1),
+        Some("thing" | "function" | "else" | "is" | "check" | "test" | "when" | "every" | "fixed" | "live" | "saved" | "import" | "return") => None,
+        _ => Some(0),
+    };
+    if let Some(from) = body.filter(|f| does(&t[*f..]) && top(&t, *f, |k| t[k].id() == Some("else")).is_none()) {
+        let mut all: Vec<Vec<Tok>> = vec![Vec::new()];
+        let mut d = 0;
+        for k in from..n {
+            d += step(&t[k]);
+            if d == 0 && t[k].is(",") && does(&t[k + 1..]) && does(all.last().unwrap()) {
+                all.push(Vec::new());
+            } else {
+                all.last_mut().unwrap().push(t[k].clone());
+            }
+        }
+        if all.len() > 1 {
+            let mut out = Vec::new();
+            if from > 0 {
+                out.extend(expand(t[..from - 1].to_vec(), ln, raw, own)?);
+            }
+            for l in all {
+                out.extend(expand(l, ln, raw, own)?);
+            }
+            if from > 0 {
+                out.push(lex(&format!("end {}", first.unwrap()), ln)?);
+            }
+            return Ok(out);
+        }
+    }
+    // loop name, qty, price in rows:   each row is a list, and its parts get names
+    if let Some(p) = t.iter().position(|x| x.id() == Some("in")).filter(|p| first == Some("loop") && (*p > 5 || *p == 4 && t.get(p + 1).and_then(|x| x.id()).map_or(false, |n| own.contains(&format!("[2]{}", n)))) && p % 2 == 0 && t[1..*p].iter().enumerate().all(|(i, x)| if i % 2 == 1 { x.is(",") } else { x.id().is_some() })) {
+        let c = comma(&t, p + 1);
+        let row = Tok::Id(format!("row_{}", ln));
+        let mut out = vec![cat(&[&[t[0].clone(), row.clone()], &t[p..c.unwrap_or(n)]])];
+        for (i, name) in t[1..p].iter().step_by(2).enumerate() {
+            out.push(vec![name.clone(), Tok::Sym("="), row.clone(), Tok::Sym("[i"), Tok::Num(i as f64 + 1.0), Tok::Sym("]")]);
+        }
+        if let Some(c) = c {
+            out.extend(expand(t[c + 1..].to_vec(), ln, raw, own)?);
+            out.push(lex("end loop", ln)?);
+        }
+        return Ok(out);
+    }
     // loop name, price in prices
     if first == Some("loop") && w(&t, 1).is_some() && t.get(2).map_or(false, |x| x.is(",")) && w(&t, 3).is_some() && w(&t, 4) == Some("in") && n > 5 {
         let (k, v) = (t[1].clone(), t[3].clone());
@@ -395,9 +606,32 @@ fn expand(t: Vec<Tok>, ln: usize, raw: &[String], own: &HashSet<String>) -> R<Ve
             return Ok(out);
         }
     }
+    // return refuse 400 "no name"     return fail "no"
+    if first == Some("return") && matches!(w(&t, 1), Some("refuse" | "fail" | "quit")) && !own.contains(w(&t, 1).unwrap()) {
+        return Ok(vec![t[1..].to_vec()]);
+    }
     // return low, high
     if first == Some("return") && comma(&t, 1).is_some() && !t[1].is(",") {
         return Ok(vec![cat(&[&[t[0].clone(), Tok::Sym("[")], &t[1..], &[Tok::Sym("]")]])]);
+    }
+    // [first, last] = split(name, " ")
+    if let Some(e) = eq.filter(|e| *e > 3 && t[0].is("[") && t[*e - 1].is("]") && t[1..*e - 1].iter().enumerate().all(|(i, x)| if i % 2 == 1 { x.is(",") } else { x.id().is_some() })) {
+        return expand(cat(&[&t[1..e - 1], &t[e..]]), ln, raw, own);
+    }
+    // top = sort scores by item down      names = sort(people, item.name)
+    if let Some(e) = eq.filter(|e| *e == 1 && matches!(w(&t, 2), Some("sort" | "sorted")) && n > 4 && first.is_some()) {
+        let down = w(&t, n - 1) == Some("down");
+        let z = n - down as usize;
+        let by = top(&t, 3, |k| w(&t, k) == Some("by"));
+        let cut = if t[3].is("(") && t[z - 1].is(")") && step_all(&t[3..z - 1]) == 1 { comma(&t[4..z - 1], 0).map(|c| (4, c + 4, z - 1)) } else { by.filter(|b| *b > 3 && b + 1 < z).map(|b| (3, b, z)) };
+        if let Some((a, c, z)) = cut {
+            let make = cat(&[&t[..=e], &lex("copy(", ln)?, &t[a..c], &[Tok::Sym(")")]]);
+            let mut order = cat(&[&lex("sort", ln)?, &t[..1], &lex("by", ln)?, &t[c + 1..z]]);
+            if down {
+                order.push(Tok::Id("down".into()));
+            }
+            return Ok(vec![make, order]);
+        }
     }
     // a, b = b, a       first, last = split(name, " ")
     if let Some(e) = eq {
@@ -568,7 +802,8 @@ fn ready_values(mut lines: Vec<Line>) -> R<Vec<Line>> {
         let mut sig: Sig = Vec::new();
         let mut keep: Vec<Tok> = Vec::new();
         for p in pieces(&t[from..to]) {
-            let or = p.iter().position(|x| x.id() == Some("or"));
+            // balance or 0      and in a thing also  balance = 0
+            let or = p.iter().position(|x| x.id() == Some("or") || w(t, 0) == Some("thing") && x.is("="));
             let before = &p[..or.unwrap_or(p.len())];
             for (i, x) in before.iter().enumerate() {
                 if let Tok::Id(n) = x {
@@ -600,7 +835,7 @@ pub fn sig_of(n: &str, dot: bool) -> Option<Sig> {
     SIGS.with(|s| {
         let s = s.borrow();
         if !dot {
-            return s.get(n).cloned();
+            return s.get(n).or_else(|| s.get(plain(n))).cloned();
         }
         let end = format!(".{}", n.to_lowercase());
         let mut all = s.iter().filter(|(k, _)| k.ends_with(&end)).map(|x| x.1);

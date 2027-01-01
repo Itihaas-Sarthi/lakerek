@@ -1,0 +1,63 @@
+# an API the way a company writes one:  /invoices/:id, kinds, a database, and the right answer number for each problem
+exact decimals
+open_database "invoices.db"      # a test never touches it: each one gets an empty database of its own
+
+thing invoice has id as number or 0, customer as text, total as number, paid as yes/no or no
+
+function find_invoice id as number gives invoice =
+  found = db_read(invoice, "where id = ?", id)
+  if length(found) = 0, fail("no invoice {id}", "missing")
+  return found[1]
+end function
+
+when get "/health" return "ok"
+
+when get "/invoices" return db_read(invoice, "order by id")
+
+when get "/invoices/:id" id as number return find_invoice(id)
+
+when post "/invoices" new as invoice
+  if new.total <= 0, fail("the total must be more than 0", "bad total")
+  if length(db_read(invoice, "where customer = ?", new.customer)) > 0, fail("{new.customer} has one already", 409)
+  new.id = db_add(new)
+  return new
+end when
+
+when put "/invoices/:id" id as number, paid as yes/no
+  one = find_invoice(id)
+  one.paid = paid
+  db_change(one)
+  return one
+end when
+
+when delete "/invoices/:id" id as number
+  db_remove(find_invoice(id))
+  return "gone"
+end when
+
+when get "/search" least as number, name as text
+  return db_read(invoice, "where total >= ? and customer = ?", least, name)
+end when
+
+serve 8791
+
+test "adding, reading, changing, removing"
+  expect visit("/health") = "ok"
+  made = visit("/invoices", '{"customer": "Asha", "total": 19.99}')
+  expect made contains '"id":1'
+  expect visit("/invoices/1") contains "Asha"
+  expect visit("PUT /invoices/1", '{"paid": true}') contains '"paid":true'
+  expect visit("/search?least=10&name=Asha") contains "19.99"
+  expect visit("/search?least=20&name=Asha") = "[]"
+  expect visit("DELETE /invoices/1") = "gone"
+  expect visit("/invoices") = "[]"
+end test
+
+test "each problem says what's wrong"
+  visit("/invoices", '{"customer": "Ravi", "total": 5}')
+  expect visit("/invoices/77") contains "no invoice 77"
+  expect visit("/invoices", '{"customer": "Meera", "total": 0}') contains "more than 0"
+  expect visit("/invoices", '{"customer": "Ravi", "total": 6}') contains "has one already"
+  expect visit("/invoices", '{"customer": "Meera"}') contains "total"
+  expect visit("/invoices/abc") contains "number"
+end test

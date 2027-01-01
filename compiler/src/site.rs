@@ -77,7 +77,7 @@ fn one(path: &Path) -> Result<Option<Page>, ()> {
 // files that never belong on a website: the program itself, its passwords and what it saved
 pub fn private(name: &str) -> bool {
     let n = name.to_lowercase();
-    n.starts_with('.') || n.ends_with(".lak") || n.ends_with(".exe") || n.ends_with("secrets.txt") || n.ends_with("_saved.json") || n.ends_with(".before-fix.txt")
+    n.starts_with('.') || n.ends_with(".lak") || n.ends_with(".exe") || n.ends_with("secrets.txt") || n == "settings.txt" || n.ends_with("_saved.json") || n.ends_with(".before-fix.txt")
 }
 // links and pictures on the finished pages that lead nowhere
 fn lost(ready: &Path) -> Vec<String> {
@@ -199,7 +199,7 @@ fn make(dir: &Path, ready: &Path) -> Result<bool, String> {
             css.push_str(&format!("<link rel=\"stylesheet\" href=\"{}{}\">\n", f, if f.contains('?') { "" } else { &v }));
         }
         // a page of easy blocks with no style of its own gets Lakerek's
-        let easy = p.styles.is_empty() && p.js.contains("$ui(\"") | p.js.contains("$open(\"") && ["title", "text", "row", "column", "card", "grid", "button", "input", "table", "chart", "tabs", "picture", "link", "popup", "textbox", "date", "photo", "stars", "rate", "slides", "countdown", "video", "fold"].iter().any(|k| p.js.contains(&format!("$ui(\"{}\"", k)) || p.js.contains(&format!("$open(\"{}\"", k)));
+        let easy = p.styles.is_empty() && p.js.contains("$ui(\"") | p.js.contains("$open(\"") && ["title", "text", "row", "column", "card", "grid", "button", "input", "table", "chart", "tabs", "picture", "link", "popup", "textbox", "date", "photo", "stars", "rate", "slides", "countdown", "video", "fold", "pie_chart", "line_chart", "tracker", "before_after", "qr_code"].iter().any(|k| p.js.contains(&format!("$ui(\"{}\"", k)) || p.js.contains(&format!("$open(\"{}\"", k)));
         if easy {
             let look = format!("body{{margin:0;min-height:100vh}}\n{}", crate::PAGE_CSS);
             std::fs::write(ready.join("lak/page.css"), &look).map_err(bad)?;

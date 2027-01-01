@@ -1,0 +1,58 @@
+# Sorts letters from customers with an AI model on Amazon Bedrock, and never trusts its answer blindly
+#   lakerek test examples/ask_bedrock.lak      needs no account: a stand-in answers
+#   lakerek run examples/ask_bedrock.lak       needs an Amazon account that may use the model, and costs a little money
+# Settings: AWS_REGION, like eu-west-1, and a way to sign in (`aws login` on your own computer, a role on a server).
+# MODEL is the id of the model, from the list in Bedrock. For Azure, use  azure_ai(model, words, rules)  instead.
+allow cloud, settings
+
+choices kind has complaint, question, order, other
+
+fixed rules = "You sort letters for a small shop. Answer with one word: complaint, question, order or other."
+
+# a model can answer anything, so only the words we know count
+function kind_of letter as text gives kind =
+  answer = lower(trim(bedrock(setting("MODEL", "global.anthropic.claude-haiku-5-5"), letter, rules)))
+  if answer starts with "complaint", return kind.complaint
+  if answer starts with "question", return kind.question
+  if answer starts with "order", return kind.order
+  return kind.other
+end function
+
+# what happens with each kind
+function desk_for what as kind gives text =
+  check what
+    is kind.complaint, return "Asha, today"
+    is kind.question, return "the help desk"
+    is kind.order, return "sales"
+    is kind.other, return "a person has to read this one"
+  end check
+end function
+
+letters = ["My mug came broken!", "Do you ship to Goa?", "Two blue lamps, please."]
+loop letter in letters
+  try 3 times
+    print("{letter:<26} {desk_for(kind_of(letter))}")
+  if it fails
+    print("{letter:<26} the model didn't answer: {problem}")
+  end try
+end loop
+
+test "a clear answer"
+  pretend "bedrock:", "Complaint."
+  expect kind_of("My mug came broken!") = kind.complaint
+  expect desk_for(kind.complaint) = "Asha, today"
+  # what was sent to the model
+  expect asked("bedrock:")[1] contains "My mug came broken!"
+end test
+
+test "an answer that makes no sense goes to a person"
+  pretend "bedrock:", "Sure! I'd be happy to help."
+  expect desk_for(kind_of("???")) = "a person has to read this one"
+end test
+
+test "the other kinds"
+  pretend "bedrock:", "question"
+  expect desk_for(kind_of("Do you ship to Goa?")) = "the help desk"
+  pretend "bedrock:", "order"
+  expect desk_for(kind_of("Two blue lamps, please.")) = "sales"
+end test

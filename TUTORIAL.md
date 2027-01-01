@@ -1,4 +1,4 @@
-# Learn Lakerek in 26 short lessons
+# Learn Lakerek in 31 short lessons
 
 Rather learn by trying? Type `lakerek play`: it opens a page with 17 lessons you do right there.
 
@@ -117,11 +117,11 @@ end loop
 print("u got it!")
 ```
 
-Count between any two numbers, forwards or backwards:
+Do maths with `count` to start somewhere else, or to go backwards:
 
 ```
-loop year from 2020 to 2025, print(year)
-loop i from 10 down to 1, print(i)
+loop 6, print(2019 + count)       # 2020 to 2025
+loop 10, print(11 - count)        # 10 down to 1
 print("Lift off!")
 ```
 
@@ -834,3 +834,202 @@ fixed cave = [
 - `effect`, `float_text` and `shake` make it feel alive.
 
 **Challenge:** add a letter `K` for a key, and only open the door for someone who has it.
+
+---
+
+## Lesson 28: Whose name is it?
+
+```lakerek
+total = 100
+
+function add_up numbers =
+  total = 0
+  loop numbers, total += item
+  return total
+end function
+
+print(add_up([5, 10]))
+print("the program's total is still", total)
+```
+
+`add_up` makes a `total` and gives it back, so it has its own. The `total` at the top stays 100.
+
+You can say it out loud too. `own` is only for this function, and `shared` is the one everybody uses:
+
+```lakerek
+score = 0
+
+function win points =
+  shared score = score + points
+end function
+
+function best_of games =
+  own score = biggest(games)
+  return score
+end function
+
+win 5
+win 5
+print(best_of([3, 8]), score)
+```
+
+And your names win over the words of Lakerek. Want a variable called `start`, or a function called `line`? Go ahead:
+
+```lakerek
+start = 9
+function line words = return "- {words} -"
+print(line("open at {start}"))
+```
+
+**Challenge:** take `shared` away from `win` and write `own` there. What does the last line print now, and why?
+
+---
+
+## Lesson 29: A server that remembers, and knows who you are
+
+Save this as `notes.lak`:
+
+```lakerek
+thing note has id as number or 0, owner as text, words as text
+
+open_database setting("DATABASE", "notes.db")
+sign_in_key setting("SIGN_KEY", "only-for-learning-only-for-learning")
+health_pages
+
+# A token for trying it. A real server asks for a password first
+when get "/token" text name
+  return make_token(name, "", 60)
+end when
+
+# My notes, and nobody else's
+when get "/notes"
+  return db_read(note, "where owner = ? order by id", signed_in())
+end when
+
+when post "/notes" text words
+  new = note(0, signed_in(), words)
+  new.id = db_add(new)
+  return new
+end when
+
+serve 8080
+```
+
+Run it, and open http://localhost:8080/health. Then http://localhost:8080/notes: it says "Sign in first."
+
+- `open_database "notes.db"` keeps every `note` in a file. The table makes itself.
+- A `?` is where a value goes in. Never join it into the words yourself.
+- `make_token` gives someone a ticket that works for 60 minutes. They send it along with each question, and `signed_in()` says who they are.
+- `setting` looks in `settings.txt` next to the program first. For PostgreSQL, put `DATABASE = postgres://sam:secret@localhost/notes` there. Nothing else changes.
+
+At work people sign in with the account they already have. Then it's `sign_in_with "https://accounts.google.com", "my-app"` in place of `sign_in_key`.
+That, and roles like `must_be "admin"`, are in [servers](docs-servers.md).
+
+**Challenge:** add `when delete "/notes/:id" id as number`, and make sure you can only delete your own notes.
+
+---
+
+## Lesson 30: Tests that don't need the world
+
+This program asks a bank what a dollar costs. Save it as `trip.lak`:
+
+```lakerek
+function rupees_for dollars as number gives number =
+  rate = dig_number(fetch("https://rates.example.com/usd"), "rate")
+  if rate = 0, fail("the bank didn't say")
+  return round(dollars * rate, 2)
+end function
+
+function sale_today gives yes/no =
+  return weekday(today()) = "Friday"
+end function
+
+test "ten dollars"
+  pretend "https://rates.example.com", '{"rate": 83.2}'
+  expect rupees_for(10) = 832
+  expect length(asked("https://rates.example.com")) = 1
+end test
+
+test "the sale is on Fridays"
+  pretend_time "2027-01-01 10:00"
+  expect sale_today()
+  pretend_time "2027-01-02 10:00"
+  expect not sale_today()
+end test
+```
+
+Now ask how much of it was tested:
+
+```
+lakerek test trip.lak --cover
+```
+
+`pretend` stands in for a web address, `pretend_time` for the clock, and `pretend_sign_in "asha", "admin"` for somebody who signed in. They're
+gone when the test ends. `asked` says what the program sent there.
+
+`--cover` tells you which lines no test ran. `--need 80` after it makes the command fail when it's less than 80%, so a build server can stop there.
+
+**Challenge:** write a test for the day the bank is closed, with `pretend_problem "https://rates.example.com", "500"`, and one that reaches the `fail` line.
+
+---
+
+## Lesson 31: One function, any kind
+
+```lakerek
+function first_of things = return things[1]
+print(first_of([5, 6]))
+print(first_of(["ant", "bee"]))
+```
+
+The same function, once with numbers and once with text. Lakerek makes a version for each kind, so `first_of([5, 6]) + 1` is fine, and a slip like
+`first_of(5)` is still found before the program runs.
+
+A function can be an input too:
+
+```lakerek
+function pick all, good =
+  out = []
+  loop x in all
+    if good(x), add x to out
+  end loop
+  return out
+end function
+function is_long word = return length(word) > 3
+
+print(pick(["ant", "whale", "bee", "tiger"], is_long))
+print(pick([3, 12, 7, 20], item > 10))
+```
+
+`pick` calls whatever you give it. `item > 10` is a short way to give a small function: `item` is the one it's looking at.
+
+**Challenge:** write `count_if` that gives back how many are good, and use it to count the long words.
+
+---
+
+## Lesson 32: Out into the world
+
+Take the server from lesson 29. Take out the `/token` route, because out there it would let anyone be anyone. Then change two lines, so the
+program has to be told where its database is and what its key is:
+
+```lakerek
+open_database setting("DATABASE")
+sign_in_key setting("SIGN_KEY")
+```
+
+Then:
+
+```
+lakerek ship notes.lak
+```
+
+That makes a folder called `notes-ship`. Nothing is sent anywhere. Open `READ ME.md` in it: the commands are there, one by one.
+
+- With Docker on your computer, `docker compose up --build` in that folder starts the server, with a PostgreSQL beside it. It asks for a password in a file called `.env`.
+- `kubernetes.yaml` is for Kubernetes: two copies, so one can stop while the other goes on.
+- `aws-ecs.yaml`, `aws-lambda.yaml` and `azure.bicep` are for Amazon and Azure. Those cost money, so read [clouds](docs-clouds.md) first. It also says what nobody has tried yet.
+
+Why does the database matter? Two copies of a server don't share a file or a variable. They do share a PostgreSQL.
+
+For something small, `lakerek publish` from lesson 22 is easier, and free.
+
+**Challenge:** put `visits = 0` in the server, count up in a route, and run `lakerek ship` again. What does it say about copies now?

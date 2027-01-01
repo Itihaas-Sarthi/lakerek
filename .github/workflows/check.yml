@@ -1,0 +1,53 @@
+# Checks Lakerek on Windows, Linux and Mac every time something changes
+name: check
+on: {push: {}, pull_request: {}, workflow_dispatch: {}}
+permissions: {contents: read}
+concurrency: {group: "check-${{ github.ref }}", cancel-in-progress: true}
+jobs:
+  every-system:
+    strategy: {fail-fast: false, matrix: {os: [ubuntu-latest, windows-latest, macos-15]}}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults: {run: {shell: bash}}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Lakerek
+        run: bash .github/build.sh
+      - name: Every test
+        run: bash tests/all.sh
+      - name: Start a PostgreSQL
+        if: always() && runner.os == 'Linux'
+        run: |
+          docker run -d --name pg -p 5432:5432 -e POSTGRES_PASSWORD=only-for-tests postgres:17
+          for i in $(seq 1 60); do docker exec pg pg_isready -U postgres && break; sleep 1; done; sleep 2
+          echo "DB=postgres://postgres:only-for-tests@127.0.0.1:5432/postgres?sslmode=disable" >> $GITHUB_ENV
+      - name: Servers and clouds
+        if: always()
+        run: bash tests/servers/all.sh
+      - name: The installer
+        if: always() && runner.os != 'Windows'
+        run: |
+          bash install.sh "$HOME/my lakerek" && cd / && "$HOME/.local/bin/lakerek" run "$HOME/my lakerek/examples/hello.lak" > "$HOME/hi.txt" < /dev/null; cat "$HOME/hi.txt"
+          printf 'import "maths"\nprint "it works"\n' > "$HOME/m.lak"; "$HOME/.local/bin/lakerek" run "$HOME/m.lak" | grep "it works"
+          cd - && bash install.sh --remove "$HOME/my lakerek" && test ! -e "$HOME/my lakerek" && test ! -e "$HOME/.local/bin/lakerek"
+      - name: A window on Linux
+        if: always() && runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb openbox xdotool wmctrl libx11-6 libfreetype6 fonts-dejavu-core > /dev/null && bash tests/window/linux.sh
+      - name: A window on a Mac
+        if: always() && runner.os == 'macOS'
+        run: bash tests/window/mac.sh
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash .github/build.sh
+      - run: bash tests/containers/all.sh
+  compiler:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cd compiler && cargo test --release > ../t.txt 2>&1 || true; tail -60 ../t.txt
+          if grep -q "^test result. FAILED\|^error" ../t.txt; then echo "::error title=compiler tests::$(grep -B2 -A25 'panicked\|^error' ../t.txt | head -80 | cut -c1-300 | awk 'BEGIN{ORS="%0A"}{gsub(/%/,"%25");print}')"; exit 1; fi

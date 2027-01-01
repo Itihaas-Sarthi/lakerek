@@ -6,7 +6,8 @@ let $n = 2000, $last = performance.now();
 class LakErr extends Error {
   constructor(line, msg, fix) { super(msg); this.line = line; this.fix = fix || ""; }
 }
-function die(line, msg, fix) { throw new LakErr(line, msg, fix); }
+let $dieLine = 0;
+function die(line, msg, fix) { $dieLine = line; throw new LakErr(line, msg, fix); }
 // the chain of calls, shown when there's a problem
 let $cs = [];
 function $csPop(v) { $cs.pop(); return v; }
@@ -16,9 +17,14 @@ function $eq(a, b) {
   if (a === b) return true;
   if (Array.isArray(a)) return Array.isArray(b) && leq(a, b);
   if (a instanceof Map) { if (!(b instanceof Map) || a.size !== b.size) return false; const y = [...b]; return [...a].every(([k, v], i) => k === y[i][0] && $eq(v, y[i][1])); }
-  return false;
+  if ($isFace(a) && $isFace(b)) return a.$t === b.$t && Object.keys(a).every(k => a[k] === b[k]);
+  return $isRow(a) && $isRow(b) && a.$t === b.$t && Object.keys(a).every(k => $eq(a[k], b[k]));
 }
-const $where = (l, x) => x === null || typeof x !== "object" || x.$t ? l.indexOf(x) : l.findIndex(y => $eq(y, x));
+// a list like  ["Mug", 2]  that mixes kinds
+const $isRow = x => x !== null && typeof x === "object" && typeof x.$t === "string" && /^r(ow|ec)__/.test(x.$t);
+// something seen through an interface
+const $isFace = x => x !== null && typeof x === "object" && typeof x.$t === "string" && (Object.keys(x)[1] || "").startsWith("f_as_");
+const $where = (l, x) => x === null || typeof x !== "object" || x.$t && !$isRow(x) && !$isFace(x) ? l.indexOf(x) : l.findIndex(y => $eq(y, x));
 
 // ---- text output (print) ----
 const $letIn = work => work(); // the cloud does more here: it lets the next visitor in
@@ -114,7 +120,10 @@ function numtxt(x) {
   if (isFinite(x) && Number.isInteger(x) && Math.abs(x) < 1e15) return String(x);
   if (x === Infinity) return "inf";
   if (x === -Infinity) return "-inf";
-  const t = String(x), e = t.indexOf("e");
+  let t = String(x);
+  // 0.1 + 0.2 is 0.3 and not 0.30000000000000004
+  if (t.length > 16) { const y = Number(x.toPrecision(15)); if (y !== x && y.toExponential().split("e")[0].replace(/[-.]/g, "").length < 13) { x = y; t = String(x); if (Number.isInteger(x) && Math.abs(x) < 1e15) return t; } }
+  const e = t.indexOf("e");
   if (e < 0) return t;
   if (Math.abs(x) >= 1) return t.replace("e+", "e");
   // 1e-7 is 0.0000001, the same as in an exe
@@ -148,7 +157,7 @@ function power(a, b) {
 }
 function lw_math(k, x, line) {
   const up = v => v * 180 / Math.PI;
-  const v = k === 1 ? Math.log(x) : k === 2 ? Math.exp(x) : k === 3 ? Math.log10(x) : k === 4 ? Math.log2(x) : k === 5 ? Math.tan(x % 180 * Math.PI / 180) : k === 6 ? up(Math.asin(x)) : k === 7 ? up(Math.acos(x)) : up(Math.atan(x));
+  const v = k === 1 ? Math.log(x) : k === 2 ? Math.exp(x) : k === 3 ? Math.log10(x) : k === 4 ? Math.log2(x) : k === 5 ? Math.tan(x % 180 * (Math.PI / 180)) : k === 6 ? up(Math.asin(x)) : k === 7 ? up(Math.acos(x)) : up(Math.atan(x));
   if (!Number.isFinite(v)) die(line, k === 2 ? "That answer is too big to write down." : k < 5 ? "There's no logarithm of " + numtxt(x) + "." : "No angle gives " + numtxt(x) + ".", k === 2 ? "use a smaller number." : k < 5 ? "use a number above 0." : "use a number from -1 to 1.");
   return v;
 }
@@ -180,6 +189,8 @@ function tojson(x) {
     if (v === null || v === undefined || d > 60) return "null";
     if (Array.isArray(v)) return "[" + v.map(y => go(y, d + 1)).join(",") + "]";
     if (v instanceof Map) return "{" + [...v].map(([k, y]) => JSON.stringify(k) + ":" + go(y, d + 1)).join(",") + "}";
+    if ($isFace(v)) return go(Object.values(v).slice(1).find(v => v !== null), d + 1);
+    if ($isRow(v) && v.$t[1] === "o") return "[" + Object.keys(v).filter(k => k !== "$t").map(k => go(v[k], d + 1)).join(",") + "]";
     if (v.$t) return "{" + Object.keys(v).filter(k => k !== "$t").map(k => JSON.stringify(k.slice(2)) + ":" + go(v[k], d + 1)).join(",") + "}";
     return JSON.stringify(String(v));
   };
@@ -265,6 +276,7 @@ function treplace(s, a, b) { return a === "" ? s : s.split(a).join(b); }
 function tsafe(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
 function round_to(x, n) { const m = 10 ** Math.trunc(n), y = rround(x * m * (n > 0 ? 1 + 1e-15 : 1)) / m; return Number.isFinite(y) ? y : x; }
 const $two = n => String(n).padStart(2, "0");
+function write_log(kind, said) { (kind === "problem" ? console.error : kind === "warning" ? console.warn : console.log)(today_txt() + " " + new Date().toTimeString().slice(0, 8) + "  " + kind.padEnd(7) + "  " + said.replace(/[\x00-\x1f\x7f]/g, " ").trimEnd()); }
 function today_txt() { const d = new Date(); return String(d.getFullYear()).padStart(4, "0") + "-" + $two(d.getMonth() + 1) + "-" + $two(d.getDate()); }
 function time_txt() { const d = new Date(); return $two(d.getHours()) + ":" + $two(d.getMinutes()); }
 function speak(t) {
@@ -347,6 +359,9 @@ function show1(x) {
     // a thing that holds itself would never end
     if ($showing.length > 100 || $showing.includes(x)) return "...";
     $showing.push(x);
+    if ($isFace(x)) try { return show1(Object.values(x).slice(1).find(v => v !== null)); } finally { $showing.pop(); }
+    if ($isRow(x) && x.$t[1] === "e") try { return "{" + Object.keys(x).filter(k => k !== "$t").map(k => k.slice(2) + ": " + show1(x[k])).join(", ") + "}"; } finally { $showing.pop(); }
+    if ($isRow(x)) try { return "[" + Object.keys(x).filter(k => k !== "$t").map(k => show1(x[k])).join(", ") + "]"; } finally { $showing.pop(); }
     try { return x.$t + "(" + Object.keys(x).filter(k => k !== "$t").map(k => k.slice(2) + ": " + show1(x[k])).join(", ") + ")"; }
     finally { $showing.pop(); }
   }
@@ -361,6 +376,9 @@ function crange(n, a, b) {
   return a > b ? [0, 0] : [a - 1, b];
 }
 // ---- small helpers for the shorter ways to write things ----
+const rem_snap = (a, b, line) => { const q = snap(div(a, b, line)); return q === Math.trunc(q) ? 0 : snap(rem(a, b, line)); };
+// exact decimals: the nearest number with 15 digits, the way a spreadsheet does it
+const snap = x => { if (x === Math.trunc(x) || !Number.isFinite(x)) return x; const d = 14 - Math.floor(Math.log10(Math.abs(x))); if (d < 0 || d > 22) return x; const p = +("1e" + d), y = x * p; return (y < 0 ? -Math.round(-y) : Math.round(y)) / p; };
 function $firstOf(l, line, other) {
   if (l.length) return l[0];
   if (other === undefined) die(line, "Nothing in the list fits this check.", "say what to use then, after one more comma, like: first_where(players, item.name = who, nobody)");
@@ -380,9 +398,9 @@ async function stretch(p, salt, line) {
   if (!globalThis.crypto || !crypto.subtle) die(line, "`stretch` only works on a safe address.", "open the page with https://  or on this computer with http://localhost");
   return $slow(p, salt, 6);
 }
-// loop i from 1 to 10 by 2: how many rounds, and the number in each one
+// counting in steps: how many rounds, and the number in each one
 function span(a, z, by, down, line) {
-  if (!(by > 0)) die(line, "A loop can't go in steps of " + numtxt(by) + ".", "use a number above 0. To count backwards, write  down to , like: loop i from 10 down to 1");
+  if (!(by > 0)) die(line, "A loop can't go in steps of " + numtxt(by) + ".", "use a number above 0. To count backwards, use  11 - count  in a  loop 10");
   return Math.floor((down ? a - z : z - a) / by + 1e-9) + 1;
 }
 function span_at(a, round, by, down) {
@@ -424,9 +442,13 @@ function tpart(t, a, b) { const c = letters(t), [x, y] = crange(c.length, a, b),
 
 // ---- dictionaries ----
 function dget(d, k, line) {
-  if (!d.has(k)) die(line, "This dictionary has nothing called \"" + k + "\".", "check first, like: if ages has \"" + k + "\"");
+  if (!d.has(k)) die(line, "This dictionary has nothing called \"" + k + "\".", "check first, like: if ages has \"" + k + "\"   or say what to use then:  ages[\"" + k + "\"] or 0");
   return d.get(k);
 }
+function dget_or(d, k, other) { return d.has(k) ? d.get(k) : other; }
+function lget_or(l, i, other) { return i >= 1 && i <= l.length ? l[Math.floor(i) - 1] : other; }
+function treverse(t) { return [...t].reverse().join(""); }
+function or_text(a, b) { return a.trim() ? a : b; }
 function dset(d, k, v) { d.set(k, v); }
 function dhas(d, k) { return d.has(k); }
 function dremove(d, k) { d.delete(k); }
@@ -434,8 +456,11 @@ function dkeys(d) { return [...d.keys()]; }
 function dtxt(d) { return "{" + [...d].map(([k, v]) => k + ": " + show1(v)).join(", ") + "}"; }
 
 // ---- things + try ----
+let $failed = ["", ""];
+function fail_as(said, kind, line) { $failed = [said, kind]; die(line || $dieLine, said, ""); }
+const problem_kind = said => $failed[0] === said ? $failed[1] : "";
 function thf(o, line) {
-  if (!o) die(line, "This thing was never made.", "make it first, like: p = player(\"Sam\", 100)");
+  if (!o) die(line, "There's nothing here, so it has no parts.", "check first, like: if p is not nothing   (or make the thing first)");
   return o;
 }
 const $deep = e => e instanceof RangeError && /call stack|recursion/i.test(e.message);
@@ -468,7 +493,7 @@ function lgrid(w, h, v, line) {
   if (!(w >= 0 && h >= 0 && w * h <= 1e8)) die(line, "`grid` needs how many across and how many down.", "like: grid(8, 8, 0)");
   return Array.from({ length: Math.trunc(w) }, () => Array.from({ length: Math.trunc(h) }, () => dup(v)));
 }
-const tan_deg = a => Math.tan(a * Math.PI / 180);
+const tan_deg = a => Math.tan(a * (Math.PI / 180));
 function code_of(s, line) { return s.length ? s.codePointAt(0) : die(line, "This text is empty, so it has no first letter.", "check it first, like: if length(word) > 0"); }
 function letter_of(n, line) {
   if (!Number.isInteger(n) || n < 0 || n > 0x10ffff || (n >= 0xd800 && n < 0xe000)) die(line, "There's no letter number " + numtxt(n) + ".", "use a whole number, like: letter(65)");
@@ -508,6 +533,7 @@ function $fit(k, j) {
   if (t === "b") return typeof j === "boolean" ? j : !isText ? no("needs to be true or false") : /^(true|yes|on|1)$/.test(low) ? true : /^(false|no|off|0|)$/.test(low) ? false : no("needs to be true or false");
   if (isText && (t === "l" && /^\s*\[/.test(j) || t === "d" && /^\s*\{/.test(j))) { let x; try { x = JSON.parse(j); } catch (e) { } if (x) return $fit(k, x); }
   if (t === "l") return Array.isArray(j) ? j.map((x, i) => inside("number " + (i + 1), () => $fit(k[1], x))) : no("needs to be a list");
+  if (Array.isArray(j) && t === "t" && $THINGS[k[1]][0].startsWith("row__")) j = { ...[null, ...j] };
   const obj = j !== null && typeof j === "object" && !Array.isArray(j);
   if (t === "d") return obj ? new Map(Object.entries(j).map(([n, x]) => [n, inside(JSON.stringify(n), () => $fit(k[1], x))])) : no("needs to be a dictionary");
   const [name, parts] = $THINGS[k[1]], o = { $t: name };
@@ -515,7 +541,7 @@ function $fit(k, j) {
   for (const [p, id, kind, ready] of parts) {
     const at = Object.keys(j).find(x => x.toLowerCase() === p && j[x] !== null);
     if (at === undefined && kind[0] === "t") throw Error("is missing \"" + p + "\" (a " + $THINGS[kind[1]][0] + " with " + $THINGS[kind[1]][1].map(x => x[0]).join(", ") + ")");
-    o["f_" + id] = at === undefined ? ready === undefined ? $blank(kind[0]) : ready : inside("\"" + p + "\"", () => $fit(kind, j[at]));
+    o["f_" + id] = at === undefined ? ready === undefined ? typeof $strict === "undefined" ? $blank(kind[0]) : no("is missing \"" + p + "\"") : ready : inside("\"" + p + "\"", () => $fit(kind, j[at]));
   }
   return o;
 }

@@ -1,19 +1,27 @@
 {
   "name": "lakerek",
   "displayName": "Lakerek",
-  "description": "Lakerek language: colours, live mistake checking in plain English, proofs, suggestions, hover info, go to definition, rename, auto-format, and a Run button.",
+  "description": "Lakerek language: colours, live mistake checking in plain English, proofs, suggestions, hover info, go to definition, find every use, rename, auto-format, a Run button, and a debugger with breakpoints.",
   "publisher": "lakerek",
-  "version": "2.2.0",
+  "version": "3.0.0",
   "engines": {
     "vscode": "^1.60.0"
   },
   "categories": [
     "Programming Languages",
-    "Linters"
+    "Linters",
+    "Debuggers",
+    "Formatters"
   ],
   "main": "./extension.js",
   "activationEvents": [
-    "onLanguage:lakerek"
+    "onLanguage:lakerek",
+    "onDebugResolve:lakerek",
+    "onDebugInitialConfigurations",
+    "onCommand:lakerek.run",
+    "onCommand:lakerek.debug",
+    "onCommand:lakerek.prove",
+    "onCommand:lakerek.fix"
   ],
   "contributes": {
     "languages": [
@@ -42,6 +50,11 @@
         "icon": "$(play)"
       },
       {
+        "command": "lakerek.debug",
+        "title": "Run Lakerek program and stop at breakpoints",
+        "icon": "$(debug-alt)"
+      },
+      {
         "command": "lakerek.prove",
         "title": "Prove this Lakerek program"
       },
@@ -61,9 +74,14 @@
     },
     "keybindings": [
       {
-        "command": "lakerek.run",
+        "command": "lakerek.debug",
         "key": "f5",
-        "when": "editorLangId == lakerek"
+        "when": "editorLangId == lakerek && !inDebugMode"
+      },
+      {
+        "command": "lakerek.run",
+        "key": "ctrl+f5",
+        "when": "editorLangId == lakerek && !inDebugMode"
       }
     ],
     "configuration": {
@@ -72,9 +90,98 @@
         "lakerek.path": {
           "type": "string",
           "default": "lakerek",
-          "description": "Where lakerek.exe is. \"lakerek\" works if its folder is on your PATH."
+          "description": "Where lakerek.exe is."
         }
       }
-    }
+    },
+    "breakpoints": [
+      {
+        "language": "lakerek"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "lakerek",
+        "label": "Lakerek",
+        "languages": [
+          "lakerek"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [
+              "program"
+            ],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "The .lak file to run.",
+                "default": "${file}"
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Words for the program. It reads them with args().",
+                "default": []
+              },
+              "cwd": {
+                "type": "string",
+                "description": "The folder it runs in.",
+                "default": "${workspaceFolder}"
+              },
+              "env": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Settings for the program. It reads them with env(\"NAME\").",
+                "default": {}
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "description": "Stop at the very first line.",
+                "default": false
+              },
+              "console": {
+                "type": "string",
+                "enum": [
+                  "integratedTerminal",
+                  "internalConsole",
+                  "externalTerminal"
+                ],
+                "enumDescriptions": [
+                  "In the terminal here, where you can type answers",
+                  "In the debug console. Type answers on its last line",
+                  "In a window of its own"
+                ],
+                "description": "Where the program prints and asks.",
+                "default": "integratedTerminal"
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "lakerek",
+            "request": "launch",
+            "name": "Run this Lakerek program",
+            "program": "${file}"
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "Lakerek: run a program",
+            "description": "Runs a .lak file and stops at your breakpoints",
+            "body": {
+              "type": "lakerek",
+              "request": "launch",
+              "name": "${1:Run my game}",
+              "program": "^\"\\${workspaceFolder}/${2:game.lak}\""
+            }
+          }
+        ]
+      }
+    ]
   }
 }

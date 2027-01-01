@@ -1,0 +1,129 @@
+# Loops that run on every core give exactly the same answers as going one by one
+function steps_of n as number gives number =
+  steps = 0
+  loop while n > 1
+    if n % 2 = 0
+      n = n / 2
+    else
+      n = 3 * n + 1
+    end if
+    steps = steps + 1
+  end loop
+  return steps
+end function
+function risky n = 100 / (n - 70000)
+
+best = 0
+who = 0
+test "the best one is the first one"
+  best = 0
+  who = 0
+  all = 0
+  loop 200000
+    n = count
+    s = steps_of(n)
+    all = all + s
+    if s > best
+      best = s
+      who = n
+    end if
+  end loop
+  expect "{who} {best} {all} {s}" = "156159 382 22938602 129"
+end test
+test "lists stay in order"
+  squares = []
+  names = []
+  loop 300000
+    i = count
+    if i % 3 = 0, add i * i to squares
+    add "n{i}" to names
+  end loop
+  expect "{length(squares)} {squares[1000]} {squares[100000]}" = "100000 9000000 90000000000"
+  expect "{names[1]} {names[150001]} {length(names)}" = "n1 n150001 300000"
+end test
+test "decimals add up in the same order"
+  r = 0
+  loop 300000
+    r = r + 0.1
+  end loop
+  expect "{r}" = "29999.999999843934"
+end test
+test "very big numbers too"
+  big = 9000000000000000
+  loop 600000
+    i = count
+    big = big + i
+  end loop
+  expect big = 9000180000300000
+end test
+test "a value set in some rounds keeps the last one"
+  last = 0
+  low = 99
+  at = 0
+  loop 500000
+    i = count
+    if i % 7 = 0
+      last = i
+    end if
+    x = (i * 7919) % 100003
+    if x <= low
+      low = x
+      at = i
+    end if
+  end loop
+  expect "{last} {low} {at} {x}" = "499996 0 400012 81221"
+end test
+test "loops that count by themselves"
+  k = 10
+  hits = 0
+  loop
+    loopend if k > 900001
+    if k % 11 = 0, hits = hits + 1
+    k = k + 3
+  end loop
+  expect "{k} {hits}" = "900004 27273"
+end test
+test "a mistake in one round is still found"
+  said = ""
+  n = 0
+  try
+    loop 200000
+      i = count
+      n = n + floor(risky(i))
+    end loop
+  if it fails
+    said = problem
+  end try
+  expect said has "divide by zero"
+end test
+test "a part of a loop with nothing better changes nothing"
+  best = 1999.5
+  who = 7
+  loop 20000
+    i = count
+    v = i * 0.1
+    if v >= best
+      best = v
+      who = i
+    end if
+  end loop
+  expect "{best} {who}" = "2000 20000"
+  loop 20000
+    i = count
+    v = sqrt(i)
+    if v >= best
+      best = v
+      who = 0 - i
+    end if
+  end loop
+  expect "{best} {who}" = "2000 20000"
+  loop 200000
+    i = count
+    v = i % 2001
+    if v >= best
+      best = v
+      who = i
+    end if
+  end loop
+  expect "{best} {who}" = "2000 198098"
+end test

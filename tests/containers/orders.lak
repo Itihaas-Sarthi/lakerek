@@ -1,0 +1,12 @@
+# keeps its orders in PostgreSQL, so it can run as many copies
+thing order has id = 0, name = "", price = 0
+open_database setting("DB")
+db_step "orders", "create table if not exists \"order\" (id bigserial primary key, name text, price numeric)"
+when get "/orders"
+  return db_read(order, "order by id")
+end when
+when post "/orders" new as order
+  new.id = db_add(new)
+  return new
+end when
+serve 8081

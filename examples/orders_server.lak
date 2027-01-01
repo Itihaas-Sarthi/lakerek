@@ -1,0 +1,119 @@
+# A shop's orders on a server: a real database, people who sign in, and tests that need neither
+#   lakerek run examples/orders_server.lak      Then open http://localhost:8080/docs
+#   lakerek test examples/orders_server.lak --cover
+# On your own computer the orders go in a file (SQLite). For PostgreSQL, put this in settings.txt beside the program:
+#   DATABASE = postgres://sam:secret@db.example.com/shop
+needs lakerek 3
+strict rules
+allow internet, visitors, database, settings
+exact decimals
+
+thing shop_order has id as number or 0, customer as text, item as text, total as number, state as text or "new", taken_by as text or ""
+
+# the table for shop_order is made the first time it's used, and a new part of the thing gets a new column.
+# Other changes to a database go in steps: each one runs once on every database, in this order
+open_database setting("DATABASE", "shop_orders.db")
+print(length(db_read(shop_order, "where state = ?", "new")), "orders are waiting")
+db_step "1 find by customer", "create index if not exists by_customer on shop_order (customer)"
+keep_history()
+
+# the company's own sign-in service, and the name this program has there
+sign_in_with setting("SIGN_IN", "https://login.example.com"), setting("APP_ID", "shop-orders")
+health_pages setting("METRICS_KEY", "")
+
+fixed rate_page = "https://rates.example.com/usd"
+
+function find_order id as number gives shop_order =
+  found = db_read(shop_order, "where id = ?", id)
+  if length(found) = 0, fail("no order {id}", "missing")
+  return found[1]
+end function
+
+# what a price is in dollars today
+function in_dollars rupees as number gives number =
+  rate = dig_number(fetch(rate_page), "rate")
+  if rate <= 0, fail("the rate page gave no rate", 502)
+  return round(rupees / rate, 2)
+end function
+
+# The orders of one customer, newest first
+when get "/orders" text customer
+  who = signed_in()
+  return db_read(shop_order, "where customer = ? order by id desc", customer)
+end when
+
+# One order
+when get "/orders/:id" id as number
+  who = signed_in()
+  return find_order(id)
+end when
+
+# What it costs in dollars
+when get "/orders/:id/dollars" id as number
+  who = signed_in()
+  return in_dollars(find_order(id).total)
+end when
+
+# A new order. Only for people who sell
+when post "/orders" new as shop_order
+  must_be "sales, admin"
+  if trim(new.customer) = "", fail("who is it for?", "bad customer")
+  if new.total <= 0, fail("the total must be more than 0", "bad total")
+  new.state = "new"
+  new.taken_by = signed_in()
+  new.id = db_add(new)
+  count_up "orders_taken"
+  log "order {new.id} for {new.customer}"
+  return new
+end when
+
+# It's on its way
+when put "/orders/:id/sent" id as number
+  must_be "stock, admin"
+  one = find_order(id)
+  if one.state = "sent", fail("order {id} is sent already", "taken")
+  one.state = "sent"
+  db_change(one)
+  return one
+end when
+
+serve number(setting("PORT", "8080"))
+
+test "somebody who sells takes an order"
+  pretend_sign_in "asha@example.com", "sales"
+  made = visit("/orders", {customer: "Ravi", item: "blue mug", total: 350})
+  expect dig(made, "taken_by") = "asha@example.com"
+  expect visit("/orders?customer=Ravi") contains "blue mug"
+  expect visit("PUT /orders/1/sent") contains "not allowed"
+end test
+
+test "the stock room sends it, once"
+  keep_history()
+  pretend_sign_in "jo@example.com", "sales, stock"
+  visit("/orders", {customer: "Ravi", item: "blue mug", total: 350})
+  expect dig(visit("PUT /orders/1/sent"), "state") = "sent"
+  expect visit("PUT /orders/1/sent") contains "sent already"
+  # every change is written down, with who made it
+  expect db_text("select who || ' ' || what from history order by id desc limit 1") = "jo@example.com changed"
+end test
+
+test "nobody gets in without signing in"
+  expect visit("/orders?customer=Ravi") contains "Sign in first"
+end test
+
+test "mistakes get a clear answer"
+  pretend_sign_in "asha@example.com", "admin"
+  expect visit("/orders/99") contains "no order 99"
+  expect visit("/orders", {customer: " ", item: "mug", total: 5}) contains "who is it for?"
+  expect visit("/orders", {customer: "Ravi", item: "mug", total: 0}) contains "more than 0"
+end test
+
+test "dollars, with a stand-in for the rate page"
+  pretend rate_page, '{"rate": 80}'
+  pretend_sign_in "asha@example.com", "admin"
+  visit("/orders", {customer: "Ravi", item: "lamp", total: 1000})
+  expect visit("/orders/1/dollars") = "12.5"
+  expect length(asked(rate_page)) = 1
+  pretend_problem rate_page, "500"
+  expect visit("/orders/1/dollars") contains "problem"
+end test

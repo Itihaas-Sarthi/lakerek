@@ -40,7 +40,7 @@ function draw() {
   nums.textContent = lines.map((_, i) => i + 1).join("\n");
   scrolled();
 }
-function scrolled() { paint.scrollTop = code.scrollTop; paint.scrollLeft = code.scrollLeft; nums.style.transform = `translateY(${-code.scrollTop}px)`; }
+function scrolled() { $("here").style.transform = `translateY(${-code.scrollTop}px)`; paint.scrollTop = code.scrollTop; paint.scrollLeft = code.scrollLeft; nums.style.transform = `translateY(${-code.scrollTop}px)`; }
 
 // ---- help under the program ----
 const words = (el, s) => s.split("`").forEach((t, i) => { if (i % 2) { const c = document.createElement("code"); c.textContent = t; el.append(c); } else el.append(t); });
@@ -115,7 +115,7 @@ async function look(go) {
   html = now;
   if (go || !same) start();
 }
-function start() {
+function start(page = html) {
   last = { out: "", canvas: false, err: false };
   $("done").textContent = passed.has(lesson) ? "Done" : "";
   const f = document.createElement("iframe");
@@ -123,16 +123,73 @@ function start() {
   f.sandbox = "allow-scripts allow-pointer-lock allow-popups";
   f.allow = "autoplay; fullscreen; gamepad";
   f.title = "Your program";
-  f.srcdoc = html;
+  f.srcdoc = page;
   $("right").replaceChildren(f);
   frame = f;
 }
 addEventListener("message", e => {
   if (!frame || e.source !== frame.contentWindow || typeof e.data !== "object" || !e.data) return;
-  if (e.data.out !== undefined) { last = { out: String(e.data.out), canvas: !!e.data.canvas, err: !!e.data.err }; score(); }
+  if (e.data.seen && watch) { watch.steps.push(...e.data.seen); watch.full = e.data.full; show(); return; }
+  if (e.data.out !== undefined) { last = { out: String(e.data.out), canvas: !!e.data.canvas, err: !!e.data.err }; score(); if (watch && last.err && !watch.err) { watch.err = true; show(); } }
 });
+// ---- watch it run: back and forth, one line at a time ----
+let watch = null;
+function stopWatching() { if (!watch) return; watch = null; $("watch").hidden = $("here").hidden = true; help.hidden = false; }
+$("watching").onclick = async () => {
+  if (mistakes.length) { tell(); return; }
+  const was = code.value;
+  let page, said;
+  try { [page, said] = await Promise.all([post("/watch", was), post("/explain", was)]); } catch (e) { return; }
+  if (code.value !== was) return;
+  watch = { steps: [], at: 0, full: false, says: {} };
+  for (const l of said.split("\n").slice(3)) { const m = /^  ( *\d+) {2} *(.+)$/.exec(l); if (m) watch.says[+m[1]] ??= m[2]; }
+  html = ""; // the next Run makes the page without the watching
+  const now = page.slice(page.indexOf("\n") + 1);
+  start(now);
+  $("watch").hidden = false; help.hidden = true;
+  $("wat").textContent = "Starting..."; $("wsay").textContent = ""; $("wvals").replaceChildren(); $("wout").textContent = "";
+};
+function show() {
+  const { steps, at, full, says } = watch, s = steps[at];
+  if (!s) return;
+  $("wslide").max = steps.length; $("wslide").value = at + 1;
+  $("wback").disabled = at === 0; $("wnext").disabled = at === steps.length - 1;
+  const last = s.line === 0;
+  $("wat").textContent = `Step ${at + 1} of ${steps.length}${full ? " (the first ones only)" : ""}` + (last ? "" : `, line ${s.line} runs next`);
+  $("wsay").replaceChildren(); words($("wsay"), last ? (/^\s*page\b/im.test(code.value) ? "The page is up. Press something on it, and what runs then shows here too." : "The program got to its end.") : watch.err && at === steps.length - 1 ? "The program stopped here. What went wrong is on the page beside this." : says[s.line] || code.value.split("\n")[s.line - 1]?.trim() || "");
+  // a variable shows once its line has run
+  const lines = code.value.split("\n"), done = new Set(steps.slice(0, at).map(x => x.line)), was = steps[at - 1];
+  const starts = n => lines.flatMap((l, i) => new RegExp("^\\s*(fixed |saved |live )?" + n + "\\s*=(?!=)", "i").test(l) ? [i + 1] : []);
+  const rows = [];
+  const empty = x => ["0", '""', "false", "[]", "{}", "nothing", ""].includes(x);
+  for (const [n, x] of s.own || []) if (!empty(x) || !starts(n).length || starts(n).some(l => done.has(l))) rows.push([n, x, !(was?.own || []).some(o => o[0] === n && o[1] === x)]);
+  for (const [n, x] of Object.entries(s.v)) {
+    if (rows.some(r => r[0] === n)) continue;
+    const from = starts(n);
+    if (from.length ? !from.some(l => done.has(l)) : empty(x)) continue;
+    rows.push([n, x, was && (was.v[n] !== x || from.length === 1 && was.line === from[0])]);
+  }
+  $("wvals").replaceChildren(...rows.map(([n, x, fresh]) => { const r = document.createElement("tr"), a = document.createElement("th"), b = document.createElement("td"); a.textContent = n; b.textContent = x; if (fresh) r.className = "new"; r.append(a, b); return r; }));
+  let out = "";
+  for (let i = at; i >= 0 && !out; i--) out = steps[i].out || "";
+  $("wout").textContent = out; $("wout").scrollTop = 1e6;
+  $("here").hidden = last;
+  if (!last) {
+    const top = 14 + (s.line - 1) * 23;
+    $("here").style.top = top + "px";
+    if (top < code.scrollTop || top > code.scrollTop + code.clientHeight - 46) code.scrollTop = Math.max(0, top - code.clientHeight / 2);
+    scrolled();
+  }
+}
+const goto = n => { if (watch?.steps.length) { watch.at = Math.max(0, Math.min(watch.steps.length - 1, n)); show(); } };
+$("wback").onclick = () => goto(watch.at - 1);
+$("wnext").onclick = () => goto(watch.at + 1);
+$("wslide").oninput = e => goto(e.target.value - 1);
+$("wstop").onclick = () => { stopWatching(); look(true); };
+
 let timer = 0;
 function changed() {
+  stopWatching();
   draw(); tell();
   clearTimeout(timer);
   timer = setTimeout(() => look(false), 350);
@@ -178,7 +235,7 @@ code.addEventListener("keydown", e => {
 });
 addEventListener("keydown", e => {
   if (!(e.ctrlKey || e.metaKey)) return;
-  if (e.key === "Enter") { e.preventDefault(); look(true); }
+  if (e.key === "Enter") { e.preventDefault(); $("run").click(); }
   if (e.key.toLowerCase() === "s") { e.preventDefault(); if (FILE && lesson < 0) save(); else give("lak"); }
 });
 
@@ -197,8 +254,25 @@ function give(kind) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-$("run").onclick = () => look(true);
+$("run").onclick = () => { stopWatching(); look(true); };
 $("new").onclick = () => { leave(); open("", "new program"); code.focus(); };
+$("explain").onclick = async () => {
+  stopWatching();
+  if (mistakes.length) { tell(); return; }
+  const was = code.value, t = await post("/explain", was), top = document.createElement("div"), ol = document.createElement("ol");
+  if (code.value !== was) return;
+  words(top, t.split("\n\n")[1] || "");
+  let at = 1;
+  for (const l of t.split("\n").slice(3)) { // the line, how deep it is, what it does. Press one to go to that line
+    const m = /^  ( *\d*) {2}( *)(.+)$/.exec(l);
+    if (!m) continue;
+    const n = +m[1] || at, li = document.createElement("li"), b = document.createElement("button"), i = document.createElement("i"), s = document.createElement("span");
+    i.textContent = m[1].trim(); s.style.paddingLeft = m[2].length * .5 + "em"; words(s, m[3]); b.append(i, s); at = n;
+    b.onclick = () => { const ls = code.value.split("\n"); let p = 0; for (let k = 0; k < n - 1; k++) p += ls[k].length + 1; code.focus(); code.setSelectionRange(p, p + ls[n - 1].length); };
+    li.append(b); ol.append(li);
+  }
+  help.replaceChildren(top, ol); help.scrollTop = 0;
+};
 $("tidy").onclick = async () => { const t = await post("/tidy", code.value); if (t !== code.value) { const p = code.selectionStart; put(0, code.value.length, t, Math.min(p, t.length)); } };
 $("save").onchange = e => { const k = e.target.value; e.target.value = ""; if (k === "file") save(); else if (k) give(k); };
 $("examples").append(...EXAMPLES.map(([n], i) => new Option(n, i)));

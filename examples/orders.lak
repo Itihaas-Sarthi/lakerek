@@ -1,0 +1,122 @@
+# An orders board for a small shop: what's waiting, who has paid, and what came in each month.
+#   lakerek run examples/orders.lak      The orders stay on this computer, in this browser.
+# Change the steps, the materials and your UPI name to make it yours.
+thing order has name or "", what or "", material or "PLA", price or 0, step or 1, paid or no, day or ""
+
+steps = ["Ordered", "Printing", "Painting", "Posted", "Delivered"]
+materials = ["PLA", "PETG", "Resin"]
+upi = "you@upi"
+shop_name = "My print shop"
+
+saved orders = []
+where = "Waiting"
+find = ""
+name = ""
+what = ""
+material = "PLA"
+price_text = ""
+bill = no
+bill_name = ""
+bill_price = 0
+
+function shown o =
+  if where = "Waiting" and o.step >= length(steps), return no
+  if where = "Not paid" and o.paid, return no
+  return find = "" or lower(o.name + " " + o.what) has lower(find)
+end function
+
+function add_order =
+  add order(trim(name), trim(what), material, number(price_text), 1, no, today()) to orders
+  name = ""
+  what = ""
+  price_text = ""
+  notice "Added"
+end function
+
+function next_step o =
+  o.step += 1
+  if o.step = length(steps), confetti()
+end function
+
+# what came in, for each month there's an order in
+function by_month =
+  sums = dictionary()
+  loop o in orders, sums[part(o.day, 1, 7)] = (sums[part(o.day, 1, 7)] or 0) + o.price
+  return sums
+end function
+function by_material =
+  sums = dictionary()
+  loop o in orders, sums[o.material] = (sums[o.material] or 0) + o.price
+  return sums
+end function
+
+page shop_name
+  title shop_name
+  row
+    card
+      text "{count(orders, item.step < length(steps))}" big bold
+      text "waiting"
+    end card
+    card
+      text "Rs {sum(each(only(orders, not item.paid), item.price)):,}" big bold
+      text "not paid yet"
+    end card
+    card
+      text "Rs {sum(each(orders, item.price)):,}" big bold
+      text "in all"
+    end card
+  end row
+
+  fold "Add an order"
+    input name "Who is it for?"
+    input what "What are they buying?"
+    row
+      choose material materials "Material"
+      input price_text "Price in rupees"
+    end row
+    if trim(name) = "" or trim(what) = "" or not is_number(price_text)
+      text "Fill in who, what and the price." small
+    else
+      button "Add it", add_order()
+    end if
+  end fold
+
+  row
+    tabs where ["Waiting", "Not paid", "All"]
+    input find "Search"
+  end row
+  loop o in only(orders, shown(item))
+    card
+      row
+        text "{o.what} for {o.name}" bold
+        text "Rs {o.price:,}, {o.material}"
+      end row
+      tracker steps o.step
+      row
+        if o.step < length(steps), button "Move to {steps[o.step + 1]}", next_step(o)
+        checkbox o.paid "Paid"
+        if not o.paid
+          button "Show a code to pay"
+            bill_name = o.name
+            bill_price = o.price
+            bill = yes
+          end button
+        end if
+        button "Remove" red
+          if confirm("Remove the order for {o.name}?"), remove o from orders
+        end button
+      end row
+    end card
+  end loop
+  if count(orders, shown(item)) = 0, text "Nothing here."
+
+  popup bill "Rs {bill_price:,} from {bill_name}"
+    qr_code upi_link(upi, shop_name, bill_price) "Scan with any UPI app"
+  end popup
+
+  if length(orders) > 0
+    line_chart by_month() "What came in each month"
+    pie_chart by_material() "Where it came from"
+    button "Save as a spreadsheet", save_file("orders.csv", csv(orders))
+  end if
+end page

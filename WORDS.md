@@ -1,6 +1,6 @@
 # Every easy word
 
-1,127 words that come with Lakerek, on top of the ones in [README.md](README.md). The part after `→` is what it gives back.
+1,133 words that come with Lakerek, on top of the ones in [README.md](README.md). The part after `→` is what it gives back.
 A name of your own always wins, and a program only carries the words it uses.
 
 Find one quickly: `lakerek words money`
@@ -1013,3 +1013,64 @@ Find one quickly: `lakerek words money`
 
 `degrees_to_radians(180)` `radians_to_degrees(3.141592653589793)`
 
+
+## For work
+
+- `log("order 7 is paid")` writes a line with the date and time
+- `log_warning("stock is low")`
+- `log_problem("the printer is off")`
+- `log_as "json"` writes the log as one JSON object a line, for programs that collect logs
+
+
+## Servers
+
+- `sign_in_with "https://login.example.com", "my-app"` people sign in there. Only tokens for this app count
+- `sign_in_key setting("SIGN_KEY")` the key for tokens of your own. 32 letters or more
+- `make_token("asha@example.com", "admin", 60)` a token that works for 60 minutes
+- `signed_in()` → who asks, or the visitor gets "Sign in first". `signed_in("name")` gives one thing about them
+- `must_be "admin, manager"` one of these is enough. Everyone else gets "not allowed"
+- `health_pages` makes `/health` and `/metrics`. `health_pages setting("METRICS_KEY")` puts a key on the numbers
+- `count_up "orders_paid"` counts something for `/metrics`. `count_up "money", 250` adds more than 1
+- `measure "waiting", 5` a number for `/metrics` that goes up and down
+- `log_visits` a line in the log for each visit
+- `request_id()` → the number of this visit. It's in the log and the answer too
+- `sent_text()` → everything the visitor sent, letter by letter
+
+
+## Databases
+
+- `open_database "shop.db"` a file, with SQLite. `open_database "postgres://sam:secret@db.example.com/shop"` is PostgreSQL
+- `db_step "2027-01 find by city", "create index by_city on customer (city)"` runs once on every database, and never again
+- `keep_history` writes down who changed what, in the table `history`
+
+
+## Clouds
+
+- `cloud_save "s3://my-bucket/july.csv", "item,price"` text to Amazon, or to Azure with `"azure://my-account/my-container/july.csv"`
+- `cloud_load("s3://my-bucket/july.csv")` → the text in it
+- `cloud_files("s3://my-bucket/reports/")` → a list of every file that starts like that
+- `cloud_put "photo.jpg", "s3://my-bucket/photo.jpg"` any kind of file, to the cloud
+- `cloud_get "s3://my-bucket/photo.jpg", "photo.jpg"` and back
+- `cloud_delete "s3://my-bucket/july.csv"`
+- `cloud_secret("aws:shop/db-password")` → a password from Amazon. `"azure:my-vault/db-password"` is from Azure
+- `queue_add setting("QUEUE"), "a job"` puts a job in line
+- `queue_next(setting("QUEUE"))` → the next job, or `""` when there isn't one
+- `queue_done` this job is finished. Without it, the job comes back for someone else
+- `bedrock("global.anthropic.claude-haiku-5-5", "Say hello in Hindi")` → the answer of an AI model at Amazon
+- `azure_ai("my-model", "Say hello in Hindi")` → the same, for a model at Azure
+
+
+## Stand-ins, only in a test
+
+- `pretend "https://api.bank.com/rate", "83.2"` this address gives this answer
+- `pretend_problem "https://api.bank.com", "500"` it answers with a mistake
+- `pretend_time "2027-01-31 09:00"` the clock says this
+- `pretend_sign_in "asha@example.com", "admin"` somebody signed in
+- `asked("https://api.bank.com")` → a list of everything the program sent there
+
+
+## Dictionaries, in order
+
+- `values({"a": 1, "b": 2})` → `[1, 2]`
+- `sort_by_value({"a": 5, "b": 2}, no)` → `{"b": 2, "a": 5}`
+- `sort_by_key({"b": 5, "a": 2}, no)` → `{"a": 2, "b": 5}`

@@ -1,0 +1,177 @@
+# The ways people say things, and values that hold more than one kind. Run with:  lakerek test plain_english.lak
+
+test "or, when it isn't there"
+  ages = dictionary("Sam", 16)
+  expect (ages["Jo"] or 0) = 0
+  expect (ages["Sam"] or 0) = 16
+  nums = [4, 5]
+  expect (nums[9] or -1) = -1
+  name = ""
+  expect (name or "friend") = "friend"
+end test
+test "checks said out loud"
+  nums = []
+  expect nums is empty
+  add 4 to nums
+  expect nums is not empty
+  expect 4 is even
+  expect "12" is a number
+  expect "hello" starts with "he"
+  expect "hello" does not contain "z"
+  expect nums contains 4
+end test
+test "of"
+  prices = [10, 40, 25]
+  expect sum of prices = 75
+  expect biggest of prices = 40
+  expect first 2 of prices = [10, 40]
+  expect 18% of 200 = 36
+  expect 200 + 18% = 236
+  expect first letter of "Boat" = "B"
+  words = "the big race"
+  expect last word of words = "race"
+  expect first 2 words of words = ["the", "big"]
+  expect first 3 letters of words = "the"
+end test
+test "lists"
+  nums = 1 to 5
+  expect nums = [1, 2, 3, 4, 5]
+  big = nums where item > 3
+  expect big = [4, 5]
+  expect count(nums, item > 1) = 4
+  expect any(nums, item = 3) and all(nums, item > 0)
+  expect ("a-b" split by "-") = ["a", "b"]
+  expect (["a", "b"] joined with "+") = "a+b"
+end test
+test "if and else on one line each"
+  marks = [90, 70, 10]
+  out = ""
+  loop m in marks
+    if m > 80, out += "A"
+    else if m > 60, out += "B"
+    else out += "C"
+  end loop
+  expect out = "ABC"
+  best = 0, at = ""
+  if marks[1] > best, best = marks[1], at = "first"
+  expect best = 90 and at = "first"
+end test
+test "pick by a check"
+  mark = 72
+  grade = check mark
+    is over 80 then "A"
+    is over 60 then "B"
+    otherwise "C"
+  end check
+  expect grade = "B"
+end test
+test "a built-in word can be a name"
+  text = "hello"
+  number = 5
+  line = "a,b"
+  expect length(text) = number
+  expect split(line, ",") = ["a", "b"]
+end test
+
+thing item has name, price or 0
+test "a thing called item"
+  shop = [item("Mug", 350), item("Boat", 90)]
+  expect sum(shop, item.price) = 440
+  expect sort(shop, item.price)[1].name = "Boat"
+  expect biggest(shop, item.price).name = "Mug"
+end test
+
+test "text inside text"
+  names = ["Ann", "Bob"]
+  expect "hi {join(names, ", ")}!" = "hi Ann, Bob!"
+  expect length("a\nb") = 3
+  price = 1234.5
+  expect "{price:,.2f}" = "1,234.50"
+  expect "{price:>10,.2f}" = "  1,234.50"
+  expect "{0.1 + 0.2}" = "0.3"
+end test
+
+test "a list that mixes kinds"
+  rows = [["Mug", 2, 350], ["Boat", 1, 90]]
+  total = 0
+  loop name, qty, price in rows, total += qty * price
+  expect total = 790
+  expect rows[1][1] = "Mug" and rows[2][3] + 1 = 91
+  rows[2][3] = 100
+  expect sum(rows, item[2] * item[3]) = 800
+  expect rows contains ["Mug", 2, 350]
+  remove ["Mug", 2, 350] from rows
+  expect length(rows) = 1
+  expect text(rows) = "[[Boat, 1, 100]]"
+  expect json(rows) = "[[\"Boat\",1,100]]"
+end test
+test "dictionaries with { }"
+  stock = {"red": 3, "blue": 0}
+  expect stock["red"] = 3 and stock.blue = 0
+  person = {name: "Sam", age: 16}
+  person.age += 1
+  person["name"] = "Sam B"
+  expect person.age = 17 and person.name = "Sam B"
+  shop = [
+    {"name": "Mug", "price": 350, "tags": ["cup"]},   # the first
+    {"name": "Boat", "price": 90, "tags": []},
+  ]
+  expect sum(shop, item.price) = 440
+  expect json(shop[2]) = "{\"name\":\"Boat\",\"price\":90,\"tags\":[]}"
+  none_yet = {}
+  expect length(none_yet) = 0
+end test
+test "sorting a dictionary"
+  counts = {"a": 1, "b": 9, "c": 5}
+  out = ""
+  loop w, n in sort counts by value down, out += w
+  expect out = "bca"
+  expect keys(sort counts by key down) = ["c", "b", "a"]
+  expect values(counts) = [1, 9, 5]
+  expect keys_by_value(counts) = ["b", "c", "a"]
+  expect length(counts) = 3
+end test
+test "stop loop"
+  n = 0
+  loop
+    n += 1
+    if n = 4, stop loop
+  end loop
+  expect n = 4
+end test
+
+thing shelf_row has sku as text, left as number
+
+function low_stock all as list of shelf_row,
+    under as number or 5 gives list of shelf_row =
+  return only(all, item.left < under)
+end function
+
+test "said the plain way, inside text and over more lines"
+  names = ["b", "a"]
+  rows = [shelf_row("a", 3), shelf_row("b", 9)]
+  expect "{names joined with "/"} {first 2 letters of "hello"}" = "b/a he"
+  expect length(low_stock(rows)) = 1
+  expect length(low_stock(rows, 10)) = 2
+  best = sort rows by left down
+  expect best[1].sku = "b"
+  expect rows[1].sku = "a"
+  answer = ""
+  check 5
+    is 1, answer = "one"
+    otherwise answer = "many"
+  end check
+  expect answer = "many"
+end test
+
+test "contains( ), and sorting by a part"
+  expect contains("a@b.c", "@") and not contains([1, 2], 3)
+  rows = [shelf_row("a", 3), shelf_row("b", 9)]
+  sort rows by left down
+  expect rows[1].sku = "b"
+  words = ["ccc", "a"]
+  sort words by length
+  expect words = ["a", "ccc"]
+  prices = {"a": 3, "b": 1}
+  expect "{sort prices by value}" = "{b: 1, a: 3}"
+end test

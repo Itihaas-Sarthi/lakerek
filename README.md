@@ -1,6 +1,6 @@
 # Lakerek
 
-A programming language in simple English that compiles to a real native `.exe`
+A programming language in simple English that compiles to a real program for Windows, Linux or Mac
 (or a web page). No AI is involved: the compiler follows fixed rules.
 
 ```
@@ -22,6 +22,16 @@ This one is 18 lines, and it moves ([examples/planets.lak](examples/planets.lak)
 
 You need [Rust](https://rustup.rs), because Lakerek uses it to make fast programs. Then:
 
+**On Linux or a Mac**
+
+```
+git clone https://github.com/Itihaas-Sarthi/lakerek
+cd lakerek
+bash install.sh
+```
+
+**On Windows**
+
 ```
 git clone https://github.com/Itihaas-Sarthi/lakerek
 cd lakerek/compiler
@@ -29,7 +39,9 @@ cargo build --release
 ```
 
 Copy `target/release/lakerek.exe` up into the `lakerek` folder (it has to sit next to `packages`),
-and add that folder to your PATH, so you can type `lakerek` anywhere. Now try:
+and add that folder to your PATH, so you can type `lakerek` anywhere.
+
+Now try:
 
 ```
 lakerek run examples/hello.lak
@@ -38,11 +50,90 @@ lakerek run examples/hello.lak
 New to it? Type `lakerek play`: a page opens where you write programs and see them run
 as you type, with 17 short lessons. Or read [TUTORIAL.md](TUTORIAL.md).
 
+More pages: [at work](docs-companies.md), [servers](docs-servers.md), [clouds](docs-clouds.md), [speed](docs-speed.md),
+[tests and safety](docs-tests-and-safety.md), [moving to Lakerek](docs-moving-to-lakerek.md), [editors](docs-editors.md),
+[every easy word](WORDS.md), [what changed](CHANGELOG.md), [what stays the same](VERSIONS.md) and [reporting a safety problem](SECURITY.md).
+
+## New in 3.0
+
+**Your own names always win.** Call a variable `line`, `start`, `end`, `red` or `list` and it's yours. A `total` that a function makes and gives back
+belongs to that function, so it can't change the `total` of your program by accident. [More](#your-own-names)
+```lakerek
+total = 100
+function add_up numbers =
+  total = 0
+  loop numbers, total += item
+  return total
+end function
+print(add_up([1, 2, 3]), total)      # 6 100
+```
+
+**Functions for any kind of value.** `last_of([1, 2])` and `last_of(["a", "b"])` can be the same function, and a function can be given to another
+function. [More](#functions-for-any-kind-of-value)
+```lakerek
+function twice job, x = return job(job(x))
+print(twice(item * 3, 2))            # 18
+print(twice(upper, "hi"))            # HI
+```
+
+**Much faster.** Calls, lists, things and dictionaries are 3 to 20 times faster than in 2.2, and long loops use every core of the
+computer by themselves, with exactly the same answers. [The real numbers](docs-speed.md)
+```lakerek
+threes = 0
+loop 5000000
+  if count % 3 = 0, threes += 1
+end loop
+print(threes)
+```
+
+**Bring your old code.** `lakerek convert shop.py` turns Python, JavaScript and TypeScript into Lakerek. Anything it isn't sure about gets a note for
+you to do by hand. [Moving to Lakerek](docs-moving-to-lakerek.md)
+
+**Servers a company can use.** PostgreSQL besides SQLite, signing in with Google, Microsoft, Okta or Keycloak, health and numbers for the people who
+keep it running, and requests on every core. [Servers](docs-servers.md)
+```lakerek
+thing note has id as number or 0, words as text
+open_database setting("DATABASE", "notes.db")
+sign_in_with "https://accounts.google.com", "my-app"
+health_pages
+when get "/notes"
+  who = signed_in()
+  return db_read(note)
+end when
+serve 8080
+```
+
+**Docker, Kubernetes, Amazon and Azure.** `lakerek ship shop.lak` makes the files they need. Your program can keep files in their storage, take jobs from their queues
+and ask their AI models. This was checked against stand-ins, not with real accounts yet. [Clouds](docs-clouds.md)
+```lakerek
+cloud_save "s3://my-bucket/today.txt", "all well"
+```
+
+**Games in a window on Linux and Mac too**, 3D and all. [More](#mac-and-linux)
+
+**Trust.** Say what a program may touch, make small slips count as mistakes, see how much your tests ran, and put a stand-in where the internet was.
+[Tests and safety](docs-tests-and-safety.md)
+```lakerek
+needs lakerek 3
+strict rules
+allow internet
+function rupees_for dollars as number gives number = return dollars * dig_number(fetch("https://rates.example.com/usd"), "rate")
+print(rupees_for(5))
+test "with a stand-in for the bank"
+  pretend "https://rates.example.com", '{"rate": 80}'
+  expect rupees_for(5) = 400
+end test
+```
+
+Does your program from 2.2 still work? Nearly always. [What changed](CHANGELOG.md) has the few things to look at.
+
+## Before that
+
 New in 2.2: [`saved best = 0`](#saved-still-there-next-time) keeps a value for the next time the program runs,
 [games get buttons on a phone](#games-on-a-phone) and work with a controller by themselves, [level maps](#level-maps), pictures and music,
 [tables, little messages](#tables), popups, dates and photos for pages, `lakerek new myshop shop`, [spreadsheets](#spreadsheets) in and out, `first_where` finds a thing in a list,
 [JSON turns into your own things](#json-as-your-own-things) in one line, Lakerek asks to [fix your mistakes for you](#lakerek-fix) when
-it finds them, `loop i from 1 to 10`, lists over
+it finds them, lists over
 many lines, checks in plain words like `if age is at least 18`, `wait 2 seconds`, `return` inside `try`, much faster text, and clearer mistakes. Everything new is in `tests/version_2_2.lak`.
 
 New in 2.0: [the playground](#the-playground), [programs people share live](#live-share-it-with-everyone),
@@ -65,6 +156,10 @@ lakerek web examples/hello.lak      # makes hello.html that runs in any browser
 lakerek prove examples/proven.lak   # prove the promises in a file
 lakerek debug examples/hello.lak    # run it one line at a time
 lakerek test tests/core.lak         # run the test blocks in a file
+lakerek test shop.lak --cover       # and say how much of it the tests ran
+lakerek audit shop.lak              # what it can touch, what it's made of, and what isn't safe
+lakerek ship shop.lak               # everything Docker, Kubernetes, Amazon and Azure need to run it
+lakerek time shop.lak               # run it and say how long it took
 lakerek format game.lak             # tidy spacing and indenting
 lakerek search game                 # find a package
 lakerek get <name, link or folder>  # get a package
@@ -154,7 +249,7 @@ It also knows a lot of Python and JavaScript, so a small program from another la
 
 | you wrote | it becomes |
 |---|---|
-| `for i in range(1, 11):` &nbsp; `for (let i = 1; i <= 10; i++) {` | `loop i from 1 to 10` |
+| `for i in range(1, 11):` &nbsp; `for (let i = 1; i <= 10; i++) {` | `loop 10`, and `count` is the number |
 | `while x > 0:` &nbsp; `while (x > 0) {` | `loop while x > 0` |
 | `def add(a, b):` &nbsp; `function add(a, b) {` | `function add a, b =` |
 | `elif x == 5:` &nbsp; `} else if (x === 5 && !done) {` | `else if x = 5` &nbsp; `else if x = 5 and not done` |
@@ -169,7 +264,7 @@ Lakerek counts places from 1 and those languages count from 0, so it lists the l
 
 In VS Code it's **Fix the mistakes in this Lakerek program** (Ctrl+Shift+P).
 
-The PC that makes programs needs Rust. The `.exe` files it makes run on any Windows PC.
+The computer that makes programs needs Rust. The programs it makes run on any computer with the same system, without Lakerek and without Rust.
 
 ## The whole language
 
@@ -207,8 +302,8 @@ loop 10
   print(count)              # 1, 3, 5, 7, 9
 end loop
 
-loop i from 3 to 6, print(i)                       # 3, 4, 5, 6.  Backwards:  loop i from 10 down to 1
-loop i from 0 to 1 by 0.25, print(i)               # in steps
+loop 5, print(6 - count)                           # backwards: 5, 4, 3, 2, 1
+loop 4, print(count * 25)                          # in steps: 25, 50, 75, 100
 
 loop friend in ["Sam", "Jo"], print("hey " + friend)
 loop while age < 25, age += 1                      # also:  loop until age = 25
@@ -328,7 +423,7 @@ In words: `x is 5`, `x is not 5`, `x isn't 5`, `x is over 5`, `x is under 5`, `x
 | `fetch(url)` `send(url, x)` | read a web address, send something to one |
 | `fetch(url, key)` `send(url, x, key)` | the same, with a secret key for servers that ask for one, like an AI model. Only in programs, never in a page |
 | `request("PATCH", url, x, headers)` | <a id="request"></a>any way of asking (GET, POST, PUT, PATCH, DELETE), with your own headers: `dictionary("apikey", key)`. Use `""` when there's nothing to send |
-| `mix(a, b, 0.5)` `clamp(x, 0, 100)` `fill(0, 50)` | halfway from a to b, keep x between 0 and 100, a list of 50 zeros |
+| `mix(a, b, 0.5)` `clamp(x, 0, 100)` `fill(50, 0)` | halfway from a to b, keep x between 0 and 100, a list of 50 zeros |
 | `args()` `env("NAME")` `files("folder")` `exists("a.txt")` `command("dir")` | the computer (exe only, `exists` works everywhere) |
 
 If your program already uses one of the newer words (from `sum` down) as its own name, your name wins.
@@ -447,7 +542,7 @@ end page
 ```
 lakerek run vote.lak      # opens it here. Open the link in a second tab to be two people
 lakerek share vote.lak    # shows a QR code: phones and computers on your wifi can join
-lakerek build vote.lak    # vote.exe runs on any Windows PC, and  vote.exe share  shares it
+lakerek build vote.lak    # vote.exe runs on any Windows PC, and  vote.exe share  shares it (on Linux and Mac it's called vote)
 ```
 - `live` goes in the main program, near the top. Lists, dictionaries and things can be live too.
 - Everything else is each person's own, like the words they're typing.
@@ -681,8 +776,11 @@ serve 8080
 - `needs` lines from `import "proof"` work in routes too: `needs amount > 0`.
 - A mistake in one route answers "problem" and the server keeps going.
 - `serve 8080` only answers your own computer. `serve 8080, everyone` answers your network too, so add your own login check first.
-- Requests run one at a time, so two of them can't change a list at the same moment. Only one that's waiting for the
+- Requests that change something run one at a time, so two of them can't change a list at the same moment. One that's waiting for the
   internet (`fetch`, `send`, `send_email`, `human`) lets the next one in, so a slow answer doesn't hold up your other visitors.
+  Requests that only look things up run beside each other, on every core. Lakerek works out which is which.
+- Ctrl+C stops the server safely: the visitors who are inside get their answer first.
+- A real database, signing in with a company account, health, numbers and logs are in [servers](docs-servers.md).
 
 #### Logins and safety
 | word | what it does |
@@ -1088,6 +1186,9 @@ or text) and gives back a number, text or true/false. It can only use its own va
 not shared ones, because they run at the same moment (Lakerek checks this and tells you).
 In a browser page `together` works too, one item after another.
 
+Many loops don't need it any more: when no round needs anything from another round, Lakerek
+[shares the loop out by itself](docs-speed.md#loops-on-every-core).
+
 ### When there's a problem
 A problem while running shows the line, what went wrong, what to do, and how it got there:
 ```
@@ -1098,6 +1199,78 @@ Problem while running, line 1
     line 3   | print(half(x))
     line 6   | show_all 0
 ```
+
+### For work: what companies ask for
+`lakerek new invoices company` starts you with a small working API that uses all of this. It's also in `examples/invoices.lak`.
+
+**Say what kind each input is**, and it's checked before the program ever runs, even in a function nobody has called yet:
+```
+thing order has id as number or 0, customer as text, total as number, paid as yes/no or no
+
+function with_tax price as number, rate as number or 18 gives number =
+  return round(price + rate% of price, 2)
+end function
+```
+Kinds are `number`, `text`, `yes/no`, `list of number`, `dictionary of text`, the name of a thing, or the name of your `choices`. You can leave them out, as always.
+
+**When the answer may be nothing**, say so, and Lakerek finds every place that forgot to check before the program runs:
+```
+function find_user name as text gives user or nothing =
+...
+u = find_user("Zed")
+print(u.age)                    # a mistake: `u` may be nothing here
+if u is not nothing, print(u.age)      # fine
+```
+
+**Interfaces** say what different things have in common, so one list can hold all of them:
+```
+interface payable has total as number, can pay amount as number gives text
+
+thing invoice is payable has total as number
+function invoice.pay amount as number gives text = "paid {amount} of {me.total}"
+```
+
+**A database.** SQLite, in one file, with a table made for you from each thing. For PostgreSQL, write
+`open_database "postgres://sam:secret@db.example.com/shop"`: the rest stays the same. [More](docs-servers.md#a-database)
+```
+open_database "shop.db"
+db_add(order(0, "Sam", 250))                               # gives its number back
+big = db_read(order, "where total > ? order by id", 100)    # a list of orders
+all or nothing                                             # if any line in here fails, none of it happened
+  db_change(big[1])
+  db_run("update stock set left = left - 1 where name = ?", "mug")
+end all
+```
+Values go in with a `?`. Joining them into the words with `+` or `{ }` is refused, because that's how databases get broken into.
+There's also `db_remove`, `db_number` and `db_text`. In a test, every test gets an empty database, never your real one.
+
+**Exact money.** `exact decimals` at the top makes `0.1 + 0.2 = 0.3` true, the way a spreadsheet does, to 15 digits.
+
+**Kinds of problems.** `fail("no order 7", "missing")` can be told apart later with `problem_kind()`. In a web API the visitor
+gets the right answer number: `missing` is 404, `not allowed` 403, `not signed in` 401, `taken` 409, `bad` anything 400, or give a number yourself.
+`if it fails "missing"` catches only that kind. Write one for each kind you expect, and a plain `if it fails` last for the rest.
+A kind nobody catches goes on to whoever called the function. `always` before `end try` starts a part that runs whether it worked or not.
+
+**A log.** `log "order 7 is paid"`, `log_warning(...)` and `log_problem(...)` write one line each with the date and time.
+`log_to("shop.log")` keeps them in a file too, and starts a new one when it's full (5 MB, the last five are kept).
+
+**Settings outside the program.** `setting("PORT", "8080")` looks in the computer's settings, then in `settings.txt` and
+`*.secrets.txt` beside the program (lines like `PORT = 9000`), then uses `"8080"`. Without a second part it stops and says what's missing.
+
+**Only this file can use it.** `private` in front of a function, thing or value keeps it inside its own file. In front of a part of a thing,
+like `thing account has owner as text, private balance as number or 0`, only that thing's own functions can read or change it.
+
+**Signing in, clouds, tests with stand-ins.** [Servers](docs-servers.md), [clouds](docs-clouds.md) and [tests and safety](docs-tests-and-safety.md)
+have the words for them. Thinking about using Lakerek in a company? Read [Lakerek at work](docs-companies.md) first: it also says what's missing.
+
+**Use Lakerek code from other languages.** `lakerek library prices.lak` makes a folder with everything C, C++, C#, Rust, Go, Java (22 or newer),
+JavaScript, TypeScript and Python need to call your functions. [How to use it](docs-moving-to-lakerek.md).
+
+**For the build server.** `lakerek test file.lak --report results.xml` writes the results the way Java's JUnit does, which most of them read.
+`lakerek docs file.lak` makes a page from the `#` notes above your functions.
+
+**The same packages every time.** `lakerek get name@v1.2` takes one version and writes its fingerprint in `packages/lock.txt`.
+`lakerek get check` says if anything changed since.
 
 ### Packages
 `import "name"` looks in three places, in order:
@@ -1141,19 +1314,27 @@ Install `vscode/lakerek.vsix`. Then as you type you get:
   `=`. It never changes what the program does. Turn on "Format On Save" in Settings to do it
   every time you save. The same tidying is `lakerek format file.lak`.
 - mistakes in red, with one-click fixes, as before
+- what goes into a function while you write it, and Shift+F12 shows every place a name is used
+- F5 runs the program and stops at your breakpoints. No setup needed
+
+Other editors (Cursor, Neovim, Helix, JetBrains) get the same help: see `docs-editors.md`.
 
 ### Debugging
 - Put `pause` on any line: the program stops there and shows every variable.
 - `lakerek debug game.lak` stops before every line. Enter = next line,
   `v` = show variables, `c` = keep running, `q` = stop.
 - In a browser page, `pause` shows the variables and a Continue button.
+- In your code editor, click left of a line number and press F5: the program stops there.
 
 ### Mac and Linux
-The compiler and its programs are plain Rust, so they work on Mac and Linux too:
-install Rust (rustup.rs), then in `compiler/` run `cargo build --release`.
-Everything works there except the game window, which is Windows-only for now:
-use `lakerek web` for games on Mac and Linux. Python needs its shared library
-(on Linux: `sudo apt install libpython3-dev`).
+The compiler and its programs are plain Rust, so they work on Mac and Linux too. Install Rust (rustup.rs), then in Lakerek's folder:
+```
+bash install.sh
+```
+It builds Lakerek, puts it in `~/.lakerek`, and makes the word `lakerek` work in a terminal. `bash install.sh --remove` takes it away again.
+The game window works there too, with 3D. On Linux it needs X11 and FreeType, which nearly every desktop has
+(if not: `sudo apt install libx11-6 libfreetype6`). `sound` only rings the bell of the terminal there.
+Python needs its shared library (on Linux: `sudo apt install libpython3-dev`), and a small database file needs SQLite (`libsqlite3-0`).
 
 ### Browser pages
 `lakerek web game.lak` makes `game.html`, one file that runs in any browser, on phones too.
@@ -1162,25 +1343,97 @@ shows a text box. Python runs inside the page (Pyodide): numpy, pandas and any l
 made only of Python code load by themselves. The page needs internet the first time,
 to load Python. Web server words only work in an exe.
 
+### Your own names
+A name you make always wins over a word of Lakerek's. Variables, functions and parts of a thing can be called
+`line`, `show`, `start`, `end`, `red`, `wait`, `list`, `length`, `save` and so on:
+```lakerek
+start = 9
+end = 17
+function line name, hours = return "{name}: {hours}"
+print(line("Open", end - start))
+```
+Only the bones of the language, like `if`, `loop`, `function` and `return`, can't be names.
+
+Which variables belong to whom:
+- A variable of the main program is there for every function. A function can read it and change it.
+- A variable that's only made inside a function belongs to that function: each call gets its own.
+- When both use the same name, look at the function. If it makes the variable with `=` before it reads it, and gives it back with `return`, it has its
+  own. The one in the main program stays as it is.
+- You can also just say it: `own total = 0` is only for this function, and `shared total = 0` is the program's one.
+```lakerek
+total = 0
+function sell price = 
+  shared total = total + price
+end function
+function average_of numbers =
+  own total = sum(numbers)
+  return total / length(numbers)
+end function
+sell 40
+print(average_of([10, 20]), total)      # 15 40
+```
+See `examples/my_names.lak`.
+
+### Functions for any kind of value
+A function you write works with whatever you give it. Lakerek makes a version for each kind by itself, so everything is still checked before
+the program runs, and nothing gets slower.
+
+```lakerek
+function last_of things = return things[length(things)]
+print(last_of([1, 2, 3]) + 1)            # 4
+print(last_of(["Asha", "Ben"]) + "!")    # Ben!
+
+thing cat has name
+thing dog has name
+function hello who = return "hi {who.name}"
+print(hello(cat("Tom")), hello(dog("Rex")))
+```
+
+If you say the kind, like `things as list of number`, only that kind is let in. `as anything` says in words that all of them are fine.
+
+### Functions for functions
+A function can be given to another function, which then calls it. Or say what to do with each one, with `item`, the way `each` and `only` work.
+
+```lakerek
+function change all, how =
+  out = []
+  loop x in all
+    add how(x) to out
+  end loop
+  return out
+end function
+function double n = return n * 2
+
+extra = 5
+print(change([1, 2, 3], double))         # [2, 4, 6]
+print(change([1, 2, 3], item + extra))   # [6, 7, 8]
+print(change(["a", "b"], upper))         # [A, B]
+```
+
+A function is for calling, so it can't be kept in a variable or a list.
+
 ### Rules to know
 - A variable keeps one kind of value. If `age` starts as a number, it stays a number.
-- Variables the main program uses are shared everywhere. A variable that is only
-  made inside a function belongs to that function: each call gets its own.
+- [Your own names](#your-own-names) says which variables a function shares with the rest of the program.
 
 ## Speed
-Counting the primes below 2 million (`examples/speed.lak`):
+Measured on a laptop with 16 threads (Ryzen 9 8945H, Windows), in seconds:
 
-| | time |
-|---|---|
-| Lakerek | 1.4 s |
-| hand-written Rust | 1.0 s |
-| Python | 39.8 s |
+| | Lakerek 3.0 | Lakerek 2.2 | plain Rust, one core |
+|---|---|---|---|
+| primes below 2 million (`examples/speed.lak`) | 0.08 | 1.55 | 0.48 |
+| a Mandelbrot of 800 by 800 | 0.05 | 0.37 | 0.23 |
+| two tables of 300 by 300, multiplied | 0.05 | 0.79 | 0.05 |
+| `fib(38)`, a function that calls itself | 0.28 | | 0.15 |
+
+The first two use every core by themselves, and the Rust programs here use one. On one core, well-written Rust is still 1.5 to 3 times faster for programs full of
+calls, things and text, and Rust on every core would be faster too. More, and how to measure your own program, in [speed](docs-speed.md).
 
 ## How it works
 `compiler/src/main.rs`: reads your words into tokens, builds a tree of your
 program, works out the type of every value (number/text/true-false) before it runs,
 then hands machine-code generation to LLVM (the same optimiser Rust uses).
-`compiler/src/prelude.rs` is the tiny runtime added to every program.
+`compiler/src/prelude.rs` is the small runtime added to every program. The other `prelude_` files are only added when a program uses them.
 
 After changing the compiler: `cd compiler` then `cargo build --release`, and copy
 `target/release/lakerek.exe` up into this folder. Then run the tests, like `lakerek test tests/core.lak`.

@@ -43,6 +43,7 @@ struct Bit {
 fn bits(t: &str) -> Vec<Bit> {
     let c: Vec<(usize, char)> = t.char_indices().collect();
     let at = |i: usize| c.get(i).map_or(t.len(), |x| x.0);
+    let all: Vec<char> = c.iter().map(|x| x.1).collect();
     let (mut out, mut i) = (Vec::new(), 0);
     while i < c.len() {
         let (s, ch) = c[i];
@@ -52,7 +53,7 @@ fn bits(t: &str) -> Vec<Bit> {
         }
         let mut j = i + 1;
         let k = if ch == '"' || ch == '\'' {
-            match (i + 1..c.len()).find(|j| c[*j].1 == ch) {
+            match Some(text_end(&all, i + 1, &[ch])).filter(|z| *z < c.len()) {
                 Some(z) => {
                     j = z + 1;
                     K::Text
@@ -81,6 +82,16 @@ fn bits(t: &str) -> Vec<Bit> {
     out
 }
 
+// A line with a quote mark missing: it can't be told yet which words are text. Gives where the first quote mark is
+fn unsure(code: &str, b: &[Bit]) -> Option<usize> {
+    let quote = |x: &&Bit| code[x.s..].starts_with(['"', '\'']);
+    b.iter().filter(quote).any(|x| x.k == K::Sign).then(|| b.iter().find(quote).map_or(0, |x| x.s))
+}
+// is this word surely code? On a line like that, only its first word and one with a ( after it, in front of the quote marks
+fn sure(b: &[Bit], i: usize, from: Option<usize>, code: &str) -> bool {
+    from.map_or(true, |q| b[i].s < q && (i == 0 || b.get(i + 1).map_or(false, |x| code[x.s..].starts_with('('))))
+}
+
 // ---- the words a program can use ----
 struct Words {
     own: HashMap<String, usize>, // every word in the program outside text, and how often
@@ -90,13 +101,16 @@ struct Words {
 }
 fn all_words(rows: &[Row]) -> Words {
     let (mut own, mut made, mut lean) = (HashMap::new(), HashSet::new(), HashMap::new());
+    let mut maybe = Vec::new(); // words that could be text
     for r in rows {
         let (code, _) = split_comment(&r.text);
         let b = bits(code);
         let w = |i: usize| b.get(i).filter(|x| x.k == K::Word).map(|x| code[x.s..x.e].to_lowercase());
         let mut say = |s: String| *own.entry(s).or_insert(0) += 1;
-        for x in &b {
+        let from = unsure(code, &b);
+        for (i, x) in b.iter().enumerate() {
             match x.k {
+                K::Word if !sure(&b, i, from, code) => maybe.push(code[x.s..x.e].to_lowercase()),
                 K::Word => say(code[x.s..x.e].to_lowercase()),
                 // "hi {name}"
                 K::Text => code[x.s..x.e].split('{').skip(1).filter_map(|p| p.split_once('}')).for_each(|(p, _)| bits(p).iter().filter(|y| y.k == K::Word).for_each(|y| say(p[y.s..y.e].to_lowercase()))),
@@ -120,6 +134,11 @@ fn all_words(rows: &[Row]) -> Words {
             if p > 1 && b[..p].iter().enumerate().all(|(i, x)| if i % 2 == 0 { x.k == K::Word } else { &code[x.s..x.e] == "," }) {
                 b[..p].iter().step_by(2).for_each(|x| { made.insert(code[x.s..x.e].to_lowercase()); });
             }
+        }
+    }
+    for m in maybe {
+        if made.contains(&m) || own.contains_key(&m) {
+            *own.entry(m).or_insert(0) += 1;
         }
     }
     let calls = all_builtins().map(|b| b.0.to_string()).chain(lib_names().map(|s| s.to_string())).collect();
@@ -271,11 +290,39 @@ fn tries(rows: &[Row], k: usize, d: &Diag, w: &Words) -> Vec<Try> {
     if d.msg.starts_with("I can't find a Lakerek file") || d.msg.starts_with("I can't find the file") {
         return out;
     }
+    // apge "Shop"    so none of the lines under it have a page
+    if rows.iter().any(|r| r.text.trim() == "end page") && !rows.iter().any(|r| first_word(&r.text) == "page") {
+        for (j, r) in rows.iter().enumerate().take(k + 1) {
+            let t = r.text.trim_end();
+            let f = first_word(t);
+            let mix = |s: &str| { let mut v: Vec<char> = s.chars().collect(); v.sort(); v };
+            if deep(t) == 0 && f.len() > 2 && !w.known(&f) && t.len() > f.len() + 1 && t.is_char_boundary(f.len()) && (lev(&f, "page") == 1 || mix(&f) == mix("page")) && !t[f.len()..].trim_start().starts_with(['=', '+', '-', '(']) {
+                out.push(Try { edits: vec![Edit::Set(j, format!("page{}", &t[f.len()..]))], cost: 1.2, both: false, guess: false });
+            }
+        }
+    }
     // button "Add", n += 1    with no page around it
     if d.msg.contains("this program has no page yet") {
         let end = (0..rows.len()).rev().find(|j| !rows[*j].text.trim().is_empty()).map_or(rows.len(), |j| j + 1);
         let end = (k + 1..end).find(|j| ["function", "test", "thing"].contains(&first_word(&rows[*j].text).as_str()) && deep(&rows[*j].text) == 0).unwrap_or(end);
         out.push(Try { edits: vec![Edit::Put(end, "end page".into()), Edit::Put(k, "page \"My page\"".into())], cost: 1.6, both: false, guess: false });
+    }
+    // null in a few places: all of them at once, because each one on its own leaves the others
+    const NONE: [&str; 4] = ["null", "none", "nil", "undefined"];
+    if NONE.contains(&hl.as_str()) && !w.made.contains(&hl) {
+        let edits: Vec<Edit> = rows.iter().enumerate().filter_map(|(j, r)| {
+            let code = split_comment(&r.text).0;
+            let mut now = r.text.clone();
+            let b = bits(code);
+            if unsure(code, &b).is_some() {
+                return None;
+            }
+            b.iter().filter(|x| x.k == K::Word && NONE.contains(&code[x.s..x.e].to_lowercase().as_str())).rev().for_each(|x| now.replace_range(x.s..x.e, "nothing"));
+            (now != r.text).then_some(Edit::Set(j, now))
+        }).collect();
+        if edits.len() > 1 {
+            out.push(Try { edits, cost: 1.3, both: false, guess: false });
+        }
     }
     // thing pet      with its parts on the lines under it
     if d.msg.starts_with("Write `has` after the thing's name") {
@@ -342,7 +389,7 @@ fn tries(rows: &[Row], k: usize, d: &Diag, w: &Words) -> Vec<Try> {
             }
             out.push(Try { edits: vec![Edit::Put(z, format!("{}end {}", gap(&raw), what))], cost: if flat { 5.0 } else { 2.0 }, both: false, guess: false });
             if what == "try" {
-                for j in (k + 1..rows.len()).filter(|j| deep(&rows[*j].text) == deep(&raw) && first_word(&rows[*j].text) == "if" && rows[*j].text.trim().to_lowercase().starts_with("if it ") && rows[*j].text.trim() != "if it fails").take(1) {
+                for j in (k + 1..rows.len()).filter(|j| deep(&rows[*j].text) == deep(&raw) && first_word(&rows[*j].text) == "if" && rows[*j].text.trim().to_lowercase().starts_with("if it") && rows[*j].text.trim() != "if it fails").take(1) {
                     out.push(Try { edits: vec![Edit::Set(j, format!("{}if it fails", gap(&raw)))], cost: 1.4, both: false, guess: false });
                 }
             }
@@ -356,6 +403,21 @@ fn tries(rows: &[Row], k: usize, d: &Diag, w: &Words) -> Vec<Try> {
             }
         }
         if here.starts_with("end") {
+            // iflength(cart) = 0        functionhello name =        lopo names        the line that begins the block is the wrong one
+            for j in (0..k).rev().filter(|j| deep(&rows[*j].text) == deep(&raw)).take(30) {
+                let text = rows[j].text.trim_start();
+                let f = first_word(text);
+                if f.is_empty() || w.known(&f) {
+                    continue;
+                }
+                for e in ["if", "loop", "function", "check", "test", "when", "page", "row", "card", "column", "button", "popup", "fold", "grid", "tabs"] {
+                    let rest = f.strip_prefix(e).map(|r| r.trim_start_matches('_')).filter(|r| !r.is_empty());
+                    let now = if let Some(r) = rest.filter(|_| f.is_ascii()) { format!("{} {}", e, &text[f.len() - r.len()..]) } else if text.len() > f.len() && lev(&f, e) == 1 && f.len() > 1 { format!("{}{}", e, &text[f.len()..]) } else { continue };
+                    if (page_on() || ["if", "loop", "function", "check", "test", "when", "page"].contains(&e)) && opens(&now).is_some() {
+                        out.push(Try { edits: vec![Edit::Set(j, format!("{}{}", gap(&rows[j].text), now))], cost: 1.8, both: false, guess: false });
+                    }
+                }
+            }
             out.push(Try { edits: vec![Edit::Cut(k)], cost: if k > 0 && rows[..k].iter().rev().find(|r| !r.text.trim().is_empty()).map_or(false, |r| r.text.trim() == raw.trim() && deep(&r.text) == deep(&raw)) { 1.2 } else { 3.0 }, both: false, guess: false });
             for e in ["if", "loop", "function", "check", "try", "test", "when", "page", "row", "card", "column", "button", "popup", "fold", "grid"] {
                 // the block above that starts just as far to the right
@@ -564,13 +626,28 @@ fn line_tries(rows: &[Row], k: usize, d: &Diag, w: &Words, more: f64, out: &mut 
         if split_comment(&s).0.trim().is_empty() {
             return; // that only turns the line into a note
         }
+        // page = "My site"   isn't what `page "My site"` was for
+        if b.len() > 1 && b[0].k == K::Word && !raw.contains('=') {
+            let f = code[b[0].s..b[0].e].to_lowercase();
+            if s[b[0].e.min(s.len())..].trim_start().starts_with('=') && (PAGE_BLOCKS.contains(&f.as_str()) || PAGE_WORDS.contains(&f.as_str()) || ["test", "thing", "function", "loop", "if", "check", "when", "window"].contains(&f.as_str())) {
+                return;
+            }
+        }
+        // "My site"   on its own does nothing, so that only hides the mistake
+        if !goes_on && b.len() > 1 && matches!(&bits(split_comment(&s).0)[..], [x] if x.k == K::Text) {
+            return;
+        }
         let stuck_n = stuck(&s) as u8; out.push(Try { edits: vec![Edit::Set(k, s + tail)], cost: cost + more + 0.8 * stuck_n as f64, both: false, guess }) };
     let s = |i: usize| b.get(i).map_or("", |x: &Bit| &code[x.s..x.e]);
     let low = |i: usize| s(i).to_lowercase();
     let word = |i: usize| b.get(i).map_or(false, |x| x.k == K::Word);
     // words, in the line and in the { } of its texts
     let mut spots: Vec<(usize, usize, bool, bool, bool)> = Vec::new(); // from, to, first, called, after a dot
+    let from = unsure(code, &b);
     for (i, x) in b.iter().enumerate() {
+        if x.k == K::Word && !sure(&b, i, from, code) || x.k == K::Text && from.is_some() {
+            continue; // its quote marks come first
+        }
         if x.k == K::Word {
             spots.push((x.s, x.e, i == 0 && !goes_on, s(i + 1) == "(", i > 0 && s(i - 1) == "."));
         } else if x.k == K::Text && code[x.s..].starts_with('"') {
@@ -598,6 +675,8 @@ fn line_tries(rows: &[Row], k: usize, d: &Diag, w: &Words, more: f64, out: &mut 
             if fine {
                 break;
             }
+            // these only start a line that's all the way to the left
+            let far = far + if *first && deep(code) > 0 && ["test", "thing", "function", "page"].contains(&now.as_str()) { 1.0 } else { 0.0 };
             set(format!("{}{}{}", &code[..*a], now, &code[*z..]), 2.0 + far * 0.9 + if strange { 0.0 } else { 1.0 } + if was == hl { -0.3 } else { 0.0 } + if code[*a..].starts_with(|c: char| c.is_uppercase()) && !*first && !*called && !dotted { 1.3 } else { 0.0 } + if code[*z..].starts_with('"') { 1.0 } else { 0.0 }, false);
         }
         // endloop   loopnames   elseif
@@ -628,9 +707,9 @@ fn line_tries(rows: &[Row], k: usize, d: &Diag, w: &Words, more: f64, out: &mut 
             }
         }
         // the quote marks went missing
-        if !w.made.contains(&was) && !dotted && b.iter().any(|x| x.s == *a) {
+        if !w.made.contains(&was) && !dotted && !["nothing", "null", "none", "nil", "undefined"].contains(&was.as_str()) && b.iter().any(|x| x.s == *a) {
             let i = b.iter().position(|x| x.s == *a).unwrap();
-            let shown = i > 0 && (low(0) == "text" || low(0) == "title" || low(0) == "button" || low(0) == "notice" || low(i - 1) == "(" && low(i.saturating_sub(2)) == "print") && i < 3;
+            let shown = i > 0 && (low(0) == "text" || low(0) == "title" || low(0) == "button" || low(0) == "notice" || low(i - 1) == "(" && low(i.saturating_sub(2)) == "print") && (i < 3 || low(i - 1) == "(" && s(i + 1) == ")");
             let name = code[*a..].starts_with(|c: char| c.is_uppercase());
             // "Price: " + price     is a name that's missing, not words
             let sum = !name && (s(i + 1) == "+" || i > 0 && s(i - 1) == "+");
@@ -677,9 +756,45 @@ fn line_tries(rows: &[Row], k: usize, d: &Diag, w: &Words, more: f64, out: &mut 
     // , console.log(i)
     for (was, now) in [("console.log(", "print("), ("system.out.println(", "print("), ("len(", "length("), ("str(", "text("), ("elif ", "else if "), ("null", "\"\""), (" == ", " = "), ("math.floor(", "floor("), ("math.random(", "random("), ("append(", "add("), (" is not equal to ", " is not ")] {
         let l = code.to_lowercase();
-        for (p, _) in l.match_indices(was).filter(|x| l.len() == code.len() && !l[..x.0].ends_with(|c: char| c.is_alphanumeric() || c == '_' || c == '.')) {
+        for (p, _) in l.match_indices(was).filter(|x| l.len() == code.len() && from.map_or(true, |q| x.0 < q) && !b.iter().any(|t| t.k == K::Text && t.s < x.0 && x.0 < t.e) && !l[..x.0].ends_with(|c: char| c.is_alphanumeric() || c == '_' || c == '.')) {
             set(format!("{}{}{}", &code[..p], now, &code[p + was.len()..]), 2.0, false);
         }
+    }
+    // print(count item)
+    if d.msg.contains("two names next to each other") {
+        for i in 1..b.len() {
+            if word(i) && word(i - 1) && round_open(&code[..b[i].s]) > 0 && [i, i - 1].iter().all(|j| w.known(&low(*j)) && !key_words().any(|k| k == low(*j)) || ["count", "item"].contains(&low(*j).as_str())) {
+                set(format!("{}, {}", &code[..b[i - 1].e], &code[b[i].s..]), 2.2, false);
+            }
+        }
+    }
+    // add nameto names
+    if d.msg.contains("needs the little word") {
+        for (i, x) in b.iter().enumerate().skip(1).filter(|(i, x)| x.k == K::Word && !w.known(&low(*i))) {
+            for l in ["to", "from", "in"] {
+                if low(i).strip_suffix(l).map_or(false, |r| w.known(r)) {
+                    set(format!("{} {}", &code[..x.e - l.len()], &code[x.e - l.len()..]), 1.3, false);
+                }
+            }
+        }
+    }
+    // print(names 2])
+    if code.matches('[').count() < code.matches(']').count() {
+        for i in 1..b.len().saturating_sub(1) {
+            if s(i + 1) == "]" && b[i - 1].k == K::Word && matches!(b[i].k, K::Num | K::Word | K::Text) && b[i - 1].e < b[i].s {
+                set(format!("{}[{}", &code[..b[i - 1].e], &code[b[i].s..]), 2.5, false);
+            }
+        }
+    }
+    // return None        if found is null
+    for (i, x) in b.iter().enumerate().filter(|(i, x)| x.k == K::Word && ["null", "none", "nil", "undefined"].contains(&low(*i).as_str()) && !w.made.contains(&low(*i))) {
+        set(format!("{}nothing{}", &code[..x.s], &code[x.e..]), 1.2, false);
+        if low(0) == "return" && i == 1 && b.len() == 2 {
+            set(code[..x.s].trim_end().to_string(), 1.4, false);
+        }
+    }
+    if low(0) == "if" && b.len() == 2 && (low(1).starts_with("itf") || low(1).starts_with("it_f")) || b.len() < 4 && low(0).starts_with("ifit") {
+        set(format!("{}if it fails", gap(code)), 1.0, false);
     }
     if low(0) == "if" && low(1) == "it" && b.len() < 4 {
         set(format!("{}if it fails", gap(code)), 1.5, false);
@@ -692,9 +807,15 @@ fn line_tries(rows: &[Row], k: usize, d: &Diag, w: &Words, more: f64, out: &mut 
     }
     let quotes = code.matches('"').count() % 2;
     for (p, _) in code.match_indices("\"\"") {
-        set(format!("{}{}", &code[..p], &code[p + 1..]), if quotes == 1 { 1.9 } else { 3.3 }, false);
+        // name = "", ...    is an empty text, and not one quote mark too many
+        let empty = code[..p].trim_end().ends_with(['=', '(', ',', '[', '+']) && (code[p + 2..].trim_start().is_empty() || code[p + 2..].trim_start().starts_with([',', ')', ']', '+']));
+        set(format!("{}{}", &code[..p], &code[p + 1..]), if quotes == 1 { 1.9 } else { 3.3 } + if empty { 0.7 } else { 0.0 }, false);
     }
     if quotes == 1 {
+        let lead = spots.iter().filter(|x| !x.4 && !w.known(&code[x.0..x.1].to_lowercase())).find_map(|x| {
+            let (now, far) = w.near(&code[x.0..x.1].to_lowercase(), x.2, x.3, false).into_iter().next().filter(|n| n.1 < 1.9)?;
+            Some((x.0, x.1, now, far))
+        });
         let c: Vec<(usize, char)> = code.char_indices().collect();
         let wordy = |x: char| x.is_alphanumeric() || "_{}!?.'".contains(x);
         for i in 0..=c.len() {
@@ -716,6 +837,8 @@ fn line_tries(rows: &[Row], k: usize, d: &Diag, w: &Words, more: f64, out: &mut 
             }
             let cramped = !opening && !spaced && pre.rsplit('"').next().map_or(false, |t| t.starts_with(' ')) && r == Some(' ');
             let k = if opening { if pre.ends_with(['(', ',', '=', '[', '+']) || !pre.trim().contains(' ') { 2.7 } else { 3.2 } } else if good(post) { 2.7 } else { 3.4 };
+            // textbox note Note"
+            let k = k - if opening && r.map_or(false, |r| r.is_uppercase()) && !pre.ends_with('"') { 0.4 } else { 0.0 };
             let new = format!("{}\"{}", &code[..p], &code[p..]);
             // "next year u will be, age + 1"  has a name of the program in it
             let nb = bits(&new);
@@ -747,7 +870,18 @@ fn line_tries(rows: &[Row], k: usize, d: &Diag, w: &Words, more: f64, out: &mut 
                 ate -= 0.4;
             }
             let looks = !opening && post.is_empty() && pre.rsplit(' ').next().map_or(false, |n| LOOKS.contains(&n) || ["red", "green", "blue", "yellow", "orange", "purple", "pink", "white", "black", "gray", "hidden"].contains(&n));
-            set(new, k + ate + if cramped { 0.2 } else { 0.0 } + if looks { 0.6 } else { 0.0 }, false);
+            let cost = k + ate + if cramped { 0.2 } else { 0.0 } + if looks { 0.6 } else { 0.0 };
+            // prnt("hello)    the word in front of the text is misspelled too
+            if let Some((a, z, now, far)) = lead.as_ref().filter(|x| x.1 <= p) {
+                set(format!("{}{}{}", &new[..*a], now, &new[*z..]), cost + 0.6 + far * 0.4, false);
+            }
+            set(new, cost, false);
+        }
+        // join(names, , ")
+        for (p, _) in code.match_indices('"') {
+            if let Some(l) = code[..p].trim_end().strip_suffix(',').filter(|l| l.trim_end().ends_with(',')) {
+                set(format!("{}\"{}", l, &code[l.len()..]), 2.0, false);
+            }
         }
         // split(t, ,")
         for (p, _) in code.match_indices('"') {
@@ -1016,7 +1150,11 @@ fn spelled(rows: &[Row], always: bool) -> Option<Vec<Row>> {
         let b = bits(&code);
         let at = |i: usize| b.get(i).map_or("", |x| &code[x.s..x.e]);
         let mut out = Vec::new();
+        let from = unsure(&code, &b);
         for (i, x) in b.iter().enumerate() {
+            if x.k == K::Word && !sure(&b, i, from, &code) || x.k == K::Text && from.is_some() {
+                continue;
+            }
             if x.k == K::Word {
                 out.push((x.s, x.e, i == 0 && !["=", "+=", "-="].contains(&at(1)), at(i + 1) == "(", i > 0 && at(i - 1) == "."));
             } else if x.k == K::Text && code[x.s..].starts_with('"') {
@@ -1085,15 +1223,169 @@ fn spelled(rows: &[Row], always: bool) -> Option<Vec<Row>> {
     }
     (changed > 1).then_some(out)
 }
+// slips that show themselves, wherever the first mistake is:   a, , b    end paeg    thing pet hasname    size or big
+fn slips(rows: &mut [Row]) {
+    let w = all_words(rows);
+    const ENDS: &[&str] = &["page", "if", "loop", "function", "row", "test", "try", "form", "card", "popup", "tab", "live", "interface", "thing"];
+    for r in rows.iter_mut() {
+        let code = split_comment(&r.text).0.to_string();
+        let b = bits(&code);
+        let at = |i: usize| b.get(i).map_or("", |x| &code[x.s..x.e]);
+        let mut text = r.text.clone();
+        let first = at(0).to_lowercase();
+        for i in (1..b.len()).rev() {
+            if at(i) == "," && at(i - 1) == "," {
+                text.replace_range(b[i - 1].e..b[i].e, "");
+            }
+        }
+        if first == "end" && b.len() == 2 && b[1].k == K::Word && !w.known(&at(1).to_lowercase()) && !w.made.contains(&at(1).to_lowercase()) {
+            let was = at(1).to_lowercase();
+            let mix = |s: &str| { let mut v: Vec<char> = s.chars().collect(); v.sort(); v };
+            let fits: Vec<&&str> = ENDS.iter().filter(|e| mix(e) == mix(&was) || e.len() > 2 && lev(e, &was) == 1).collect();
+            if let [one] = fits[..] {
+                text.replace_range(b[1].s..b[1].e, one);
+            }
+        }
+        if first == "thing" && b.len() > 2 && !(0..b.len()).any(|i| at(i) == "has") && at(2).starts_with("has") && at(2).len() > 4 {
+            text.insert(b[2].s + 3, ' ');
+        }
+        if (first == "function" || first == "thing") && text == r.text {
+            let eq = (0..b.len()).find(|i| at(*i) == "=").unwrap_or(b.len());
+            for i in (2..eq).rev() {
+                let v = at(i).to_lowercase();
+                if at(i - 1) == "or" && b[i].k == K::Word && (i + 1 == eq || at(i + 1) == ",") && !w.calls.contains(&v) && w.own.get(&v).map_or(true, |n| *n < 2) && !["nothing", "yes", "no", "true", "false", "pi", "number", "text"].contains(&v.as_str()) {
+                    text.replace_range(b[i].s..b[i].e, &format!("\"{}\"", at(i)));
+                }
+            }
+        }
+        if text != r.text {
+            r.text = text;
+            r.note("A slip of the keys.", false);
+        }
+    }
+}
 // goes on until there are no mistakes left, or none that it can put right
-pub fn mend(path: &Path, rows: Vec<Row>, ask: &mut dyn FnMut(&Ask) -> Option<usize>) -> (Vec<Row>, Vec<Diag>, Vec<Ask>) {
+pub fn mend(path: &Path, mut rows: Vec<Row>, ask: &mut dyn FnMut(&Ask) -> Option<usize>) -> (Vec<Row>, Vec<Diag>, Vec<Ask>) {
+    slips(&mut rows);
     let first = mend_from(path, rows.clone(), ask, false);
     if first.1.len() < 2 || !first.2.is_empty() {
-        return first;
+        return meant(path, lone_names(path, first));
     }
     // some are left: maybe it goes better with the misspelled words put right first
     let again = mend_from(path, rows, ask, true);
-    if again.1.len() < first.1.len() { again } else { first }
+    meant(path, lone_names(path, if again.1.len() < first.1.len() { again } else { first }))
+}
+// a program that had mistakes, and now runs, but with lines that can't do what they say
+fn meant(path: &Path, (mut rows, left, asked): (Vec<Row>, Vec<Diag>, Vec<Ask>)) -> (Vec<Row>, Vec<Diag>, Vec<Ask>) {
+    if !left.is_empty() || !asked.is_empty() {
+        return (rows, left, asked);
+    }
+    let mut no: HashSet<String> = HashSet::new();
+    for _ in 0..60 {
+        if !fix::mistakes(path, &whole(&rows)).1.is_empty() {
+            break;
+        }
+        // the line numbers there don't count the rows that were taken out
+        let live: Vec<usize> = (0..rows.len()).filter(|i| !rows[*i].cut).collect();
+        let notes = fix::NOTES.with(|n| n.borrow().clone());
+        let Some((new, key)) = notes.iter().find_map(|d| {
+            let k = *live.get(d.line.wrapping_sub(1))?;
+            let key = format!("{}{}", k, d.msg);
+            if no.contains(&key) {
+                return None;
+            }
+            let new = if d.msg.starts_with("This check can never be yes, because it's inside") { else_ifs(&rows, k) } else if d.msg.starts_with("This prints true or false") { set_and_show(&rows, k, &d.fix) } else { None };
+            Some((new, key))
+        }) else { break };
+        no.insert(key);
+        if let Some(new) = new {
+            if fix::mistakes(path, &whole(&new)).1.is_empty() {
+                rows = new;
+            }
+        }
+    }
+    (rows, left, asked)
+}
+// the row that ends the block row k opens, when nothing like an `else` is in between
+fn end_of(rows: &[Row], k: usize) -> Option<usize> {
+    let mut d = 0;
+    for (i, r) in rows.iter().enumerate().skip(k + 1).filter(|r| !r.1.cut) {
+        let w = first_word(&r.text);
+        if w == "end" && first_word(&r.text.trim_start()[3..]) != "=" {
+            if d == 0 {
+                return Some(i);
+            }
+            d -= 1;
+        } else if d == 0 && (w == "else" || r.text.trim().eq_ignore_ascii_case("if it fails")) {
+            return None;
+        } else if opens(&r.text).is_some() {
+            d += 1;
+        }
+    }
+    None
+}
+// if a / if b / end if / end if   turns into   if a / else if b / end if
+fn else_ifs(rows: &[Row], k: usize) -> Option<Vec<Row>> {
+    if first_word(&rows[k].text) != "if" {
+        return None;
+    }
+    let up = (0..k).rev().find(|i| !rows[*i].cut && matches!(first_word(&rows[*i].text).as_str(), "if" | "else") && deep(&rows[*i].text) < deep(&rows[k].text))?;
+    let (mine, theirs) = (end_of(rows, k)?, end_of(rows, up)?);
+    if (mine + 1..theirs).any(|i| !rows[i].cut && !split_comment(&rows[i].text).0.trim().is_empty()) {
+        return None;
+    }
+    let why = "Two checks that can't both be true were one inside the other.";
+    let (to, was) = (gap(&rows[up].text).to_string(), gap(&rows[k].text).to_string());
+    let mut out = rows.to_vec();
+    for i in k..mine {
+        if let Some(x) = out[i].text.strip_prefix(&was) {
+            out[i].text = format!("{}{}{}", to, if i == k { "else " } else { "" }, x);
+        }
+    }
+    out[k].note(why, true);
+    if out[mine].from.is_none() {
+        out.remove(mine);
+    } else {
+        out[mine].cut = true;
+        out[mine].text.clear();
+        out[mine].note(why, true);
+    }
+    Some(out)
+}
+// print(bill = "250")   turns into   bill = 250   and   print(bill)
+fn set_and_show(rows: &[Row], k: usize, how: &str) -> Option<Vec<Row>> {
+    let (one, two) = how.split_once("two lines:  ")?.1.split_once("   and   ")?;
+    if top_comma(&rows[k].text) || first_word(&rows[k].text) != "print" {
+        return None;
+    }
+    let why = "`=` inside print( ) is a check, so it printed true or false.";
+    let mut out = rows.to_vec();
+    let to = gap(&rows[k].text).to_string();
+    out[k].text = format!("{}{}", to, one);
+    out[k].note(why, true);
+    let mut n = Row::new(None, format!("{}{}", to, two));
+    n.note(why, true);
+    out.insert(k + 1, n);
+    Some(out)
+}
+// scoer = 0   isn't a mistake, but in a program that had some, and uses `score` everywhere else, it's one more typo
+fn lone_names(path: &Path, (mut rows, mut left, asked): (Vec<Row>, Vec<Diag>, Vec<Ask>)) -> (Vec<Row>, Vec<Diag>, Vec<Ask>) {
+    for (line, was, now) in worth_a_look(&whole(&rows)) {
+        let k = line - 1;
+        if k >= rows.len() || now == format!("{}s", was) || was == format!("{}s", now) {
+            continue; // one and many are two names
+        }
+        let code = split_comment(&rows[k].text).0.to_string();
+        let Some(x) = bits(&code).into_iter().find(|x| x.k == K::Word && code[x.s..x.e].to_lowercase() == was) else { continue };
+        let mut new = rows.clone();
+        new[k].text.replace_range(x.s..x.e, &now);
+        let (_, a) = fix::mistakes(path, &whole(&new));
+        if a.len() <= left.len() {
+            new[k].note(&format!("Nothing else uses `{}`, and your program has a `{}`.", was, now), false);
+            (rows, left) = (new, a);
+        }
+    }
+    (rows, left, asked)
 }
 fn mend_from(path: &Path, mut rows: Vec<Row>, ask: &mut dyn FnMut(&Ask) -> Option<usize>, always: bool) -> (Vec<Row>, Vec<Diag>, Vec<Ask>) {
     let began = Instant::now();
@@ -1211,7 +1503,10 @@ fn mend_from(path: &Path, mut rows: Vec<Row>, ask: &mut dyn FnMut(&Ask) -> Optio
         let mut r = rows.clone();
         r[j] = Row::new(rows[j].from, old_text[&rows[j].from.unwrap()].clone());
         let (m, a) = fix::mistakes(path, &whole(&r));
-        if a.len() < all.len() || a.len() == all.len() && m.iter().any(|(l, d)| *l == j + 1 && d.msg.contains("never given a value")) {
+        // if x,, print("yes")    one mistake for another isn't any better
+        let odd = |d: &Diag| d.msg.starts_with("I didn't expect") || d.msg.starts_with("Something is missing");
+        let worse = mine.iter().any(|(l, d)| *l == j + 1 && odd(d)) && !m.iter().any(|(l, d)| *l == j + 1 && odd(d));
+        if a.len() < all.len() || a.len() == all.len() && (worse || m.iter().any(|(l, d)| *l == j + 1 && d.msg.contains("never given a value"))) {
             (rows, all) = (r, a);
         }
     }
@@ -1228,6 +1523,15 @@ fn show_way(t: &Try) -> String {
     }).collect::<Vec<_>>().join(", ")
 }
 
+// does a program from another language count from 0?   names[0]   range(5)   names[len(names) - 1]
+pub fn from_zero(src: &str) -> bool {
+    src.lines().any(|l| {
+        let code = split_comment(l).0;
+        let l: String = bits(code).iter().filter(|x| x.k != K::Text).map(|x| code[x.s..x.e].to_lowercase()).collect();
+        let one = l.split("range(").skip(1).any(|r| { let mut d = 0; !r.chars().take_while(|c| { d += (*c == '(') as i32 - (*c == ')') as i32; d >= 0 }).any(|c| c == ',') || r.starts_with("0,") || r.starts_with("1,len") && !r.contains("+1)") });
+        one || l.contains("[0]") || l.contains("-1]") || l.contains("[:") || l.contains("[0:") || l.contains("+1]") || l.contains("=0;") || l.contains("enumerate(") || l.contains(".substring(") || l.contains(".slice(") || l.contains(".charat(")
+    })
+}
 // not a mistake, but hardly meant:  odne = done + 1   makes a name that nothing uses, next to one that's nearly the same
 pub fn worth_a_look(src: &str) -> Vec<(usize, String, String)> {
     let rows: Vec<Row> = src.lines().enumerate().map(|(i, l)| Row::new(Some(i), l.to_string())).collect();
@@ -1236,9 +1540,12 @@ pub fn worth_a_look(src: &str) -> Vec<(usize, String, String)> {
     for (i, r) in rows.iter().enumerate() {
         let code = split_comment(&r.text).0;
         let b = bits(code);
-        let Some(x) = b.first().filter(|x| x.k == K::Word) else { continue };
+        // best = 5        if score > best, best = score        button "Add", n += 1
+        let part = matches!(b.first().map(|x| code[x.s..x.e].to_lowercase()).as_deref(), Some("if" | "else" | "button" | "on" | "is" | "loop" | "every" | "otherwise"));
+        let set = |i: usize| b[i].k == K::Word && b.get(i + 1).map_or(false, |x| ["=", "+=", "-="].contains(&&code[x.s..x.e]));
+        let Some(x) = (0..b.len()).find(|i| set(*i) && (*i == 0 || part && &code[b[*i - 1].s..b[*i - 1].e] == "," && round_open(&code[..b[*i].s]) == 0)).map(|i| &b[i]) else { continue };
         let n = code[x.s..x.e].to_lowercase();
-        if n.len() < 3 || w.own.get(&n) != Some(&1) || w.calls.contains(&n) || !b.get(1).map_or(false, |x| ["=", "+=", "-="].contains(&&code[x.s..x.e])) {
+        if n.len() < 3 || w.own.get(&n) != Some(&1) || w.calls.contains(&n) {
             continue;
         }
         let near = w.own.iter().filter(|(o, k)| **k > 1 && w.made.contains(*o) && o.len() > 2 && lev(o, &n) <= 1 + (n.len() > 7) as usize

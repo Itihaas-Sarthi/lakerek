@@ -1,0 +1,50 @@
+thing item has id = 0, name = "", price = 0
+fixed SHOP = "Test shop"
+visits = 0
+open_database setting("DB")
+db_run "drop table if exists item"
+db_add(item(0, "mug", 199))
+sign_in_with "http://localhost:4977", "shop-app"
+sign_in_key "0123456789012345678901234567890123456789"
+health_pages "metrics-key"
+log_as "json"
+
+function slow n as number gives number =
+  t = 0
+  loop n
+    t = t + sqrt(count)
+  end loop
+  return t
+end function
+
+when get "/items"
+  return db_read(item, "order by id")
+end when
+when get "/work"
+  return text(slow(40000000))
+end when
+when get "/visit"
+  visits = visits + 1
+  return "visit {visits}"
+end when
+when get "/me"
+  return signed_in()
+end when
+when get "/mail"
+  return signed_in("email")
+end when
+when post "/items" new as item
+  must_be "admin, stock"
+  count_up "items_added"
+  new.id = db_add(new)
+  log "added {new.name}"
+  return new
+end when
+when get "/token"
+  return make_token("own@x.com", "stock", 5)
+end when
+when get "/shop"
+  return "{SHOP} {request_id()}"
+end when
+serve 4978
+print "after serve"

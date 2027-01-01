@@ -1,0 +1,6 @@
+# a server with nothing to remember, so it can run as many copies
+health_pages
+when get "/hi" text name
+  return "hello {name}"
+end when
+serve 8080

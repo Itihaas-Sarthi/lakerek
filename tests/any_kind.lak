@@ -1,0 +1,118 @@
+# functions that work with any kind of value, and functions given to other functions
+thing cat has name, age or 3
+thing dog has name, age or 5
+base = 10
+
+function last_of things = return things[length(things)]
+function swapped a, b = return [b, a]
+function double x = return x + x
+function hello who = return "hi {who.name}"
+function same_two a as anything, b as anything gives yes/no = return a = b
+function first_two things =
+  out = []
+  loop 2
+    add things[count] to out
+  end loop
+  return out
+end function
+# one that uses another one
+function last_twice things = return [last_of(things), last_of(things)]
+# one that calls itself
+function backwards things =
+  if length(things) < 2, return things
+  rest = []
+  loop length(things) - 1
+    add things[count + 1] to rest
+  end loop
+  return backwards(rest) + [things[1]]
+end function
+
+function add_one n = return n + 1
+function twice job, x = return job(job(x))
+function change all, how =
+  out = []
+  loop x in all
+    add how(x) to out
+  end loop
+  return out
+end function
+function pick_out all, good as function =
+  out = []
+  loop x in all
+    if good(x), add x to out
+  end loop
+  return out
+end function
+function fold all, start_with, mix_in =
+  so_far = start_with
+  loop x in all
+    so_far = mix_in(so_far, x)
+  end loop
+  return so_far
+end function
+function add_up a, b = return a + b
+function thrice job, x = return job(twice(job, x))
+function many_more all, times_by =
+  extra = 1
+  return change(all, item * times_by + extra)
+end function
+said = []
+function do_it job =
+  job()
+  job()
+end function
+function say_it =
+  add "x" to said
+end function
+
+test "any kind of value"
+  expect last_of([1, 2]) = 2
+  expect last_of(["a", "b"]) = "b"
+  expect last_of([yes, no]) = no
+  expect double(4) + 1 = 9
+  expect double("ha") = "haha"
+  expect swapped("x", "y")[1] + "!" = "y!"
+  expect swapped(1, 2)[1] + 1 = 3
+  expect first_two(["a", "b", "c"]) = ["a", "b"]
+  expect first_two([1, 2, 3]) = [1, 2]
+  expect same_two(1, 1) and same_two("a", "a") and not same_two(yes, no)
+  expect "{last_of(['p', 'q'])}{last_of([7, 8])}" = "q8"
+end test
+test "things that have the same part"
+  expect hello(cat("Tom")) = "hi Tom"
+  expect hello(dog("Rex")) = "hi Rex"
+  expect last_of([dog("Rex"), dog("Bo")]).name = "Bo"
+end test
+test "one uses another, and itself"
+  expect last_twice([1, 2]) = [2, 2]
+  expect last_twice(["a"]) = ["a", "a"]
+  expect backwards([1, 2, 3]) = [3, 2, 1]
+  expect backwards(["a", "b"]) = ["b", "a"]
+end test
+test "a function given to a function"
+  expect twice(add_one, 3) = 5
+  expect twice(upper, "ab") = "AB"
+  expect twice(double, "a") = "aaaa"
+  expect twice(double, 3) = 12
+  expect twice(item * 2, 3) = 12
+  expect twice(item + "!", "hey") = "hey!!"
+  expect change([1, 2], add_one) = [2, 3]
+  expect change([1, 2], "n{item}") = ["n1", "n2"]
+  expect change(["a", "bb"], length(item)) = [1, 2]
+  expect change(["a", "bb"], length) = [1, 2]
+  expect pick_out([1, 5, 9], item > 3) = [5, 9]
+  expect pick_out([cat("Tom"), cat("Bo", 9)], item.age > 5)[1].name = "Bo"
+  expect fold([1, 2, 3], 0, add_up) = 6
+  expect fold(["a", "b"], "", add_up) = "ab"
+  expect thrice(add_one, 1) = 4
+  expect "so {twice(add_one, 3)} and {twice(item + '?', 'a')}" = "so 5 and a??"
+  expect twice(x = 3, job = add_one) = 5
+end test
+test "it takes values along"
+  more = 5
+  expect change([1, 2], item + more) = [6, 7]
+  expect change([1, 2], item + base) = [11, 12]
+  expect many_more([1, 2], 10) = [11, 21]
+  do_it(say_it)
+  expect length(said) = 2
+end test

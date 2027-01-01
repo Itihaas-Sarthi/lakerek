@@ -1,0 +1,181 @@
+# what a program at work needs:  settings, a log, a database, and numbers lined up
+exact decimals
+
+interface payable has total as number
+
+thing sale is payable has id as number, customer as text, total as number, paid as yes/no or no
+
+function with_tax price as number, rate as number or 18 gives number =
+  return round(price + rate% of price, 2)
+end function
+
+function take_sale customer as text, price as number gives number =
+  if trim(customer) = "", fail("no name", "bad sale")
+  if price <= 0, fail("the price must be more than 0", "bad sale")
+  return db_add(sale(0, customer, with_tax(price)))
+end function
+
+test "a setting has a value to fall back on"
+  expect setting("LAKEREK_NO_SUCH_SETTING", "8080") = "8080"
+  expect number(setting("LAKEREK_NO_SUCH_SETTING", "80")) + 1 = 81
+end test
+
+test "a setting that's missing says so"
+  try
+    x = setting("LAKEREK_NO_SUCH_SETTING")
+    expect no
+  if it fails
+    expect problem contains "LAKEREK_NO_SUCH_SETTING"
+  end try
+end test
+
+test "each line of the log is one line"
+  log_to("company_test.log")
+  log "sale from Asha"
+  log_warning "two" + "\n" + "lines"
+  log_problem("no paper")
+  lines = readlines("company_test.log")
+  delete_file("company_test.log")
+  expect length(lines) = 3
+  expect lines[1] contains "info     sale from Asha"
+  expect lines[2] contains "warning  two lines"
+  expect lines[3] ends with "problem  no paper"
+end test
+
+test "sales go in the database, all of them or none"
+  open_database ":memory:"
+  take_sale("Asha", 199.99)
+  try
+    all or nothing
+      take_sale("Ravi", 100)
+      take_sale("", 50)
+    end all
+  if it fails
+    expect problem_kind() = "bad sale"
+  end try
+  all or nothing
+    take_sale("Ravi", 100)
+    take_sale("Meera", 10)
+  end all
+  rows = db_read(sale, "where total > ? order by total", 100)
+  expect length(rows) = 2
+  expect rows[1].customer = "Ravi"
+  expect sum of total in rows = 353.99
+  expect biggest of total in rows = 235.99
+  expect db_number("select count(*) from sale") = 3
+  close_database()
+end test
+
+test "numbers line up"
+  who = "Asha"
+  price = 118
+  expect "{who:<6}|{price:>8.2f}|{price:8.1f}" = "Asha  |  118.00|   118.0"
+end test
+
+thing person has name as text, age as number or 0
+
+# the answer may be nothing, so whoever uses it has to check first, or the program doesn't start
+function find_person who as text gives person or nothing =
+  if who = "Sam", return person("Sam", 40)
+  return nothing
+end function
+
+function age_of who as text gives text =
+  p = find_person(who)
+  if p is nothing, return "nobody"
+  return "{p.name} is {p.age}"
+end function
+
+test "an answer that may be nothing"
+  expect age_of("Sam") = "Sam is 40"
+  expect age_of("Zed") = "nobody"
+  p = find_person("Zed")
+  expect (if p is nothing then "none" else p.name) = "none"
+end test
+
+thing account has owner as text, private balance as number or 0
+function account.put_in amount as number =
+  if amount <= 0, fail("put in more than 0", "bad amount")
+  me.balance += amount
+end function
+function account.move_to other as account, amount as number =
+  if amount > me.balance, fail("not enough", "no money")
+  me.balance -= amount
+  other.balance += amount
+end function
+function account.left gives number = me.balance
+
+function try_it a as account, b as account, n as number gives text =
+  try
+    if n = 9, fail("odd one", "other")
+    if n > 5, a.move_to(b, 1000)
+    a.put_in(n)
+    return "ok"
+  if it fails "no money"
+    return "money: {problem}"
+  if it fails "bad amount"
+    return "amount: {problem}"
+  end try
+end function
+
+test "private parts, and an answer for each kind of problem"
+  a = account("Sam")
+  b = account("Jo")
+  a.put_in(50)
+  a.move_to(b, 20)
+  expect a.left() = 30 and b.left() = 20
+  expect try_it(a, b, 1) = "ok"
+  expect try_it(a, b, 6) = "money: not enough"
+  expect try_it(a, b, -1) = "amount: put in more than 0"
+  got = ""
+  try
+    got = try_it(a, b, 9)
+  if it fails 404
+    got = "404"
+  if it fails
+    got = problem_kind()
+  end try
+  expect got = "other"
+end test
+
+choices step has waiting, printing, sent
+thing box has label as text, state as step or step.waiting
+
+test "a part that is one of a few words"
+  b = box("dragon")
+  expect b.state = step.waiting
+  b.state = step.sent
+  expect b.state = "sent"
+end test
+
+steps_done = []
+function run_job n as number =
+  try
+    add "open" to steps_done
+    if n = 2, fail("broke", "bad job")
+    if n = 3, fail("other", "odd")
+  if it fails "bad job"
+    add "caught" to steps_done
+  always
+    add "close" to steps_done
+  end try
+  add "after" to steps_done
+end function
+
+test "always: the last part runs, whether it worked or not"
+  steps_done = []
+  run_job(1)
+  expect steps_done = ["open", "close", "after"]
+  steps_done = []
+  run_job(2)
+  expect steps_done = ["open", "caught", "close", "after"]
+  steps_done = []
+  said = ""
+  try
+    run_job(3)
+  if it fails
+    said = "{problem}, {problem_kind()}"
+  end try
+  expect said = "other, odd"
+  expect steps_done = ["open", "close"]
+end test

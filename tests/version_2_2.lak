@@ -42,6 +42,7 @@ function pay n =
   return coins
 end function
 
+# an older way to count. New programs use  loop 10  with  count , but old ones have to keep working
 test "counting from one number to another"
   got = ""
   loop i from 3 to 6, got += i
@@ -125,7 +126,8 @@ end test
 test "text and numbers"
   long = repeat("ab", 50000)
   n = 0
-  loop i from 1 to 20000
+  loop 20000
+    i = count
     if long[i] = "a", n += 1
   end loop
   expect n = 10000
@@ -239,4 +241,36 @@ test "checks in plain words"
   expect more is more than 2
   wait 0.01 seconds
   wait 0.0001 minutes
+end test
+
+# nothing: no thing here
+thing pet_n has name, friend
+function find_pet all, name =
+  loop p in all
+    if p.name = name, return p
+  end loop
+  return nothing
+end function
+test "nothing"
+  rex = pet_n("Rex", nothing)
+  bo = pet_n("Bo", rex)
+  pets = [rex, bo]
+  expect find_pet(pets, "Bo") is not nothing
+  expect find_pet(pets, "Cat") is nothing
+  expect rex.friend is nothing
+  expect bo.friend = rex
+  found = nothing
+  loop p in pets
+    if p.friend is not nothing, found = p
+  end loop
+  expect found = bo
+  expect text(rex.friend) = "nothing"
+  found = nothing
+  why = ""
+  try
+    print(found.name)
+  if it fails
+    why = problem
+  end try
+  expect why = "There's nothing here, so it has no parts."
 end test

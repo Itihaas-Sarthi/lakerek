@@ -307,6 +307,7 @@ function $head(html) {
 function $easyHtml(v, at) {
   const p = v.props, tag = $TAG[v.kind], cls = ["ui-" + v.kind, ...(p.look || []).filter(x => $LOOK[x]).map(x => "is-" + x)].join(" ");
   if (["theme", "app"].includes(v.kind)) return "";
+  if (v.kind === "every") return "<span hidden></span>";
   if (v.kind === "fold") return "<details class=\"ui-fold\"><summary>" + $esc(p.text) + "</summary><div>" + $html(v.kids || []) + "</div></details>";
   if (v.kind === "video") return "<video class=\"ui-video\" controls src=\"" + $esc(p.url) + "\"></video>";
   if (v.kind === "slides") return "<div class=\"ui-slides\"><div>" + p.pics.map(u => "<img src=\"" + $esc(u) + "\" alt=\"" + $esc(p.text) + "\">").join("") + "</div></div>";
@@ -319,6 +320,10 @@ function $easyHtml(v, at) {
   else if (v.kind === "tabs") inner = p.list.map((x, i) => "<button type=\"button\">" + $esc(show1(p.names && i < p.names.length ? p.names[i] : x)) + "</button>").join("");
   else if (["input", "checkbox", "slider", "choose", "textbox", "date", "photo", "progress"].includes(v.kind)) inner = "<span>" + $esc(p.text) + "</span>";
   else if (v.kind === "table") inner = $table(p);
+  else if (v.kind === "tracker") inner = $steps(p);
+  else if (v.kind === "qr_code") inner = $qr(p);
+  else if (v.kind === "before_after") inner = $beforeAfter(p);
+  else if (v.kind === "pie_chart" || v.kind === "line_chart") inner = $graph(v.kind, p);
   else if (v.kind === "chart") inner = "<figcaption>" + $esc(p.text) + "</figcaption>";
   return "<" + tag + at(o) + ">" + inner + "</" + tag + ">";
 }
@@ -359,6 +364,23 @@ function x_scroll_down(line, q) { $after(() => { const el = document.querySelect
 const $reveals = new Map();
 function x_reveal(line, q, how) { $reveals.set(q, how); }
 function x_focus_on(line, q) { $after(() => { const el = document.querySelector(q); if (el) el.focus(); }); }
+// confetti(): little papers rain over the page for a moment. Nothing moves for people who asked for less movement
+function x_confetti(line) {
+  if (globalThis.$PRE || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const c = document.createElement("canvas"), g = c.getContext && c.getContext("2d");
+  if (!g) return;
+  c.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:99"; c.setAttribute("aria-hidden", "true");
+  const W = c.width = innerWidth, H = c.height = innerHeight, cols = ["#e8a317", "#1d5fd1", "#d9483b", "#2f9e5b", "#8a4fd0", "#e76fa2"];
+  const bits = Array.from({ length: 140 }, (_, i) => ({ x: W * (.5 + (Math.random() - .5) * .3), y: H * .35, a: (Math.random() - .5) * 14, b: -6 - Math.random() * 11, t: Math.random() * 6, s: 5 + Math.random() * 6, c: cols[i % cols.length] }));
+  document.body.append(c);
+  let n = 0;
+  const go = () => {
+    g.clearRect(0, 0, W, H);
+    for (const b of bits) { b.x += b.a; b.y += b.b; b.b += .32; b.a *= .985; b.t += .16; g.save(); g.translate(b.x, b.y); g.rotate(b.t); g.scale(1, Math.cos(b.t * 1.7)); g.fillStyle = b.c; g.fillRect(-b.s / 2, -b.s / 3, b.s, b.s * .66); g.restore(); }
+    if (++n < 170) requestAnimationFrame(go); else c.remove();
+  };
+  requestAnimationFrame(go);
+}
 // share_it "Look at this mug!": the phone's own share sheet, with this page's address. Elsewhere it copies them
 function x_share_it(line, words) {
   if (globalThis.$PRE) return;
@@ -366,6 +388,7 @@ function x_share_it(line, words) {
   if (navigator.share) navigator.share({ title: document.title, text: words, url }).catch(() => { });
   else { x_copy_text(line, words + " " + url); x_notice(line, "Copied. Paste it anywhere to share it."); }
 }
+function x_confirm(line, words) { return globalThis.$PRE ? false : window.confirm(words); }
 function x_print_page() { if (!globalThis.$PRE) window.print(); }
 // notice "Added to your cart": a short message at the bottom that goes away by itself
 let $noticeEl = null, $noticeOff = 0;

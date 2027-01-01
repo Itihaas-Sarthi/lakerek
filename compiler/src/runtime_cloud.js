@@ -73,6 +73,8 @@ function files_in(p) {
   for (const f of [...$files.keys(), ...Object.keys($PACKED)]) if (f.startsWith(at) && f !== "$salt") out.add(f.slice(at.length).split("/")[0]);
   return [...out].sort();
 }
+function setting(n, ready, line) { const v = $env[n]; return typeof v === "string" ? v : ready !== "\u0001" ? ready : die(line, `There's no setting called "${n}".`, `add it once with:  lakerek secret yourfile.lak ${n}`); }
+function log_to() {}
 function env_get(n) { const v = $env[n]; return typeof v === "string" ? v : ""; }
 
 // ---- time: clocks in the cloud are set to London without summer time, so use yours ----
@@ -269,10 +271,12 @@ function $take(j, d) {
     case "l": return Array.isArray(j) ? j.map((x, i) => inside("number " + (i + 1), () => $take(x, d[1]))) : no("needs to be a list");
     case "d": return obj ? new Map(Object.entries(j).map(([k, x]) => [k, inside("\"" + k + "\"", () => $take(x, d[1]))])) : no("needs to be a dictionary");
     default: {
-      const [name, parts] = $THINGS[d[1]], o = { $t: name };
-      for (const [p, id, kind] of parts) {
-        if (!obj) no("needs to look like {\"" + p + "\": ...}");
+      const [name, parts] = $THINGS[d[1]], o = { $t: name }, row = Array.isArray(j) && name.startsWith("row__");
+      if (row) j = { ...[null, ...j] };
+      for (const [p, id, kind, ready, can] of parts) {
+        if (!obj && !row) no("needs to look like {\"" + p + "\": ...}");
         const k = Object.keys(j).find(k => k.toLowerCase() === p);
+        if (k === undefined && can) { o["f_" + id] = ready; continue; }
         if (k === undefined) throw new $No(400, "is missing \"" + p + "\" (" + $kind(kind) + ")");
         o["f_" + id] = inside("\"" + p + "\"", () => $take(j[k], kind));
       }
@@ -345,13 +349,25 @@ async function $route(method, path, query, heads, text, own) {
     return { code: 200, kind: $JSON, body: tojson(r) };
   } catch (e) {
     if (e instanceof $No || e.code) return $say(e.code, e.message);
+    const code = e instanceof LakErr ? $kindCode(problem_kind(e.message)) : 0;
+    if (code) return $say(code, e.message);
     const place = $report(e, "while answering " + method + " " + path);
     return $say(500, own && e instanceof LakErr ? e.message + place : "Something went wrong on the server.");
   } finally { $heads = was; $q = wasq; $cs.length = depth; }
 }
+function $kindCode(kind) {
+  const k = kind.trim().toLowerCase(), n = +k;
+  if (k === "missing" || k === "not found") return 404;
+  if (k === "not allowed") return 403;
+  if (k === "not signed in") return 401;
+  if (k === "taken") return 409;
+  if (/^(bad|wrong)( |$)/.test(k)) return 400;
+  return n >= 400 && n < 500 ? n : 0;
+}
 async function api_visit(what, data, line) {
   const m = /^(\S+)\s+(\S.*)$/.exec(what.trim()), method = m ? m[1].toUpperCase() : data === null ? "GET" : "POST", at = m ? m[2] : what.trim();
   if (at[0] !== "/") die(line, "\"" + what + "\" isn't an address in this program.", "it starts with /  like: visit(\"/hello/Sam\")  or  visit(\"DELETE /players/2\")");
+  if (data !== null && /^"[{[]/.test(data)) try { const s = JSON.parse(data); JSON.parse(s); data = s; } catch (e) { }
   const heads = new Headers(data === null ? {} : { "Content-Type": "application/json" }), [path, query] = at.split(/\?(.*)/s);
   if ($jar.size) heads.set("Cookie", [...$jar].map(c => c.join("=")).join("; "));
   const old = $who, given = $given, html = $asHtml;
@@ -430,3 +446,45 @@ async function api_serve() { $go(); await new Promise(() => { }); }
 function lakStart(run) {
   run().catch(e => { if (e !== $HALT) { $report(e, "while starting"); $broken = true; } }).then(() => { $keep(); $go(); });
 }
+
+// ---- the database: online it's the storage that comes with the program ----
+const $dbReady = new Set();
+const $dbName = n => '"' + n.replace(/"/g, '""') + '"';
+function $dbGo(sql, args, line) {
+  const want = (sql.replace(/'(?:[^']|'')*'/g, "").match(/\?/g) || []).length;
+  if (want !== args.length) die(line, "This SQL has " + want + " `?` in it, but got " + args.length + " value" + (args.length === 1 ? "" : "s") + ".", "give one value for each ? , in the same order.");
+  try { const c = $sql.exec(sql, ...args); return [c.toArray(), c]; } catch (e) { die(line, "The database said no: " + e.message + ".", "check the SQL, and that the table and its columns are there."); }
+}
+function $dbTable(thing, parts, line) {
+  if ($dbReady.has(thing)) return;
+  const col = ([n, k]) => n === "id" ? '"id" INTEGER PRIMARY KEY' : $dbName(n) + " " + k;
+  $dbGo("CREATE TABLE IF NOT EXISTS " + $dbName(thing) + " (" + parts.map(col).join(", ") + ")", [], line);
+  const have = $dbGo("PRAGMA table_info(" + $dbName(thing) + ")", [], line)[0].map(r => r.name.toLowerCase());
+  for (const [n, k] of parts) if (!have.includes(n.toLowerCase())) $dbGo("ALTER TABLE " + $dbName(thing) + " ADD COLUMN " + $dbName(n) + " " + k, [], line);
+  $dbReady.add(thing);
+}
+const $dbValues = o => Object.entries(JSON.parse(tojson(o))).map(([k, v]) => [k, typeof v === "boolean" ? +v : v !== null && typeof v === "object" ? JSON.stringify(v) : v]);
+function dbRows(thing, parts, sql, args, line) {
+  $dbTable(thing, parts, line);
+  const first = sql.trim().split(/\s+/)[0].toLowerCase();
+  return JSON.stringify($dbGo(["", "where", "order", "limit", "group"].includes(first) ? "SELECT * FROM " + $dbName(thing) + " " + sql : sql, args, line)[0]);
+}
+function dbRun(sql, args, line) { const r = $dbGo(sql, args, line); return /^\s*(insert|update|delete|replace)/i.test(sql) ? $dbGo("SELECT changes() AS n", [], line)[0][0].n : 0; }
+const $dbOne = (sql, args, line) => { const r = $dbGo(sql, args, line)[0][0]; return r === undefined ? null : Object.values(r)[0]; };
+function dbNumber(sql, args, line) { const v = $dbOne(sql, args, line); if (v === null) return 0; const n = Number(v); if (Number.isNaN(n)) die(line, "The database gave the text \"" + v + "\" here, not a number.", "use db_text for text."); return n; }
+function dbText(sql, args, line) { const v = $dbOne(sql, args, line); return v === null ? "" : show1(v); }
+function dbAdd(thing, parts, o, hasId, line) {
+  $dbTable(thing, parts, line);
+  const v = $dbValues(thf(o, line) && o).filter(([k, x]) => k !== "id" || x);
+  $dbGo("INSERT INTO " + $dbName(thing) + " (" + v.map(x => $dbName(x[0])).join(", ") + ") VALUES (" + v.map(() => "?").join(", ") + ")", v.map(x => x[1]), line);
+  const id = $dbGo("SELECT last_insert_rowid() AS n", [], line)[0][0].n;
+  if (hasId) o.f_id = id;
+  return id;
+}
+function dbChange(thing, parts, o, line) {
+  $dbTable(thing, parts, line);
+  const v = $dbValues(thf(o, line) && o).filter(x => x[0] !== "id");
+  $dbGo("UPDATE " + $dbName(thing) + " SET " + v.map(x => $dbName(x[0]) + " = ?").join(", ") + ' WHERE "id" = ?', [...v.map(x => x[1]), o.f_id], line);
+  if (!$dbGo("SELECT changes() AS n", [], line)[0][0].n) die(line, "The database has no " + thing + " with the id " + numtxt(o.f_id) + ".", "add it first, with  db_add");
+}
+function dbRemove(thing, parts, o, line) { $dbTable(thing, parts, line); $dbGo("DELETE FROM " + $dbName(thing) + ' WHERE "id" = ?', [thf(o, line).f_id], line); }

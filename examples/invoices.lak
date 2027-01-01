@@ -1,0 +1,73 @@
+# Invoices for a small company: an API with kinds, a database, a log, settings and its own tests
+#   lakerek run examples/invoices.lak      Then open http://localhost:8080/docs to try it
+#   lakerek test examples/invoices.lak     Tests get an empty database of their own
+exact decimals
+
+# where things are kept. A line in settings.txt beside this program changes them, like:  PORT = 9000
+open_database setting("DATABASE", "invoices.db")
+log_to(setting("LOG", "invoices.log"))
+
+thing invoice has id as number or 0, customer as text, price as number, total as number or 0, paid as yes/no or no
+
+# the price with tax on top
+function with_tax price as number, rate as number or 18 gives number =
+  return round(price + rate% of price, 2)
+end function
+
+function find_invoice id as number gives invoice =
+  found = db_read(invoice, "where id = ?", id)
+  if length(found) = 0, fail("no invoice {id}", "missing")
+  return found[1]
+end function
+
+# Every invoice, newest first
+when get "/invoices" return db_read(invoice, "order by id desc")
+
+# One invoice
+when get "/invoices/:id" id as number return find_invoice(id)
+
+# Adds one, and works out its tax
+when post "/invoices" new as invoice
+  if trim(new.customer) = "", fail("who is it for?", "bad customer")
+  if new.price <= 0, fail("the price must be more than 0", "bad price")
+  new.total = with_tax(new.price)
+  new.id = db_add(new)
+  log "invoice {new.id} for {new.customer}: {new.total:,.2f}"
+  return new
+end when
+
+# It has been paid
+when put "/invoices/:id/paid" id as number
+  one = find_invoice(id)
+  if one.paid, fail("invoice {id} is paid already", "taken")
+  one.paid = yes
+  db_change(one)
+  log "invoice {id} is paid"
+  return one
+end when
+
+# What's still owed
+when get "/owed"
+  waiting = db_read(invoice, "where paid = ?", no)
+  return "{length(waiting)} waiting, {sum of total in waiting:,.2f} in all"
+end when
+
+serve number(setting("PORT", "8080"))
+
+test "tax is right to the last paisa"
+  expect with_tax(199.99) = 235.99
+  expect with_tax(100, 5) = 105
+end test
+
+test "an invoice from start to end"
+  expect visit("/invoices", {customer: "Asha", price: 100}) contains "118"
+  expect visit("/owed") = "1 waiting, 118.00 in all"
+  expect visit("PUT /invoices/1/paid") contains "true"
+  expect visit("PUT /invoices/1/paid") contains "paid already"
+  expect visit("/owed") = "0 waiting, 0.00 in all"
+end test
+
+test "mistakes get a clear answer"
+  expect visit("/invoices/99") contains "no invoice 99"
+  expect visit("/invoices", {customer: "Asha", price: -5}) contains "more than 0"
+end test

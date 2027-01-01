@@ -1,0 +1,49 @@
+# Loops that run on every core of the computer, by themselves
+#   lakerek time examples/all_cores.lak
+# No round of these loops needs anything from another round, so Lakerek gives every core a part of the work
+# and puts the answers together in order. They're exactly the same as one by one.
+
+# how many steps until 1: half of an even number, 3 times an odd one plus 1
+function steps_of n as number gives number =
+  steps = 0
+  loop while n > 1
+    n = if n % 2 = 0 then n / 2 else n * 3 + 1
+    steps += 1
+  end loop
+  return steps
+end function
+
+# keeps the best one
+longest = 0
+who = 0
+loop 1000000
+  steps = steps_of(count)
+  if steps > longest
+    longest = steps
+    who = count
+  end if
+end loop
+print("The longest way to 1 below a million starts at {who:,}: {longest} steps")
+
+# adds up, and counts
+all = 0
+threes = 0
+loop 3000000
+  all += count
+  if count % 3 = 0, threes += 1
+end loop
+print("1 + 2 + 3 ... + 3 million is {all:,}, and {threes:,} of them are in the table of 3")
+
+# adds to a list, and the list stays in order
+squares = []
+loop 500000
+  if count % 1000 = 0, add count * count to squares
+end loop
+print("{length(squares)} squares, from {squares[1]:,} to {squares[-1]:,}")
+
+# this one can't be shared out: every round needs the money from the round before. It's quick anyway
+money = 1000
+loop 40
+  money = round(money * 1.05, 2)
+end loop
+print("1,000 at 5% is {money:,.2f} after 40 years")

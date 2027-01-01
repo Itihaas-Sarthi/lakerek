@@ -214,3 +214,11 @@ test "secret and hash"
   expect hash("abc") = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
   expect hash("₹" + repeat("a", 200)) != hash("₹" + repeat("a", 201))
 end test
+
+test "sorting by value down keeps the order of equal ones"
+  counts = {"the": 3, "bird": 1, "cat": 1, "and": 2, "dog": 1}
+  down_first = sort counts by value down
+  expect join(keys(down_first), " ") = "the and bird cat dog"
+  up_first = sort counts by value
+  expect join(keys(up_first), " ") = "bird cat dog and the"
+end test

@@ -45,7 +45,24 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:0
 #help li{color:var(--ink);display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:start}
 #help li b{color:var(--bad)}
 #help li span{color:var(--soft);grid-column:1}
+#help ol{list-style:none;margin:8px 0 0;padding:0}
+#help ol li button{display:grid;grid-template-columns:2.4em 1fr;width:100%;height:auto;min-height:0;padding:3px 0;border:0;background:none;color:var(--ink);text-align:left;white-space:normal;font-weight:400}
+#help ol li button:hover{text-decoration:underline}
+#help ol i{font-style:normal;color:var(--soft)}
 #help li button{grid-row:1/span 2;grid-column:2;height:32px}
+#here{position:absolute;left:0;right:0;height:23px;background:color-mix(in srgb,var(--go) 16%,transparent);box-shadow:inset 3px 0 var(--go);pointer-events:none}
+#here[hidden],#watch[hidden]{display:none}
+#watch{border-top:1px solid var(--line);background:var(--side);padding:12px 20px;max-height:52%;overflow:auto}
+#watch .bar{display:flex;align-items:center;gap:8px}
+#watch input{flex:1;min-width:60px;accent-color:var(--go);height:36px}
+#wat{color:var(--soft);margin:8px 0 2px;font-variant-numeric:tabular-nums}
+#wsay{margin:0 0 10px;font-weight:600;text-wrap:pretty}
+#watch table{border-collapse:collapse;width:100%}
+#watch th{text-align:left;font:14px/1.5 "Cascadia Mono",Consolas,ui-monospace,monospace;color:var(--made);padding:3px 16px 3px 0;vertical-align:top;white-space:nowrap;width:1%}
+#watch td{font:14px/1.5 "Cascadia Mono",Consolas,ui-monospace,monospace;padding:3px 0;overflow-wrap:anywhere}
+#watch tr.new td{color:var(--good);font-weight:600}
+#wout{margin:10px 0 0;padding:8px 12px;background:var(--bg);border:1px solid var(--line);border-radius:6px;font:14px/1.5 "Cascadia Mono",Consolas,ui-monospace,monospace;white-space:pre-wrap;max-height:8em;overflow:auto}
+#wout:empty{display:none}
 #right{min-width:0;min-height:0;position:relative;background:#141414}
 #right iframe{width:100%;height:100%;border:0;display:block;background:#141414}
 @media (max-width:860px){
@@ -68,7 +85,9 @@ header h1{margin-right:auto}
   <select id="examples" aria-label="Open an example"><option value="">Examples</option></select>
   <button id="new">New</button>
   <button id="tidy">Tidy</button>
+  <button id="explain" title="What this program does, in plain English">Explain</button>
   <select id="save" aria-label="Save"><option value="">Save</option><option value="lak">Lakerek file (.lak)</option><option value="html">Web page (.html)</option></select>
+  <button id="watching" title="Go through it line by line, and see what every variable holds">Watch</button>
   <button id="run" class="go" title="Ctrl + Enter">Run</button>
 </header>
 <main>
@@ -77,7 +96,11 @@ header h1{margin-right:auto}
       <h2></h2><p id="say"></p><p id="goal"></p>
       <div id="steps"><span id="where"></span><span id="done" role="status"></span><button id="answer">Show an answer</button><button id="back">Back</button><button id="next">Next</button></div>
     </div>
-    <div id="edit"><pre id="nums" aria-hidden="true"></pre><pre id="paint" aria-hidden="true"></pre><textarea id="code" aria-label="Program" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea></div>
+    <div id="edit"><div id="here" hidden></div><pre id="nums" aria-hidden="true"></pre><pre id="paint" aria-hidden="true"></pre><textarea id="code" aria-label="Program" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea></div>
+    <div id="watch" aria-label="Watch it run" hidden>
+      <div class="bar"><button id="wback">Back</button><input id="wslide" type="range" min="1" value="1" aria-label="Which step"><button id="wnext" class="go">Next</button><button id="wstop">Stop watching</button></div>
+      <p id="wat" role="status"></p><p id="wsay"></p><table><tbody id="wvals"></tbody></table><pre id="wout" aria-label="Printed so far"></pre>
+    </div>
     <div id="help" role="status"></div>
   </section>
   <section id="right" aria-label="What it does"></section>

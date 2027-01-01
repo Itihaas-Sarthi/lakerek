@@ -61,8 +61,10 @@ end test
 
 # a web address that doesn't answer used to stop every job beside it
 beats = 0
+enough = no
 function beat =
-  loop 200
+  loop 100000
+    if enough, loopend
     beats += 1
     wait 0.01
   end loop
@@ -83,6 +85,7 @@ test "a web address that fails, with a job beside it"
   so_far = beats
   wait 0.2
   expect beats > so_far
+  enough = yes
 end test
 
 test "logging in with a cookie"

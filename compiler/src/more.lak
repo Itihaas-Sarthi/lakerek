@@ -372,6 +372,9 @@ function fromhex lt_a =
   return lw_undigits(lt_a, 16)
 end function
 
+#like is_number("4.5") -> yes
+function is_number lt_t = isnumber(lt_t)
+
 #like yesno("Play again?")
 function yesno lw_ask =
   loop
@@ -493,8 +496,10 @@ function map_hit lw_level lw_x lw_y lw_w lw_h lw_size lt_what =
   lw_end = ceiling((lw_y + lw_h) / lw_size) - 1
   lw_left = floor(lw_x / lw_size)
   lw_right = ceiling((lw_x + lw_w) / lw_size) - 1
-  loop lw_down from lw_top to lw_end
-    loop lw_over from lw_left to lw_right
+  loop lw_end - lw_top + 1
+    lw_down = lw_top + count - 1
+    loop lw_right - lw_left + 1
+      lw_over = lw_left + count - 1
       lw_letter = map_at(lw_level, lw_over * lw_size, lw_down * lw_size, lw_size)
       if lw_letter != "" and lt_what has lw_letter, return yes
     end loop
@@ -513,6 +518,97 @@ function map_places lw_level lt_what lw_size =
     end loop
   end loop
   return lw_out
+end function
+
+#like map_go(["..", "##"], 4, 4, 0, 9, 20, 20, 32, "#") -> [4, 12, 0, 1]
+function map_go lw_level lw_x lw_y lw_dx lw_dy lw_w lw_h lw_size lt_what =
+  lw_side = 0
+  lw_floor = 0
+  lw_left = abs(lw_dx)
+  loop while lw_left > 0
+    lw_step = min(1, lw_left) * sign(lw_dx)
+    if map_hit(lw_level, lw_x + lw_step, lw_y, lw_w, lw_h, lw_size, lt_what)
+      lw_side = sign(lw_dx)
+      lw_left = 0
+    else
+      lw_x += lw_step
+      lw_left -= 1
+    end if
+  end loop
+  lw_left = abs(lw_dy)
+  loop while lw_left > 0
+    lw_step = min(1, lw_left) * sign(lw_dy)
+    if map_hit(lw_level, lw_x, lw_y + lw_step, lw_w, lw_h, lw_size, lt_what)
+      lw_floor = sign(lw_dy)
+      if lw_dy > 0, lw_y = ceiling((lw_y + lw_h) / lw_size) * lw_size - lw_h
+      lw_left = 0
+    else
+      lw_y += lw_step
+      lw_left -= 1
+    end if
+  end loop
+  return [lw_x, lw_y, lw_side, lw_floor]
+end function
+
+#like map_path(["P.", "#.", "D."], 0, 0, 0, 64, 32, "#") -> [[0, 0], [32, 0], [32, 32], [32, 64], [0, 64]]
+function map_path lw_level lw_x lw_y lw_tox lw_toy lw_size lt_what =
+  lw_out = [[0, 0]]
+  lw_out = []
+  if length(lw_level) = 0, return lw_out
+  lw_wide = length(lw_level[1])
+  lw_tall = length(lw_level)
+  lw_start = floor(lw_y / lw_size) * lw_wide + floor(lw_x / lw_size) + 1
+  lw_goal = floor(lw_toy / lw_size) * lw_wide + floor(lw_tox / lw_size) + 1
+  if lw_x < 0 or lw_tox < 0 or lw_x >= lw_wide * lw_size or lw_tox >= lw_wide * lw_size, return lw_out
+  if lw_start < 1 or lw_goal < 1 or lw_start > lw_wide * lw_tall or lw_goal > lw_wide * lw_tall, return lw_out
+  # from the end to the start, so the way back is the way there
+  lw_from = []
+  loop lw_wide * lw_tall, add 0 to lw_from
+  lw_from[lw_goal] = lw_goal
+  lw_line = [lw_goal]
+  lw_at = 1
+  loop while lw_at <= length(lw_line) and lw_from[lw_start] = 0
+    lw_here = lw_line[lw_at]
+    lw_over = (lw_here - 1) % lw_wide
+    lw_down = floor((lw_here - 1) / lw_wide)
+    loop 4
+      lw_way = count
+      lw_ox = lw_over + (if lw_way = 1 then 1 else if lw_way = 2 then -1 else 0)
+      lw_oy = lw_down + (if lw_way = 3 then 1 else if lw_way = 4 then -1 else 0)
+      if lw_ox >= 0 and lw_oy >= 0 and lw_ox < lw_wide and lw_oy < lw_tall
+        lw_next = lw_oy * lw_wide + lw_ox + 1
+        lw_letter = part(lw_level[lw_oy + 1], lw_ox + 1, lw_ox + 1)
+        if lw_from[lw_next] = 0 and lw_letter != "" and (lw_next = lw_start or not (lt_what has lw_letter))
+          lw_from[lw_next] = lw_here
+          add lw_next to lw_line
+        end if
+      end if
+    end loop
+    lw_at += 1
+  end loop
+  if lw_from[lw_start] = 0, return lw_out
+  lw_here = lw_start
+  loop
+    add [((lw_here - 1) % lw_wide) * lw_size, floor((lw_here - 1) / lw_wide) * lw_size] to lw_out
+    loopend if lw_here = lw_goal
+    lw_here = lw_from[lw_here]
+  end loop
+  return lw_out
+end function
+
+#like map_chase(["P.", "#.", "D."], 0, 0, 0, 64, 2, 32, "#") -> [2, 0]
+function map_chase lw_level lw_x lw_y lw_tox lw_toy lw_speed lw_size lt_what =
+  lw_path = map_path(lw_level, lw_x + lw_size / 2, lw_y + lw_size / 2, lw_tox, lw_toy, lw_size, lt_what)
+  if length(lw_path) = 0, return [lw_x, lw_y]
+  lw_here = lw_path[1]
+  # in the same square: straight at you
+  lw_next = if length(lw_path) = 1 then [lw_tox - lw_size / 2, lw_toy - lw_size / 2] else lw_path[2]
+  # line up with its own square before it turns, so it never cuts a corner
+  if length(lw_path) > 1 and lw_x != lw_here[1] and lw_next[1] = lw_here[1], lw_next = lw_here
+  if length(lw_path) > 1 and lw_y != lw_here[2] and lw_next[2] = lw_here[2], lw_next = lw_here
+  lw_x += clamp(lw_next[1] - lw_x, 0 - lw_speed, lw_speed)
+  lw_y += clamp(lw_next[2] - lw_y, 0 - lw_speed, lw_speed)
+  return [lw_x, lw_y]
 end function
 
 #like map_change(["#.", ".P"], 40, 40, 32, ".") -> ["#.", ".."]
@@ -551,4 +647,198 @@ function nicedate lt_a =
   lw_names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
   lw_day = lw_daytext(lw_realday(lt_a))
   return text(number(part(lw_day, 9, 10))) + " " + lw_names[number(part(lw_day, 6, 7))] + " " + part(lw_day, 1, 4)
+end function
+
+#group QR codes
+
+#like qr_squares("https://example.com")
+function qr_squares lt_t =
+  # a phone reads this with its camera. Up to 134 letters fit
+  lw_bytes_in = bytes_of(lt_t)
+  lw_holds = [19, 34, 55, 80, 108, 136]
+  lw_fixes = [7, 10, 15, 20, 26, 18]
+  lw_out = [""]
+  lw_out = []
+  lw_size = 1
+  loop while lw_size < 7 and length(lw_bytes_in) + 2 > lw_holds[min(lw_size, 6)], lw_size += 1
+  if lw_size > 6, return lw_out
+  lw_hold = lw_holds[lw_size]
+  lw_fix = lw_fixes[lw_size]
+
+  # the kind (4 bits), the length (8), the letters, then padding
+  lw_data = [64 + floor(length(lw_bytes_in) / 16)]
+  lw_carry = length(lw_bytes_in) % 16
+  loop lw_b in lw_bytes_in
+    add lw_carry * 16 + floor(lw_b / 16) to lw_data
+    lw_carry = lw_b % 16
+  end loop
+  add lw_carry * 16 to lw_data
+  lw_even = yes
+  loop while length(lw_data) < lw_hold
+    add (if lw_even then 236 else 17) to lw_data
+    lw_even = not lw_even
+  end loop
+
+  # powers of 2 in the numbers QR codes use, and back
+  lw_exp = [0]
+  lw_exp = []
+  lw_log = []
+  loop 256, add 0 to lw_log
+  lw_x = 1
+  loop 255
+    lw_i = count - 1
+    add lw_x to lw_exp
+    lw_log[lw_x + 1] = lw_i
+    lw_x = lw_x * 2
+    if lw_x > 255, lw_x = bit_xor(lw_x - 256, 29)
+  end loop
+  lw_gen = [1]
+  loop lw_fix
+    lw_i = count - 1
+    lw_new = []
+    loop length(lw_gen) + 1, add 0 to lw_new
+    loop length(lw_gen)
+      lw_j = count
+      lw_new[lw_j] = bit_xor(lw_new[lw_j], lw_gen[lw_j])
+      if lw_gen[lw_j] > 0, lw_new[lw_j + 1] = lw_exp[(lw_log[lw_gen[lw_j] + 1] + lw_i) % 255 + 1]
+    end loop
+    lw_gen = lw_new
+  end loop
+
+  # the correction bytes, so a scratched code still reads
+  lw_blocks = if lw_size = 6 then 2 else 1
+  lw_each = lw_hold / lw_blocks
+  lw_rests = []
+  loop lw_blocks
+    lw_block = count - 1
+    lw_rest = []
+    loop lw_fix + 1, add 0 to lw_rest
+    loop lw_each
+      lw_i = count
+      lw_f = bit_xor(lw_data[lw_block * lw_each + lw_i], lw_rest[1])
+      loop lw_fix
+        lw_j = count
+        lw_plus = if lw_f = 0 or lw_gen[lw_j + 1] = 0 then 0 else lw_exp[(lw_log[lw_f + 1] + lw_log[lw_gen[lw_j + 1] + 1]) % 255 + 1]
+        lw_rest[lw_j] = bit_xor(lw_rest[lw_j + 1], lw_plus)
+      end loop
+    end loop
+    loop lw_fix
+      lw_i = count
+      add lw_rest[lw_i] to lw_rests
+    end loop
+  end loop
+  lw_all = []
+  loop lw_each
+    lw_i = count
+    loop lw_blocks
+      lw_block = count - 1
+      add lw_data[lw_block * lw_each + lw_i] to lw_all
+    end loop
+  end loop
+  loop lw_fix
+    lw_i = count
+    loop lw_blocks
+      lw_block = count - 1
+      add lw_rests[lw_block * lw_fix + lw_i] to lw_all
+    end loop
+  end loop
+
+  # 0 light, 1 dark, 2 not used yet
+  lw_n = 17 + lw_size * 4
+  lw_m = []
+  loop lw_n * lw_n, add 2 to lw_m
+  loop lw_n
+    lw_y = count - 1
+    loop lw_n
+      lw_x = count - 1
+      # the three big corner squares
+      lw_gap = min(max(abs(lw_x - 3), abs(lw_y - 3)), min(max(abs(lw_x - lw_n + 4), abs(lw_y - 3)), max(abs(lw_x - 3), abs(lw_y - lw_n + 4))))
+      lw_to = 2
+      if lw_x = 6 or lw_y = 6, lw_to = if (lw_x + lw_y) % 2 = 0 then 1 else 0
+      if lw_gap <= 4, lw_to = if lw_gap = 2 or lw_gap = 4 then 0 else 1
+      if lw_size > 1
+        lw_gap = max(abs(lw_x - lw_n + 7), abs(lw_y - lw_n + 7))
+        if lw_gap <= 2, lw_to = if lw_gap = 1 then 0 else 1
+      end if
+      lw_m[lw_y * lw_n + lw_x + 1] = lw_to
+    end loop
+  end loop
+  # which kind of code it is, written twice
+  lw_kind = "111011111000100"
+  loop 15
+    lw_i = count - 1
+    lw_to = if part(lw_kind, 15 - lw_i, 15 - lw_i) = "1" then 1 else 0
+    lw_x = if lw_i < 8 then 8 else if lw_i = 8 then 7 else 14 - lw_i
+    lw_y = if lw_i < 6 then lw_i else if lw_i < 8 then lw_i + 1 else 8
+    lw_m[lw_y * lw_n + lw_x + 1] = lw_to
+    if lw_i < 8
+      lw_m[8 * lw_n + lw_n - lw_i] = lw_to
+    else
+      lw_m[(lw_n - 15 + lw_i) * lw_n + 9] = lw_to
+    end if
+  end loop
+  lw_m[(lw_n - 8) * lw_n + 9] = 1
+
+  # the letters go up and down in lines two squares wide, from the bottom right
+  lw_k = 0
+  lw_up = yes
+  lw_right = lw_n - 1
+  loop while lw_right > 0
+    if lw_right = 6, lw_right = 5
+    loop lw_n
+      lw_s = count - 1
+      lw_y = if lw_up then lw_n - 1 - lw_s else lw_s
+      loop 2
+        lw_x = lw_right - count + 1
+        lw_at = lw_y * lw_n + lw_x + 1
+        if lw_m[lw_at] = 2
+          lw_byte = floor(lw_k / 8) + 1
+          lw_bit = if lw_byte <= length(lw_all) then floor(lw_all[lw_byte] / power(2, 7 - lw_k % 8)) % 2 else 0
+          lw_m[lw_at] = (lw_bit + (if (lw_x + lw_y) % 2 = 0 then 1 else 0)) % 2
+          lw_k += 1
+        end if
+      end loop
+    end loop
+    lw_up = not lw_up
+    lw_right -= 2
+  end loop
+  loop lw_n
+    lw_y = count - 1
+    lw_row = ""
+    loop lw_n
+      lw_x = count
+      lw_row = lw_row + (if lw_m[lw_y * lw_n + lw_x] = 1 then "#" else ".")
+    end loop
+    add lw_row to lw_out
+  end loop
+  return lw_out
+end function
+
+#like print_qr("https://example.com")
+function print_qr lt_t =
+  lw_rows = qr_squares(lt_t)
+  if length(lw_rows) = 0, print("That's too long for a QR code: 134 letters fit.")
+  # light squares are the blocks, for a dark screen. Two squares wide, so it's square
+  lw_edge = repeat("█", length(lw_rows) * 2 + 8)
+  if length(lw_rows) > 0, print(lw_edge)
+  if length(lw_rows) > 0, print(lw_edge)
+  loop lw_row in lw_rows, print("████" + replace(replace(lw_row, ".", "██"), "#", "  ") + "████")
+  if length(lw_rows) > 0, print(lw_edge)
+  if length(lw_rows) > 0, print(lw_edge)
+end function
+
+#like draw_qr(10, 10, 200, "https://example.com")
+function draw_qr lw_x lw_y lw_size lt_t =
+  lw_rows = qr_squares(lt_t)
+  box lw_x lw_y lw_size lw_size white
+  if length(lw_rows) > 0
+    lw_one = lw_size / (length(lw_rows) + 4)
+    loop length(lw_rows)
+      lw_down = count
+      loop length(lw_rows)
+        lw_across = count
+        if part(lw_rows[lw_down], lw_across, lw_across) = "#", box lw_x + (lw_across + 1) * lw_one lw_y + (lw_down + 1) * lw_one lw_one + 0.5 lw_one + 0.5 black
+      end loop
+    end loop
+  end if
 end function

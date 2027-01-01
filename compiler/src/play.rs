@@ -114,6 +114,8 @@ fn visitor(play: &Play, mut s: TcpStream) -> Option<()> {
         "/make" => ask("play-make", &body),
         "/tidy" => ask("format", &body),
         "/fix" => ask("fix", &body),
+        "/explain" => ask("explain", &body),
+        "/watch" => ask("play-watch", &body),
         "/save" => play.file.as_ref().and_then(|f| {
             let tmp = f.with_extension("saving");
             std::fs::write(&tmp, &body).and_then(|_| std::fs::rename(&tmp, f)).ok().map(|_| b"saved".to_vec())

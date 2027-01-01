@@ -1,0 +1,14 @@
+# says what it hears, for  tests/window/linux.sh
+window(300, 200, "Keys")
+said = ""
+loop
+  color("white")
+  write(10, 10, "press something")
+  if key("right"), said = "right"
+  if key("a"), said = "a"
+  if click(), said = "click {round(mousex())} {round(mousey())}"
+  if said != ""
+    print said
+    said = ""
+  end if
+end loop

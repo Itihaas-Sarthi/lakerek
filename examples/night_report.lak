@@ -1,0 +1,79 @@
+# A report that makes itself every night: reads the day's orders, works out what matters, and keeps the report
+#   lakerek run examples/night_report.lak
+#   lakerek run examples/night_report.lak orders.csv
+#   lakerek test examples/night_report.lak
+# REPORTS says where the report goes. It's a folder here, and it can be a place in a cloud:
+#   REPORTS = s3://my-bucket/reports        or        azure://my-account/reports
+# It comes to an end, so `lakerek ship` makes it a job that Kubernetes can start every night.
+allow files, cloud, settings
+exact decimals
+
+thing sale has day as text, item as text, customer as text, price as number, paid as yes/no or no
+
+fixed made_up = """day,item,customer,price,paid
+2027-01-02,blue mug,Asha,350,yes
+2027-01-02,lamp,Ravi,1200.50,no
+2027-01-03,blue mug,Jo,350,yes
+2027-01-03,desk tidy,Meera,480,yes
+"""
+
+function report_of sales as list of sale gives text =
+  by_item = dictionary()
+  loop s in sales
+    by_item[s.item] = (by_item[s.item] or 0) + s.price
+  end loop
+  owed = only(sales, not item.paid)
+
+  out = ["# Sales up to {today()}", ""]
+  add "{length(sales)} sales, {sum of price in sales:,.2f} in all" to out
+  add "" to out
+  loop name, money in sort by_item by value down
+    add "{name:<12}{money:>12,.2f}" to out
+  end loop
+  add "" to out
+  if length(owed) = 0
+    add "Everybody has paid." to out
+  else
+    loop s in owed, add "{s.customer} still owes {s.price:,.2f} for the {s.item}" to out
+  end if
+  return join(out, newline)
+end function
+
+# a folder on this computer, or a cloud
+function keep_report place as text, words as text gives text =
+  name = "{place}/sales-{today()}.md"
+  if place starts with "s3://" or place starts with "azure://"
+    cloud_save name, words
+  else
+    save(name, words)
+  end if
+  return name
+end function
+
+words_in = made_up
+if length(args()) > 0, words_in = load(args()[1])
+report = report_of(read_csv(sale, words_in))
+print(report)
+print("")
+print("Kept in", keep_report(setting("REPORTS", "reports"), report))
+
+test "the report"
+  pretend_time "2027-01-04 23:30"
+  r = report_of(read_csv(sale, made_up))
+  expect r contains "Sales up to 2027-01-04"
+  expect r contains "4 sales, 2,380.50 in all"
+  expect r contains "Ravi still owes 1,200.50 for the lamp"
+  # the one that sold most comes first
+  expect find(r, "lamp") < find(r, "blue mug")
+end test
+
+test "nobody owes anything"
+  expect report_of([sale("2027-01-02", "mug", "Asha", 350, yes)]) contains "Everybody has paid."
+end test
+
+test "it goes to the cloud, with a stand-in for the cloud"
+  pretend_time "2027-01-04 23:30"
+  pretend "s3://my-bucket/", ""
+  expect keep_report("s3://my-bucket/reports", "all well") = "s3://my-bucket/reports/sales-2027-01-04.md"
+  expect asked("s3://my-bucket/") = ["PUT s3://my-bucket/reports/sales-2027-01-04.md all well"]
+end test

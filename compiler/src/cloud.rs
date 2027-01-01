@@ -8,7 +8,7 @@ const RUNTIME_CLOUD: &str = include_str!("runtime_cloud.js");
 const KEEP: &[&str] = &["numbers + text", "JSON and fetch", "lists", "small helpers", "dictionaries", "things + try", "saved"];
 const TOO_BIG: u64 = 25 * 1024 * 1024; // Cloudflare's limit for one file
 
-fn core() -> String {
+pub fn core() -> String {
     let mut parts = RUNTIME.split("\n// ---- ");
     let mut out: String = parts.next().unwrap_or("").lines().filter(|l| !l.starts_with("const $outEl")).map(|l| format!("{}\n", l)).collect();
     for p in parts {
@@ -30,17 +30,26 @@ pub fn kind_of(t: Ty) -> String {
     }
 }
 pub fn routes(c: &C, routes: &[RouteDef], raw: &[String]) -> String {
-    let (_, table, spec) = api_parts(c, routes, raw);
+    let (_, table, spec) = api_parts(c, routes, raw, None);
     format!("{}const API = [\n{}];\nconst API_SPEC = {};\nconst API_DOCS = {};\n", things(c), table, text(&spec), text(API_DOCS))
 }
 // the parts of each thing and what kind of value they are
 pub fn things(c: &C) -> String {
-    let things: Vec<String> = c.things.iter().zip(&c.tf).map(|(t, f)| format!("[{:?}, [{}]]", t.0, t.1.iter().zip(f).map(|(p, k)| format!("[{:?}, {:?}, {}{}]", p, rid(p), kind_of(k.unwrap_or(Ty::Text)), match crate::sugar::ready(&t.0, p) {
-        Some(crate::sugar::Ready::Num(n)) if *k == Some(Ty::Num) => format!(", {}", n),
-        Some(crate::sugar::Ready::Text(s)) if *k == Some(Ty::Text) => format!(", {}", text(&s)),
-        Some(crate::sugar::Ready::Bool(b)) if *k == Some(Ty::Bool) => format!(", {}", b),
-        _ => String::new(),
-    })).collect::<Vec<_>>().join(", "))).collect();
+    let things: Vec<String> = c.things.iter().zip(&c.tf).map(|(t, f)| {
+        let said = c.said.contains(&format!("thing {}", plain(&t.0)));
+        let parts: Vec<String> = t.1.iter().zip(f).map(|(p, k)| {
+            let ready = match crate::sugar::ready(plain(&t.0), p) {
+                Some(crate::sugar::Ready::Num(n)) if *k == Some(Ty::Num) => format!(", {}", n),
+                Some(crate::sugar::Ready::Text(s)) if *k == Some(Ty::Text) => format!(", {}", text(&s)),
+                Some(crate::sugar::Ready::Bool(b)) if *k == Some(Ty::Bool) => format!(", {}", b),
+                _ => String::new(),
+            };
+            // a part that says its kind and has a ready-made value can be left out by a visitor
+            let can = if said && !ready.is_empty() { ", true" } else { "" };
+            format!("[{:?}, {:?}, {}{}{}]", p, rid(p), kind_of(k.unwrap_or(Ty::Text)), ready, can)
+        }).collect();
+        format!("[{:?}, [{}]]", plain(&t.0), parts.join(", "))
+    }).collect();
     format!("const $THINGS = [{}];\n", things.join(", "))
 }
 fn text(s: &str) -> String {

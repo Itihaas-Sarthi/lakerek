@@ -1,0 +1,21 @@
+bucket = "s3://my-bucket/reports 2027/"
+cloud_save bucket + "july & co.csv", "a,b\n1,\"two\"\nनमस्ते + ~*'()"
+print cloud_load(bucket + "july & co.csv")
+loop cloud_files("s3://my-bucket/reports 2027/")
+  print "file {item}"
+end loop
+cloud_put "in.bin", "s3://my-bucket/in.bin"
+cloud_get "s3://my-bucket/in.bin", "out.bin"
+cloud_delete "s3://my-bucket/in.bin"
+try
+  print cloud_load("s3://my-bucket/nope.txt")
+if it fails
+  print problem
+end try
+print cloud_secret("aws:shop/db")
+orders = setting("QUEUE")
+queue_add orders, "{\"id\": 7}"
+print "job " + queue_next(orders)
+queue_done()
+print "then [{queue_next(orders)}]"
+print bedrock("global.anthropic.claude-haiku-5-5", "Say \"hi\"\nplease", "You are kind")

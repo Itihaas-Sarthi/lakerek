@@ -9,7 +9,7 @@ function $ui(kind, props) {
 }
 function $open(kind, props) { const v = $ui(kind, props); v.kids = []; $vs.push(v.kids); $tags.push(v); }
 function $close() { $vs.pop(); $tags.pop(); }
-const $TAG = { text: "p", title: "h1", button: "button", input: "label", checkbox: "label", slider: "label", choose: "label", textbox: "label", date: "label", photo: "label", popup: "div", fold: "details", stars: "p", rate: "fieldset", slides: "div", countdown: "p", video: "video", picture: "img", link: "a", row: "div", column: "div", card: "div", gap: "div", chart: "figure", progress: "div", grid: "div", table: "div", tabs: "nav", model: "div", theme: "div", app: "div", robot_check: "div" };
+const $TAG = { text: "p", title: "h1", button: "button", input: "label", checkbox: "label", slider: "label", choose: "label", textbox: "label", date: "label", photo: "label", popup: "div", fold: "details", stars: "p", rate: "fieldset", slides: "div", countdown: "p", video: "video", picture: "img", link: "a", row: "div", column: "div", card: "div", gap: "div", chart: "figure", pie_chart: "figure", line_chart: "figure", tracker: "ol", before_after: "div", qr_code: "figure", every: "span", progress: "div", grid: "div", table: "div", tabs: "nav", model: "div", theme: "div", app: "div", robot_check: "div" };
 async function $makePage(title, fn, about) {
   if (globalThis.$PRE) return $PRE.done(title, about, async () => { const root = []; $vs = [root]; $tags = []; await fn(); $vs = null; return root; });
   if (title) document.title = title;
@@ -96,6 +96,8 @@ function $make(v) {
     const bar = el.lastChild;
     bar.setAttribute("role", "progressbar"); bar.setAttribute("aria-valuemin", "0");
     bar.append(document.createElement("i"));
+  } else if (v.kind === "every") {
+    el.hidden = true;
   } else if (v.kind === "button") {
     el.type = "button";
     el.addEventListener("click", async () => { if (el.$busy) return; el.$busy = true; audio(); const slow = setTimeout(() => el.setAttribute("aria-busy", "true"), 250); try { await $do(p().run); } finally { el.$busy = false; clearTimeout(slow); el.removeAttribute("aria-busy"); } });
@@ -151,7 +153,7 @@ function $table(p, sort) {
   if (heads) {
     if (pick.length) heads = pick.map(w => heads.find(h => h[0].toLowerCase() === w)).filter(Boolean);
     rows = rows.map(r => heads.map(h => r instanceof Map ? r.get(h[0]) : r["f_" + h[1]]));
-  } else rows = rows.map(r => Array.isArray(r) ? r : [r]);
+  } else rows = rows.map(r => Array.isArray(r) ? r : $isRow(r) && r.$t[1] === "o" ? Object.keys(r).filter(k => k !== "$t").map(k => r[k]) : [r]);
   const word = v => v === undefined || v === null ? "" : typeof v === "boolean" ? (v ? "Yes" : "No") : typeof v === "number" ? show1(round_to(v, 2)) : Array.isArray(v) ? v.map(word).join(", ") : show1(v);
   const wide = Math.max(0, ...rows.map(r => r.length), heads ? heads.length : 0), nums = [];
   for (let i = 0; i < wide; i++) nums.push(rows.length > 0 && rows.every(r => r[i] === undefined || typeof r[i] === "number"));
@@ -202,7 +204,7 @@ function $popShow(el, p) {
   if (open) { el.$from = document.activeElement; setTimeout(() => el.focus(), 0); }
   else if (el.$from && el.$from.isConnected) el.$from.focus();
 }
-const $BARS = { chart: 1, progress: 1 };
+const $BARS = { chart: 1, progress: 1, line_chart: 1 };
 // a bar for each number: its name, the bar, then the number itself
 function $chart(el, p) {
   const [cap, box] = el.childNodes, n = p.nums.length;
@@ -223,6 +225,38 @@ function $chart(el, p) {
     bar.style.left = ((Math.min(x, 0) - lo) / size * 100).toFixed(2) + "%";
     bar.style.width = (Math.abs(x) / size * 100).toFixed(2) + "%";
   });
+}
+const $PARTS = ["#1d5fd1", "#e8a317", "#2f9e5b", "#d9483b", "#8a4fd0", "#1f9bb0", "#e76fa2", "#8b6a3e"];
+// pie_chart and line_chart, as a drawing. Their numbers are in words too, for people who can't see them
+function $graph(kind, p) {
+  const name = i => $esc(p.names && i < p.names.length ? show1(p.names[i]) : String(i + 1)), num = x => $esc(show1(round_to(x, 2)));
+  const say = $esc(p.text ? p.text + ": " : "") + p.nums.map((x, i) => name(i) + " " + num(x)).join(", "), top = "<figcaption>" + $esc(p.text) + "</figcaption>";
+  if (kind === "pie_chart") {
+    const nums = p.nums.map(x => Math.max(0, x)), all = nums.reduce((a, b) => a + b, 0) || 1;
+    let at = 0;
+    const rings = nums.map((x, i) => { const s = "<circle r=\"15.9155\" cx=\"21\" cy=\"21\" fill=\"none\" stroke-width=\"9\" pathLength=\"100\" stroke=\"" + $PARTS[i % 8] + "\" stroke-dasharray=\"" + (x / all * 100).toFixed(2) + " 100\" stroke-dashoffset=\"" + (-at).toFixed(2) + "\"/>"; at += x / all * 100; return s; });
+    return top + "<div><svg viewBox=\"0 0 42 42\" role=\"img\" aria-label=\"" + say + "\"><g transform=\"rotate(-90 21 21)\">" + rings.join("") + "</g></svg><ul aria-hidden=\"true\">" + nums.map((x, i) => "<li><i style=\"background:" + $PARTS[i % 8] + "\"></i><span>" + name(i) + "</span><b>" + num(p.nums[i]) + "</b><small>" + Math.round(x / all * 100) + "%</small></li>").join("") + "</ul></div>";
+  }
+  const n = p.nums.length, lo = Math.min(0, ...p.nums), hi = Math.max(...p.nums, lo + 1e-9), W = 600, H = 200;
+  const x = i => n < 2 ? W / 2 : 14 + i * (W - 28) / (n - 1), y = v => 24 + (hi - v) / (hi - lo) * (H - 34), pts = p.nums.map((v, i) => x(i).toFixed(1) + "," + y(v).toFixed(1)).join(" ");
+  const step = Math.max(1, Math.ceil(n / 8)), big = p.nums.indexOf(Math.max(...p.nums)), side = i => i === 0 && n > 1 ? "start" : i === n - 1 && n > 1 ? "end" : "middle";
+  return top + "<svg viewBox=\"0 0 600 226\" role=\"img\" aria-label=\"" + say + "\"><line x1=\"0\" x2=\"600\" y1=\"" + y(0).toFixed(1) + "\" y2=\"" + y(0).toFixed(1) + "\"/>" + (n ? "<polygon points=\"" + x(0).toFixed(1) + "," + y(0).toFixed(1) + " " + pts + " " + x(n - 1).toFixed(1) + "," + y(0).toFixed(1) + "\"/><polyline points=\"" + pts + "\"/>" : "") + p.nums.map((v, i) => (n <= 40 ? "<circle r=\"4\" cx=\"" + x(i).toFixed(1) + "\" cy=\"" + y(v).toFixed(1) + "\"><title>" + name(i) + ": " + num(v) + "</title></circle>" : "") + (i === big || i === n - 1 && y(v) > y(p.nums[big]) + 18 ? "<text class=\"num\" text-anchor=\"" + side(i) + "\" x=\"" + x(i).toFixed(1) + "\" y=\"" + (y(v) - 9).toFixed(1) + "\">" + num(v) + "</text>" : "") + (i % step === 0 ? "<text text-anchor=\"" + side(i) + "\" x=\"" + x(i).toFixed(1) + "\" y=\"220\">" + name(i) + "</text>" : "")).join("") + "</svg>";
+}
+// tracker ["Ordered", "Printing", "Delivered"] 2: the steps, with the ones that are done ticked
+function $steps(p) {
+  return p.steps.map((s, i) => "<li class=\"" + (i + 1 < p.now || i + 1 === p.steps.length && p.now >= i + 1 ? "done" : i + 1 === Math.floor(p.now) ? "now" : "") + "\"" + (i + 1 === Math.floor(p.now) ? " aria-current=\"step\"" : "") + "><i aria-hidden=\"true\">" + (i + 1 < p.now || i + 1 === p.steps.length && p.now >= i + 1 ? "✓" : i + 1) + "</i><span>" + $esc(show1(s)) + "</span></li>").join("");
+}
+// qr_code "https://..." "Point your camera here": black on white in the dark look too, so cameras can read it
+function $qr(p) {
+  const n = p.rows.length;
+  if (!n) return "<figcaption>" + $esc("That's too long for a QR code: 134 letters fit.") + "</figcaption>";
+  let d = "";
+  p.rows.forEach((r, y) => { for (const m of r.matchAll(/#+/g)) d += "M" + m.index + " " + y + "h" + m[0].length + "v1h-" + m[0].length + "z"; });
+  return "<svg viewBox=\"-4 -4 " + (n + 8) + " " + (n + 8) + "\" role=\"img\" aria-label=\"" + $esc(p.text || "QR code") + "\" shape-rendering=\"crispEdges\"><path fill=\"#fff\" d=\"M-4-4h" + (n + 8) + "v" + (n + 8) + "h-" + (n + 8) + "z\"/><path d=\"" + d + "\"/></svg><figcaption>" + $esc(p.text) + "</figcaption>";
+}
+// before_after "plain.jpg" "painted.jpg" "words": one picture over the other, with a line to drag
+function $beforeAfter(p) {
+  return "<img src=\"" + $esc(p.one) + "\" alt=\"" + $esc(p.text) + "\"><img src=\"" + $esc(p.two) + "\" alt=\"\"><i aria-hidden=\"true\"></i><input type=\"range\" min=\"0\" max=\"100\" value=\"50\" aria-label=\"" + $esc(p.text) + "\">";
 }
 // theme "dark" orange: light, dark or auto, and the colour of the buttons
 function $theme(p, col) {
@@ -256,6 +290,18 @@ function $robot(el, p) {
 function $update(el, v) {
   if (v.kind === "tag" || v.kind === "field" || v.kind === "drawing") return $siteUpdate(el, v);
   const p = el.$p = v.props;
+  if (v.kind === "every") {
+    if (el.$secs === p.secs) return;
+    clearInterval(el.$tick);
+    el.$secs = p.secs;
+    el.$tick = setInterval(async () => {
+      if (!el.isConnected) return clearInterval(el.$tick);
+      if (el.$busy) return;
+      el.$busy = true;
+      try { await $do(el.$p.run); } finally { el.$busy = false; }
+    }, Math.max(.02, p.secs) * 1000);
+    return;
+  }
   const look = p.look || [];
   $set(el, "className", ["ui-" + v.kind, ...look.filter(x => $LOOK[x]).map(x => "is-" + x)].join(" "));
   const col = look.find(x => !$LOOK[x]);
@@ -267,6 +313,12 @@ function $update(el, v) {
   }
   if ($BARS[v.kind]) el.style.setProperty("--bar", col && COLS[col] ? "rgb(" + COLS[col].join(",") + ")" : "var(--go)");
   if (v.kind === "chart") $chart(el, p);
+  else if (v.kind === "pie_chart" || v.kind === "line_chart" || v.kind === "tracker" || v.kind === "qr_code") { const html = v.kind === "tracker" ? $steps(p) : v.kind === "qr_code" ? $qr(p) : $graph(v.kind, p); if (el.$html !== html) { el.$html = html; el.innerHTML = html; } }
+  if (v.kind === "tracker" && p.text) $set(el, "ariaLabel", p.text);
+  if (v.kind === "before_after") {
+    const html = $beforeAfter(p);
+    if (el.$html !== html) { el.$html = html; el.innerHTML = html; const box = el.lastChild; box.oninput = () => el.style.setProperty("--at", box.value + "%"); }
+  }
   else if (v.kind === "table") { const html = $table(p, el.$sort); if (el.$html !== html) { el.$html = html; el.innerHTML = html; } }
   else if (v.kind === "model") p.wire ? $wireShow(el, p) : $modelShow(el, p);
   else if (v.kind === "theme") $theme(p, col);

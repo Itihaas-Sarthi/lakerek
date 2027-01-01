@@ -2492,6 +2492,38 @@ end function
 #group Dictionaries
 
 #any
+#like values(dictionary("a", 1, "b", 2)) -> [1, 2]
+function values lw_d =
+  lw_out = []
+  loop lw_k in lw_d, add lw_d[lw_k] to lw_out
+  return lw_out
+end function
+
+#any
+#like sort_by_value(dictionary("a", 5, "b", 2), no) -> dictionary("b", 2, "a", 5)
+function sort_by_value lw_d lw_down =
+  lw_keys = keys(lw_d)
+  if lw_down
+    sort lw_keys by lw_d[item] down
+  else
+    sort lw_keys by lw_d[item]
+  end if
+  lw_out = dictionary()
+  loop lw_k in lw_keys, lw_out[lw_k] = lw_d[lw_k]
+  return lw_out
+end function
+
+#any
+#like sort_by_key(dictionary("b", 5, "a", 2), no) -> dictionary("a", 2, "b", 5)
+function sort_by_key lw_d lw_down =
+  lw_keys = sorted(keys(lw_d))
+  if lw_down, lw_keys = flipped(lw_keys)
+  lw_out = dictionary()
+  loop lw_k in lw_keys, lw_out[lw_k] = lw_d[lw_k]
+  return lw_out
+end function
+
+#any
 #like values_of(dictionary("a", 1, "b", 2)) -> [1, 2]
 function values_of lw_d =
   lw_out = []
@@ -2548,7 +2580,7 @@ end function
 #any
 #like dict_without(dictionary("a", 1, "b", 2), "a") -> dictionary("b", 2)
 function dict_without lw_d lt_k =
-  lw_out = lw_d
+  lw_out = copy(lw_d)
   remove lt_k from lw_out
   return lw_out
 end function
@@ -2601,7 +2633,7 @@ end function
 
 #like keys_by_value(dictionary("a", 1, "b", 9, "c", 5)) -> ["b", "c", "a"]
 function keys_by_value lw_d =
-  lw_left = lw_d
+  lw_left = copy(lw_d)
   lw_out = []
   loop length(lw_d)
     lw_k = best_key(lw_left)
@@ -5433,3 +5465,9 @@ function degrees_to_radians lw_x = lw_x * 3.141592653589793 / 180
 
 #like radians_to_degrees(3.141592653589793) -> 180
 function radians_to_degrees lw_x = lw_x * 180 / 3.141592653589793
+
+function log lt_t = write_log("info", lt_t)
+
+function log_warning lt_t = write_log("warning", lt_t)
+
+function log_problem lt_t = write_log("problem", lt_t)

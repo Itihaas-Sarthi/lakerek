@@ -1,0 +1,51 @@
+# Prices for a shop, to be called from C#, Rust and other languages
+
+thing product has name as text, price as number, tags as list of text, sold as yes/no
+thing bill has lines as list of product, total as number
+
+calls = 0
+
+# The price with tax on top
+function add_tax price as number, rate as number or 0.18 gives number =
+  shared calls = calls + 1
+  return round(price * (1 + rate), 2)
+end function
+
+# How many times add_tax was called
+function how_many gives number = calls
+
+function is_cheap price as number gives yes/no = price < 100
+
+# A greeting in the visitor's own letters
+function greet name as text gives text = "Namaste {name}, नमस्ते!"
+
+function average prices as list of number gives number = sum(prices) / length(prices)
+
+# Takes money off everything that isn't sold
+function sale things as list of product, off as number gives bill =
+  own out = []
+  loop p in things
+    if p.sold, skip
+    add product(p.name, p.price - off, p.tags, false) to out
+  end loop
+  return bill(out, sum(out, item.price))
+end function
+
+function words_in line as text gives list of text = split(line, " ")
+
+function count_words lines as list of text gives dictionary of number =
+  own counts = {}
+  loop l in lines
+    loop w in split(l, " ")
+      counts[w] = (counts[w] or 0) + 1
+    end loop
+  end loop
+  return counts
+end function
+
+function withdraw balance as number, amount as number gives number =
+  if amount > balance, fail("There's only {balance} left")
+  return balance - amount
+end function
+
+function hello = print("hello from Lakerek")

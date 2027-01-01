@@ -1,0 +1,45 @@
+# Your own names always win: over Lakerek's words, and inside a function over the ones outside it
+#   lakerek run examples/my_names.lak
+total = 0
+end = 5
+red = 3
+
+# this `total` is made in here, so it belongs to the function. The one at the top stays as it is
+function price_of cups =
+  total = cups * 40
+  if cups > 5, total = total - 20
+  return total
+end function
+
+# this one changes the program's `total`, and says so
+function sell cups =
+  shared total = total + price_of(cups)
+end function
+
+# `own` says it the other way round: this `end` is only for in here
+function days_left today =
+  own end = 30
+  return end - today
+end function
+
+# `line` is a word for drawing. Here it's a function of this program
+function line name, amount = return "{name}: {amount}"
+
+sell 2
+sell 6
+print(line("Sold for", total))
+print(line("Red cups left", red))
+print(line("Days left", days_left(12)))
+print(line("Shops at the end of the road", end))
+
+test "a function keeps its own total"
+  total = 100
+  expect price_of(6) = 220
+  expect total = 100
+  sell 1
+  expect total = 140
+end test
+test "own end"
+  expect days_left(12) = 18
+  expect end = 5
+end test

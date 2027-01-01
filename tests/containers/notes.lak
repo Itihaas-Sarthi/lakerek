@@ -1,0 +1,8 @@
+# keeps its notes in a file, so it runs as one copy with a disk
+saved notes = []
+when post "/notes" text words
+  add words to notes
+  return length(notes)
+end when
+share "pages"
+serve 9000

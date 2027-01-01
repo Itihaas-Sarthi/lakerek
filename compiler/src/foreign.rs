@@ -12,7 +12,7 @@ const NAMES: &[(&str, &str)] = &[
     ("ceil", "ceiling"), ("pow", "power"), ("fabs", "abs"), ("randint", "random"), ("randrange", "random"), ("rand", "random"), ("choice", "pick"),
     ("sleep", "wait"), ("delay", "wait"), ("toupper", "upper"), ("touppercase", "upper"), ("upcase", "upper"), ("tolower", "lower"), ("tolowercase", "lower"), ("downcase", "lower"),
     ("title", "titlecase"), ("capitalize", "capital"), ("alert", "print"), ("strip", "trim"), ("indexof", "find"), ("substring", "part"), ("substr", "part"), ("slice", "part"), ("dict", "dictionary"), ("array", "list"),
-    ("reversed", "flipped"), ("startswith", "starts"), ("endswith", "ends"), ("starts_with", "starts"), ("ends_with", "ends"), ("ord", "code"), ("chr", "letter"),
+    ("error", "refuse"), ("delete", "delete_file"), ("unlink", "delete_file"), ("remove_file", "delete_file"), ("read_file", "load"), ("readfile", "load"), ("write_file", "save"), ("writefile", "save"), ("position", "find"), ("index_of", "find"), ("index", "find"), ("uppercase", "upper"), ("lowercase", "lower"), ("to_upper", "upper"), ("to_lower", "lower"), ("reversed", "flipped"), ("startswith", "starts"), ("endswith", "ends"), ("starts_with", "starts"), ("ends_with", "ends"), ("ord", "code"), ("chr", "letter"),
     ("int", "number"), ("readline", "ask"), ("prompt", "ask"), ("gets", "ask"), ("avg", "average"), ("mean", "average"), ("filter", "only"), ("map", "each"), ("concat", "joined"),
     ("isdigit", "isnumber"), ("isnan", "isnumber"), ("exit", "quit"), ("sys_exit", "quit"),
 ];
@@ -71,7 +71,11 @@ fn plain_name(s: &str) -> bool {
 fn one_less(s: &str) -> String {
     match s.trim().parse::<i64>() {
         Ok(n) => (n - 1).to_string(),
-        _ => format!("{} - 1", s.trim()),
+        // range(1, length(names) + 1)
+        _ => match s.trim().strip_suffix("1").and_then(|s| s.trim_end().strip_suffix('+')) {
+            Some(s) if !s.trim().is_empty() && s.matches('(').count() == s.matches(')').count() => s.trim().to_string(),
+            _ => format!("{} - 1", s.trim()),
+        },
     }
 }
 // f(a, b), "x, y"   ->  the parts between the commas that aren't in brackets or text
@@ -95,16 +99,74 @@ pub fn parts(s: &str) -> Vec<String> {
 }
 // a function's inputs, without their kinds and ready-made values:  int a, b: str = "x"
 pub fn inputs(s: &str) -> String {
-    let names: Vec<String> = parts(s)
+    // Map<String, int> prices   is one input
+    let mut all: Vec<String> = Vec::new();
+    for p in parts(s) {
+        match all.last_mut().filter(|l| l.matches('<').count() > l.matches('>').count()) {
+            Some(l) => { l.push_str(", "); l.push_str(&p); }
+            None => all.push(p),
+        }
+    }
+    let names: Vec<String> = all
         .iter()
         .filter_map(|p| {
             let (p, or) = p.split_once('=').map_or((p.as_str(), None), |(a, z)| (a, Some(z.trim())));
-            let p = p.split(':').next().unwrap_or("").trim();
-            let n = p.split_whitespace().last()?.trim_matches(['*', '&']);
-            if n == "self" || n == "this" || !plain_name(n) { None } else { Some(match or { Some(v) => format!("{} or {}", n, v), None => n.to_string() }) }
+            // price: number      double price      const std::string &name
+            let (n, kind) = match p.split_once(':').filter(|x| !x.1.starts_with(':') && !x.0.contains(' ')) {
+                Some((n, k)) => (n.trim().trim_end_matches('?'), kind_of(k)),
+                None => {
+                    let n = p.split_whitespace().last()?.trim_matches(['*', '&']);
+                    let k = p.trim_end().strip_suffix(n).map(|k| k.trim()).filter(|k| !k.is_empty()).and_then(kind_of);
+                    (n, k)
+                }
+            };
+            let n = if let Some(n) = n.strip_suffix("[]") { n } else { n };
+            if n == "self" || n == "this" || !plain_name(n) {
+                return None;
+            }
+            let kind = kind.map_or(String::new(), |k| format!(" as {}", k));
+            Some(match or { Some(v) => format!("{}{} or {}", n, kind, v), None => format!("{}{}", n, kind) })
         })
         .collect();
     names.join(", ")
+}
+// what other languages call a kind of value:  double   List<String>   number[]   dict[str, int]
+pub fn kind_of(k: &str) -> Option<String> {
+    let k = k.trim().trim_start_matches("const ").trim_end_matches(['&', ' ']).trim();
+    let k = k.strip_prefix("std::").or_else(|| k.strip_prefix("typing.")).unwrap_or(k).trim();
+    if let Some(e) = k.strip_suffix("[]") {
+        return kind_of(e).map(|e| format!("list of {}", e));
+    }
+    if let Some((c, e)) = k.split_once(['<', '[']).filter(|(_, e)| e.ends_with(['>', ']'])) {
+        let e = &e[..e.len() - 1];
+        return match c.trim().to_lowercase().as_str() {
+            "list" | "array" | "arraylist" | "vector" | "vec" | "sequence" | "iterable" | "readonlyarray" | "collection" | "set" => kind_of(e).map(|e| format!("list of {}", e)),
+            "map" | "dict" | "dictionary" | "hashmap" | "record" | "unordered_map" | "treemap" => e.split_once(',').and_then(|(a, b)| kind_of(b).filter(|_| kind_of(a).as_deref() == Some("text"))).map(|e| format!("dictionary of {}", e)),
+            _ => None,
+        };
+    }
+    Some(match k {
+        "char *" | "char*" => "text",
+        _ => match k.to_lowercase().as_str() {
+            "number" | "int" | "float" | "double" | "long" | "short" | "integer" | "decimal" | "bigdecimal" | "unsigned int" | "unsigned" | "size_t" | "long long" | "i32" | "i64" | "u32" | "u64" | "usize" | "f32" | "f64" | "u8" => "number",
+            "string" | "str" | "&str" | "text" | "string_view" => "text",
+            "bool" | "boolean" => "yes/no",
+            _ => return None,
+        },
+    }.to_string())
+}
+// public static double tax(double price, int years)     ->     its name, its inputs and what it gives
+pub fn typed(t: &str) -> Option<(String, String, Option<String>)> {
+    let t = t.trim().trim_end_matches('{').trim();
+    let (head, args) = t.split_once('(')?;
+    let args = args.strip_suffix(')')?;
+    let mut w: Vec<&str> = head.split_whitespace().collect();
+    let first = w.len();
+    w.retain(|x| !matches!(*x, "public" | "private" | "protected" | "static" | "final" | "override" | "virtual" | "inline" | "extern" | "synchronized" | "constexpr"));
+    let name = w.pop()?;
+    let kind = w.join(" ");
+    let known = kind == "void" || kind_of(&kind).is_some() || first > w.len() + 1 && !kind.is_empty() && kind.starts_with(|c: char| c.is_alphabetic());
+    (plain_name(name) && known && !matches!(name, "if" | "while" | "for" | "switch") && !matches!(kind.as_str(), "new" | "return" | "else")).then(|| (name.to_string(), args.to_string(), kind_of(&kind)))
 }
 
 // which word a closing  }  stands for, for every line of a program written with  { }
@@ -150,6 +212,18 @@ fn told(msg: impl Into<String>, fix: impl Into<String>) -> Option<Said> {
 pub fn look(raw: &str, own: &dyn Fn(&str) -> bool, ends: Option<&str>) -> Option<Said> {
     let (code, note) = split_comment(raw);
     let full = code.trim();
+    // 2 ^ 3
+    if full.contains('^') {
+        let mut quote = None;
+        let mut now = String::new();
+        for c in full.chars() {
+            match quote { Some(q) if q == c => quote = None, None if c == '"' || c == '\'' => quote = Some(c), _ => {} }
+            if c == '^' && quote.is_none() { now.push_str("**") } else { now.push(c) }
+        }
+        if now != full {
+            return said("Lakerek writes `to the power of` as `**`.", "like: 2 ** 10", if note.is_empty() { now } else { format!("{}  {}", now, note) });
+        }
+    }
     // x = 5;  // the score
     if let Some(p) = full.find("//").filter(|p| *p > 0 && !full[..*p].ends_with(':') && full[..*p].matches('"').count() % 2 == 0) {
         let (a, z) = (full[..p].trim(), full[p + 2..].trim());
@@ -312,11 +386,17 @@ pub fn look(raw: &str, own: &dyn Fn(&str) -> bool, ends: Option<&str>) -> Option
     }
     // loop i = 1 to 5
     if let Some((n, r)) = after.split_once('=').filter(|(n, r)| word == "loop" && plain_name(n.trim()) && r.contains(" to ")) {
-        return said("To count between two numbers, write `from`.", "like: loop i from 1 to 5", tail(format!("loop {} from {}", n.trim(), r.trim())));
+        return said("To count, say how many rounds.", "like: loop 5", tail(format!("loop {} from {}", n.trim(), r.trim())));
     }
     match word.as_str() {
         w if own(w) => {}
         "next" if plain_name(after) => return said("Lakerek writes `next` as `end loop`.", "", tail("end loop".into())),
+        // else if n > 5: print("big")
+        "else" if after.to_lowercase().starts_with("if ") && !coloned && after.contains(':') => {
+            if let Some(l) = look(after, own, None).and_then(|s| s.line).filter(|l| l.starts_with("if ") && l != after) {
+                return said("A one-line `else if` has a comma before what to do.", "like: else if age < 12, print(\"kid\")", tail(format!("else {}", l)));
+            }
+        }
         "elif" | "elseif" | "elsif" if !after.is_empty() => return said(was(&word, "else if"), "write it as two words.", tail(format!("else if {}", check(after.trim_end_matches("then"))))),
         "else" if after.to_lowercase().starts_with("if") && (braced || coloned) => return said("Lakerek doesn't need the extra signs around a check.", "just write the check.", tail(format!("else if {}", check(&after[2..])))),
         "else" if after.is_empty() && (braced || coloned || full.starts_with('}')) => return said("In Lakerek, `else` stands on its own line.", "delete the signs around it.", tail("else".into())),
@@ -340,6 +420,8 @@ pub fn look(raw: &str, own: &dyn Fn(&str) -> bool, ends: Option<&str>) -> Option
                 return None;
             }
             let given = inputs(takes);
+            // ): number {     -> str:
+            let back = more.trim_start().strip_prefix("->").or_else(|| more.trim_start().strip_prefix(':')).and_then(kind_of).map_or(String::new(), |k| format!(" gives {}", k));
             if name == "main" && takes.trim().is_empty() {
                 return told("A Lakerek program starts at its first line, so it doesn't need a `main`.", "delete this line and the one that ends it, and write its lines on their own.");
             }
@@ -351,9 +433,11 @@ pub fn look(raw: &str, own: &dyn Fn(&str) -> bool, ends: Option<&str>) -> Option
                 return None;
             }
             let body = more.split_once('=').filter(|_| !more.contains("=>")).map_or("", |x| x.1.trim());
-            let line = format!("function {}{}{} ={}{}", name, if given.is_empty() { "" } else { " " }, given, if body.is_empty() { "" } else { " " }, body);
+            let line = format!("function {}{}{}{} ={}{}", name, if given.is_empty() { "" } else { " " }, given, back, if body.is_empty() { "" } else { " " }, body);
             return said(if word == "function" { "In Lakerek, a function starts with its name, its inputs and `=`.".to_string() } else { was(&word, "function") }, "like: function greet person =   and finish with  end function", tail(line));
         }
+        // Lakerek has interfaces of its own
+        "interface" if !braced && !coloned && !after.contains(" extends ") => return None,
         "class" | "struct" | "interface" => {
             let name = after.split(|c: char| !c.is_alphanumeric() && c != '_').next().unwrap_or("");
             return told(was(&word, "thing"), format!("list its parts on one line, like: thing {} has name, health   and write its functions like: function {}.hit amount =", if name.is_empty() { "player" } else { name }, if name.is_empty() { "player" } else { name }));
@@ -361,6 +445,8 @@ pub fn look(raw: &str, own: &dyn Fn(&str) -> bool, ends: Option<&str>) -> Option
         "break" if after.is_empty() => return said(was("break", "loopend"), "it leaves the loop.", tail("loopend".into())),
         "break" if low.starts_with("break if ") => return said(was("break", "loopend"), "it leaves the loop.", tail(format!("loopend {}", after))),
         "exit" if after.is_empty() || after == "()" => return said("I don't know the word `exit`.", "to end the whole program, write  quit()", tail("quit()".into())),
+        "stop" | "exit" | "leave" | "break" if matches!(after, "loop" | "the loop") => return said("Lakerek leaves a loop with `loopend`.", "it leaves the loop.", tail("loopend".into())),
+        "do" if after.ends_with(" times") => return said(was("do", "loop"), "finish it with  end loop", tail(format!("loop {}", after))),
         "stop" if after.is_empty() => return said("I don't know the word `stop`.", "to leave a loop, write  loopend .  To end the whole program, write  quit() .", tail("loopend".into())),
         "continue" | "next" if after.is_empty() => return said(was(&word, "skip"), "it goes straight on to the next round.", tail("skip".into())),
         "pass" if after.is_empty() => return said("Lakerek doesn't need `pass`.", "delete it. A block can be empty.", tail(String::new())),
@@ -403,6 +489,11 @@ pub fn look(raw: &str, own: &dyn Fn(&str) -> bool, ends: Option<&str>) -> Option
             return said(was(&word, "print"), "like: print(\"hello\")", tail(if a.starts_with('(') { format!("print{}", a) } else { format!("print({})", a) }));
         }
         "using" | "package" | "include" => return said("Lakerek doesn't need this line.", "delete it.", tail(String::new())),
+        // public static double tax(double price) {
+        _ if braced && typed(t).map_or(false, |x| x.0 != "main") && !matches!(word.as_str(), "int" | "float" | "double" | "long" | "bool" | "boolean" | "string" | "char" | "else" | "new" | "return") => {
+            let (n, a, k) = typed(t)?;
+            return said("In Lakerek, a function starts with the word `function`.", "like: function greet person =", tail(format!("function {} {}{} =", n, inputs(&a), k.map_or(String::new(), |k| format!(" gives {}", k))).replace("  ", " ")));
+        }
         "let" | "var" | "const" | "val" | "int" | "float" | "double" | "long" | "bool" | "boolean" | "string" | "char" | "auto" | "dim" | "local" | "final" | "my" if !after.is_empty() => {
             let (left, value) = match after.split_once('=') { Some((a, z)) => (a.trim().trim_end_matches(':').trim(), z.trim()), None => (after, "") };
             let left = left.split(':').next().unwrap_or("").trim();
@@ -412,7 +503,7 @@ pub fn look(raw: &str, own: &dyn Fn(&str) -> bool, ends: Option<&str>) -> Option
                 return if n.trim() == "main" {
                     told("A Lakerek program starts at its first line, so it doesn't need a `main`.", "delete this line and the one that ends it, and write its lines on their own.")
                 } else {
-                    said("In Lakerek, a function starts with the word `function`.", "like: function greet person =", tail(format!("function {} {} =", n.trim(), inputs(&a[..a.len() - 1])).replace("  ", " ")))
+                    said("In Lakerek, a function starts with the word `function`.", "like: function greet person =", tail(format!("function {} {}{} =", n.trim(), inputs(&a[..a.len() - 1]), kind_of(&word).map_or(String::new(), |k| format!(" gives {}", k))).replace("  ", " ")))
                 };
             }
             if !plain_name(name) || left.split_whitespace().count() > 2 {
@@ -425,10 +516,10 @@ pub fn look(raw: &str, own: &dyn Fn(&str) -> bool, ends: Option<&str>) -> Option
         _ => {}
     }
     // names.push("Sam")    names.append("Sam")
-    if let Some((list, a)) = [".push(", ".append(", ".add(", ".push_back("].iter().find_map(|m| t.split_once(m)).filter(|(l, a)| a.ends_with(')') && !l.is_empty() && l.chars().all(|c| c.is_alphanumeric() || "_.[]".contains(c))) {
+    if let Some((list, a)) = [".push(", ".append(", ".add(", ".push_back("].iter().filter(|m| !own(&m[1..m.len() - 1])).find_map(|m| t.split_once(m)).filter(|(l, a)| a.ends_with(')') && !l.is_empty() && l.chars().all(|c| c.is_alphanumeric() || "_.[]".contains(c))) {
         return said("To put something in a list, write `add`.", format!("like: add \"Sam\" to {}", list), tail(format!("add {} to {}", &a[..a.len() - 1], list)));
     }
-    if let Some((list, a)) = [".remove(", ".discard("].iter().find_map(|m| t.split_once(m)).filter(|(l, a)| a.ends_with(')') && !l.is_empty() && l.chars().all(|c| c.is_alphanumeric() || "_.[]".contains(c))) {
+    if let Some((list, a)) = [".remove(", ".discard("].iter().filter(|m| !own(&m[1..m.len() - 1])).find_map(|m| t.split_once(m)).filter(|(l, a)| a.ends_with(')') && !l.is_empty() && l.chars().all(|c| c.is_alphanumeric() || "_.[]".contains(c))) {
         return said("To take something out of a list, write `remove`.", format!("like: remove \"Sam\" from {}", list), tail(format!("remove {} from {}", &a[..a.len() - 1], list)));
     }
     // names.includes("Sam")
@@ -441,15 +532,13 @@ pub fn look(raw: &str, own: &dyn Fn(&str) -> bool, ends: Option<&str>) -> Option
             return said("To look for something in a list or in text, write `has`.", "like: if names has \"Sam\"", tail(format!("{}{} has {}{}", &t[..from], &t[from..p], &t[p + m.len()..z], &t[z + 1..])));
         }
     }
+    // sum(p.price for p in cart)     any(n > 3 for n in nums)     sorted(names, reverse=True)     max(people, key=lambda p: p.age)
+    if let Some(l) = with_more(t) {
+        return said(l.1, l.2, tail(l.0));
+    }
     // [p for p in players if p.alive]     [x * 2 for x in nums]
     if let (Some(a), Some(z)) = (t.find('['), t.rfind(']')) {
-        let marked = change(t.get(a + 1..z).unwrap_or(""), &[(" for ", "\u{1}"), (" in ", "\u{2}"), (" if ", "\u{3}")]);
-        let bits = marked.split_once('\u{1}').and_then(|(e, r)| r.split_once('\u{2}').map(|(v, l)| (e.trim(), v.trim(), l)));
-        if let Some((e, v, l)) = bits.filter(|b| plain_name(b.1) && !b.2.contains(['\u{1}', '\u{2}'])) {
-            let (list, only) = l.split_once('\u{3}').map_or((l.trim(), None), |(l, c)| (l.trim(), Some(c.replace('\u{3}', " if "))));
-            let turn = |s: &str| crate::fix::rename(s, v, "item");
-            let list = only.map_or(list.to_string(), |c| format!("only({}, {})", list, turn(&check(&c))));
-            let new = if e == v { list } else { format!("each({}, {})", list, turn(e)) };
+        if let Some(new) = made_from(t.get(a + 1..z).unwrap_or("")) {
             return said("Lakerek makes a new list from another one with `each` and `only`.", "like: each(nums, item * 2)   or   only(nums, item > 3)", tail(format!("{}{}{}", &t[..a], new, &t[z + 1..])));
         }
     }
@@ -490,8 +579,107 @@ pub fn look(raw: &str, own: &dyn Fn(&str) -> bool, ends: Option<&str>) -> Option
     None
 }
 
+// p.price for p in cart if p.count > 0     into   the list, its check and what's wanted of each one
+fn from_words(inside: &str) -> Option<(String, String)> {
+    let marked = change(inside, &[(" for ", "\u{1}"), (" in ", "\u{2}"), (" if ", "\u{3}")]);
+    let (e, v, l) = marked.split_once('\u{1}').and_then(|(e, r)| r.split_once('\u{2}').map(|(v, l)| (e.trim(), v.trim(), l))).filter(|b| plain_name(b.1) && !b.2.contains(['\u{1}', '\u{2}']))?;
+    let (list, only) = l.split_once('\u{3}').map_or((l.trim(), None), |(l, c)| (l.trim(), Some(c.replace('\u{3}', " if "))));
+    let turn = |s: &str| crate::fix::rename(s, v, "item");
+    let list = only.map_or(list.to_string(), |c| format!("only({}, {})", list, turn(&check(&c))));
+    Some((list, turn(&check(&e.replace(['\u{2}'], " in ").replace('\u{3}', " if ")))))
+}
+fn made_from(inside: &str) -> Option<String> {
+    let (list, e) = from_words(inside)?;
+    Some(if e == "item" { list } else { format!("each({}, {})", list, e) })
+}
+// the new line, what's wrong and what to do
+fn with_more(t: &str) -> Option<(String, String, String)> {
+    let shut = |from: usize| {
+        let (mut d, mut q) = (1, None);
+        t[from..].char_indices().find(|(_, c)| {
+            match q {
+                Some(x) => if *c == x { q = None },
+                None if matches!(c, '"' | '\'') => q = Some(*c),
+                None => d += matches!(c, '(' | '[' | '{') as i32 - matches!(c, ')' | ']' | '}') as i32,
+            }
+            d == 0
+        }).map(|x| x.0 + from)
+    };
+    let key = |a: &str| -> Option<String> {
+        let (v, e) = a.trim().strip_prefix("key")?.trim_start().strip_prefix('=')?.trim_start().strip_prefix("lambda ")?.split_once(':')?;
+        plain_name(v.trim()).then(|| crate::fix::rename(e.trim(), v.trim(), "item"))
+    };
+    let back = |a: &str| a.replace(' ', "").eq_ignore_ascii_case("reverse=true");
+    let order = |list: &str, more: &[String]| -> Option<String> {
+        let down = more.iter().any(|a| back(a));
+        let by = more.iter().find_map(|a| key(a));
+        if more.len() != down as usize + by.is_some() as usize || more.is_empty() {
+            return None;
+        }
+        Some(match by {
+            Some(k) => format!("sort({}, {}{})", list, k, if down { " down" } else { "" }),
+            None => format!("flipped(sorted({}))", list),
+        })
+    };
+    // names.sort(reverse=True)     people.sort(key=lambda p: p.age)     people.sort((a, b) => a.age - b.age)
+    if let Some((list, a)) = t.split_once(".sort(").filter(|(l, a)| plain_name(l) && a.ends_with(')')) {
+        let a = &a[..a.len() - 1];
+        if let Some((v, e)) = a.split_once("=>") {
+            let names: Vec<&str> = v.trim().trim_start_matches('(').trim_end_matches(')').split(',').map(|x| x.trim()).collect();
+            if let ([x, y], Some((l, r))) = (&names[..], e.trim().split_once(" - ")) {
+                let (kx, ky) = (crate::fix::rename(l.trim(), x, "item"), crate::fix::rename(r.trim(), y, "item"));
+                let (bx, by) = (crate::fix::rename(l.trim(), y, "item"), crate::fix::rename(r.trim(), x, "item"));
+                let by = if kx == ky && kx.contains("item") { Some((kx, "")) } else if bx == by && bx.contains("item") { Some((bx, " down")) } else { None };
+                if let Some((k, down)) = by {
+                    let new = if k == "item" { if down.is_empty() { format!("sort {}", list) } else { format!("{} = flipped(sorted({}))", list, list) } } else { format!("sort {} by {}{}", list, k, down) };
+                    return Some((new, "Lakerek sorts a list by saying what to sort it by.".into(), "like: sort people by item.age   or   sort people by item.age down".into()));
+                }
+            }
+        }
+        let more: Vec<String> = parts(a);
+        if let Some(new) = order(list, &more) {
+            return Some((format!("{} = {}", list, new), "Lakerek sorts a list by saying what to sort it by.".into(), "like: sort people by item.age   or   sort people by item.age down".into()));
+        }
+    }
+    for f in ["sorted(", "max(", "min(", "sum(", "any(", "all(", "len(", "length(", "list(", "set(", "average(", "join("] {
+        for (p, _) in t.match_indices(f) {
+            if t[..p].ends_with(|c: char| c.is_alphanumeric() || c == '_') || t[..p].matches('"').count() % 2 == 1 {
+                continue;
+            }
+            let from = p + f.len();
+            let Some(z) = shut(from) else { continue };
+            let inside = &t[from..z];
+            let word = &f[..f.len() - 1];
+            if !inside.trim_start().starts_with(['[', '{']) {
+                if let Some((list, e)) = from_words(inside) {
+                    let new = match word {
+                        "any" | "all" => format!("{}({}, {})", word, list, e),
+                        "list" => made_from(inside).unwrap(),
+                        "len" => format!("length({})", made_from(inside).unwrap()),
+                        _ => format!("{}{})", f, made_from(inside).unwrap()),
+                    };
+                    return Some((format!("{}{}{}", &t[..p], new, &t[z + 1..]), "Lakerek goes through a list with `each` and `only`.".into(), "like: sum(each(cart, item.price))   or   any(nums, item > 3)".into()));
+                }
+            }
+            let all: Vec<String> = parts(inside);
+            if all.len() > 1 && matches!(word, "sorted" | "max" | "min") {
+                let new = if word == "sorted" { order(&all[0], &all[1..]) } else { key(&all[1]).filter(|_| all.len() == 2).map(|k| format!("{}({}, {})", if word == "max" { "biggest" } else { "smallest" }, all[0], k)) };
+                if let Some(new) = new {
+                    return Some((format!("{}{}{}", &t[..p], new, &t[z + 1..]), "Lakerek says what to go by without `key` and `lambda`.".into(), "like: sort(people, item.age)   or   biggest(people, item.age)".into()));
+                }
+            }
+        }
+    }
+    None
+}
+
 fn for_loop(after: &str, tail: &dyn Fn(String) -> String) -> Option<Said> {
     let how = "finish it with  end loop";
+    // for x in range(5): print(x)
+    if let Some(p) = counts::outside(after, ": ").filter(|p| !after.contains(';') && after[..*p].contains(" in ") && !after[*p + 2..].trim().is_empty()) {
+        let s = for_loop(&after[..p], &|s| s)?;
+        return said(s.msg, s.fix, tail(format!("{}, {}", s.line?, after[p + 2..].trim())));
+    }
     let a = after.trim().strip_prefix("each ").unwrap_or(after).trim();
     let a = bare(a);
     // for (let i = 0; i < 10; i++)
@@ -510,7 +698,7 @@ fn for_loop(after: &str, tail: &dyn Fn(String) -> String) -> Option<Said> {
         } else {
             return None;
         };
-        return said("Lakerek counts with `loop i from 1 to 10`.", how, tail(format!("loop {} from {} {} {}{}", n, from.trim(), if down { "down to" } else { "to" }, to, by)));
+        return said("Lakerek counts with `loop 10`.", how, tail(format!("loop {} from {} {} {}{}", n, from.trim(), if down { "down to" } else { "to" }, to, by)));
     }
     let a = a.strip_prefix("const ").or_else(|| a.strip_prefix("let ")).or_else(|| a.strip_prefix("var ")).unwrap_or(a);
     // for i = 1 to 10      for i from 1 to 10
@@ -532,15 +720,15 @@ fn for_loop(after: &str, tail: &dyn Fn(String) -> String) -> Option<Said> {
         let (from, to, by) = match p.as_slice() {
             [z] => ("0".to_string(), one_less(z), String::new()),
             [a, z] => (a.clone(), one_less(z), String::new()),
-            [a, z, s] if s.starts_with('-') => return said("Lakerek counts with `loop i from 1 to 10`.", how, tail(format!("loop {} from {} down to {}{}", n, a, z.parse::<i64>().map_or_else(|_| format!("{} + 1", z), |v| (v + 1).to_string()), if s == "-1" { String::new() } else { format!(" by {}", &s[1..]) }))),
+            [a, z, s] if s.starts_with('-') => return said("Lakerek counts with `loop 10`.", how, tail(format!("loop {} from {} down to {}{}", n, a, z.parse::<i64>().map_or_else(|_| format!("{} + 1", z), |v| (v + 1).to_string()), if s == "-1" { String::new() } else { format!(" by {}", &s[1..]) }))),
             [a, z, s] => (a.clone(), one_less(z), format!(" by {}", s)),
             _ => return None,
         };
-        return said("Lakerek counts with `loop i from 1 to 10`.", format!("both ends are counted. If you only want to do something {} times:  loop {}", p.last().map_or("5", |x| x), p.last().map_or("5", |x| x)), tail(format!("loop {} from {} to {}{}", n, from, to, by)));
+        return said("Lakerek counts with `loop 10`.", how, tail(format!("loop {} from {} to {}{}", n, from, to, by)));
     }
     if let Some((a, z)) = over.split_once("..") {
         let to = match z.strip_prefix('=') { Some(z) => z.trim().to_string(), None => one_less(z) };
-        return said("Lakerek counts with `loop i from 1 to 10`.", how, tail(format!("loop {} from {} to {}", n, a.trim(), to)));
+        return said("Lakerek counts with `loop 10`.", how, tail(format!("loop {} from {} to {}", n, a.trim(), to)));
     }
     said("Lakerek writes `for` as `loop`.", how, tail(format!("loop {} in {}", n, over)))
 }
@@ -627,7 +815,15 @@ pub fn nearly(t: &str, own: &dyn Fn(&str) -> bool, msg: &str, hl: &str) -> Optio
                 let l = t[..p].rsplit(|c: char| !c.is_ascii_digit()).next().unwrap_or("");
                 let r: String = t[p + 1..].chars().take_while(|c| c.is_ascii_digit()).collect();
                 if !l.is_empty() && !r.is_empty() && !t.contains(['(', '[']) {
-                    return if r.len() == 3 && l.len() < 4 { said("Big numbers are written without commas.", "like: 1200", format!("{}{}", &t[..p], &t[p + 1..])) } else { said("The part of a number after the point is written with a dot.", "like: 1.5", format!("{}.{}", &t[..p], &t[p + 1..])) };
+                    return if r.len() == 3 && l.len() < 4 { said("Big numbers are written without commas.", "like: 1200", {
+                        // every comma in it:  1,000,000
+                        let (mut now, mut rest) = (t[..p].to_string(), &t[p..]);
+                        while rest.starts_with(',') && rest.len() > 3 && rest[1..].chars().take_while(|c| c.is_ascii_digit()).count() == 3 {
+                            now.push_str(&rest[1..4]);
+                            rest = &rest[4..];
+                        }
+                        now + rest
+                    }) } else { said("The part of a number after the point is written with a dot.", "like: 1.5", format!("{}.{}", &t[..p], &t[p + 1..])) };
                 }
             }
         }
@@ -644,7 +840,9 @@ pub fn nearly(t: &str, own: &dyn Fn(&str) -> bool, msg: &str, hl: &str) -> Optio
     }
     // 5 x 3
     if !own("x") && low.contains(" x ") && !page_on() {
-        if let Some((p, _)) = t.match_indices(" x ").find(|(p, _)| t[..*p].matches('"').count() % 2 == 0 && t[..*p].ends_with(|c: char| c.is_alphanumeric() || c == ')') && t[p + 3..].starts_with(|c: char| c.is_alphanumeric() || c == '(')) {
+        if let Some((p, _)) = t.match_indices(" x ").find(|(p, _)| t[..*p].matches('"').count() % 2 == 0 && t[..*p].ends_with(|c: char| c.is_alphanumeric() || c == ')') && t[p + 3..].starts_with(|c: char| c.is_alphanumeric() || c == '(')
+            // if x is 5
+            && !["if", "loop", "return", "add", "and", "or", "not", "in", "to"].contains(&t[..*p].rsplit(|c: char| !c.is_alphanumeric()).next().unwrap_or("").to_lowercase().as_str()) && !["is", "in", "and", "or", "to", "has", "not"].contains(&t[p + 3..].split(|c: char| !c.is_alphanumeric()).next().unwrap_or("").to_lowercase().as_str())) {
             return said("Lakerek writes `x` between two numbers as `*`.", "like: 5 * 3", format!("{} * {}", &t[..p], &t[p + 3..]));
         }
     }
@@ -762,11 +960,11 @@ pub fn nearly(t: &str, own: &dyn Fn(&str) -> bool, msg: &str, hl: &str) -> Optio
         }
         // loop i from 1 to 5 step 2
         if low.contains(" to ") && low.contains(" step ") {
-            return said("Lakerek writes `step` as `by`.", "like: loop i from 1 to 9 by 2", t.replace(" step ", " by "));
+            return said("To count, say how many rounds.", "like: loop 5", t.replace(" step ", " by "));
         }
         // loop i in 1..5
         if let Some((n, (a, z))) = after.split_once(" in ").and_then(|(n, r)| Some((n.trim(), r.split_once("..")?))).filter(|x| plain_name(x.0)) {
-            return said("To count between two numbers, write `from` and `to`.", "both ends are counted.", format!("loop {} from {} to {}", n, a.trim(), z.trim_start_matches(['.', '=']).trim()));
+            return said("To count, say how many rounds.", "like: loop 5", format!("loop {} from {} to {}", n, a.trim(), z.trim_start_matches(['.', '=']).trim()));
         }
     }
     // add 5 names     remove "a" names
@@ -829,4 +1027,110 @@ pub fn nearly(t: &str, own: &dyn Fn(&str) -> bool, msg: &str, hl: &str) -> Optio
         }
     }
     None
+}
+
+// the words other languages use for logs, settings and showing things, in one step:  logging.info("hi")   process.env.PORT || "80"   cout << "hi " << name;
+pub fn at_work(l: &str) -> Option<String> {
+    let mut t = l.to_string();
+    // only outside text
+    let outside = |t: &str, p: usize| t[..p].matches('"').count() % 2 == 0;
+    let swap = |t: &mut String, was: &str, now: &str| {
+        while let Some(p) = t.find(was).filter(|p| outside(t, *p) && !t[..*p].ends_with(|c: char| c.is_alphanumeric() || c == '_' || c == '.')) {
+            t.replace_range(p..p + was.len(), now);
+        }
+    };
+    for who in ["logging", "logger", "LOGGER", "log", "console", "LOG", "Log"] {
+        for (how, now) in [("info", "log"), ("debug", "log"), ("warning", "log_warning"), ("warn", "log_warning"), ("error", "log_problem"), ("exception", "log_problem"), ("critical", "log_problem"), ("severe", "log_problem")] {
+            swap(&mut t, &format!("{}.{}(", who, how), &format!("{}(", now));
+        }
+    }
+    swap(&mut t, "System.err.println(", "log_problem(");
+    for was in ["os.getenv(", "os.environ.get(", "System.getenv(", "std::getenv(", "getenv("] {
+        swap(&mut t, was, "setting(");
+    }
+    for (was, close) in [("os.environ[", ']'), ("process.env[", ']')] {
+        while let Some(p) = t.find(was).filter(|p| outside(&t, *p)) {
+            let z = p + t[p..].find(close)?;
+            let name = t[p + was.len()..z].replace('\'', "\"");
+            t.replace_range(p..z + 1, &format!("setting({})", name));
+        }
+    }
+    while let Some(p) = t.find("process.env.").filter(|p| outside(&t, *p)) {
+        let from = p + 12;
+        let z = t[from..].find(|c: char| !c.is_alphanumeric() && c != '_').map_or(t.len(), |k| from + k);
+        t = format!("{}setting(\"{}\"){}", &t[..p], &t[from..z], &t[z..]);
+    }
+    // these give nothing when the setting isn't there, where  setting("PORT")  stops
+    if ["getenv(", "process.env"].iter().any(|w| l.contains(w)) && !t.contains("||") && !t.contains("??") {
+        if let Some(p) = t.find("setting(\"") {
+            if let Some(z) = t[p..].find(')').map(|k| p + k).filter(|z| !t[p..*z].contains(',')) {
+                t.insert_str(z, ", \"\"");
+            }
+        }
+    }
+    // setting("PORT") || "80"
+    if let Some(p) = t.find("setting(\"") {
+        if let Some(z) = t[p..].find("\")").map(|k| p + k + 1) {
+            let after = t[z + 1..].trim_start().to_string();
+            if let Some(more) = after.strip_prefix("||").or(after.strip_prefix("??")) {
+                let more = more.trim().trim_end_matches(';').trim().to_string();
+                let bare = more.trim_matches(['"', '\'']).to_string();
+                if !bare.is_empty() && !bare.contains(['"', '\'', '(', ')']) && (more != bare || more.parse::<f64>().is_ok()) {
+                    t = format!("{}, \"{}\")", &t[..z], bare);
+                }
+            }
+        }
+    }
+    let gap = l.len() - l.trim_start().len();
+    let bare = t.trim().trim_end_matches(';').trim_end().to_string();
+    // cout << "hi " << name << endl
+    for (who, now) in [("std::cout", "print"), ("cout", "print"), ("std::cerr", "log_problem"), ("cerr", "log_problem")] {
+        if let Some(rest) = bare.strip_prefix(who).filter(|r| r.trim_start().starts_with("<<")) {
+            let parts: Vec<&str> = rest.split("<<").map(|p| p.trim()).filter(|p| !p.is_empty() && !["std::endl", "endl", "\"\\n\"", "'\\n'"].contains(p)).collect();
+            if parts.iter().all(|p| p.matches('"').count() % 2 == 0) {
+                let parts: Vec<String> = parts.iter().map(|p| p.strip_suffix("\\n\"").map_or(p.to_string(), |p| format!("{}\"", p))).map(|p| if parts.len() > 1 && !p.starts_with('"') && p.contains(['+', '-', '?', '<', '>']) { format!("({})", p.trim_matches(['(', ')'])) } else { p }).collect();
+                let one = if parts.len() == 1 || parts.first().map_or(false, |p| p.starts_with('"')) { parts.join(" + ") } else { format!("text({}) + {}", parts.first().cloned().unwrap_or_default(), parts[1.min(parts.len())..].join(" + ")).trim_end_matches(" + ").to_string() };
+                t = format!("{}{}({})", &l[..gap], now, one);
+            }
+        }
+    }
+    // printf("%s has %d\n", name, n)     fprintf(stderr, "bad\n")
+    let (call, now) = match bare.strip_prefix("fprintf(stderr,") { Some(r) => (Some(r.trim_start().to_string()), "log_problem"), None => (["printf(", "System.out.printf(", "System.out.format("].iter().find_map(|w| bare.strip_prefix(w)).map(String::from), "print") };
+    if let Some(inner) = call.as_deref().and_then(|c| c.strip_suffix(')')) {
+        let all = parts(inner);
+        if let Some(said) = all.first().map(|s| s.trim()).and_then(|s| s.strip_prefix('"')).and_then(|s| s.strip_suffix('"')) {
+            let mut given = all[1..].iter().map(|a| a.trim().to_string());
+            let mut out = String::new();
+            let mut rest = said.strip_suffix("\\n").or(said.strip_suffix("%n")).unwrap_or(said);
+            let mut good = true;
+            while let Some(p) = rest.find('%') {
+                out.push_str(&rest[..p]);
+                let Some(k) = rest[p + 1..].find(|c: char| c.is_ascii_alphabetic() || c == '%').map(|k| p + 1 + k) else { good = false; break };
+                let how = rest[p + 1..k].to_string();
+                let mut end = k + 1;
+                match &rest[k..k + 1] {
+                    "%" => out.push('%'),
+                    _ => {
+                        while rest[k..end].ends_with(['l', 'z', 'h']) && rest[end..].starts_with(|c: char| c.is_ascii_alphabetic()) { end += 1; }
+                        match given.next() {
+                            Some(a) if a.starts_with('"') => out.push_str(a.trim_matches('"')),
+                            Some(a) if a.contains('"') => { good = false; break }
+                            Some(a) => out.push_str(&match how.strip_prefix('.') {
+                                _ if how.is_empty() => format!("{{{}}}", a),
+                                Some(d) => format!("{{{}:.{}f}}", a, d),
+                                None if how.starts_with('-') => format!("{{{}:<{}}}", a, &how[1..]),
+                                None => format!("{{{}:>{}{}}}", a, how, if how.contains('.') { "f" } else { "" }),
+                            }),
+                            None => { good = false; break }
+                        }
+                    }
+                }
+                rest = &rest[end..];
+            }
+            if good && given.next().is_none() {
+                t = format!("{}{}(\"{}{}\")", &l[..gap], now, out, rest);
+            }
+        }
+    }
+    (t != l).then_some(t)
 }
