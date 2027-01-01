@@ -50,6 +50,8 @@ More pages: [at work](docs-companies.md), [servers](docs-servers.md), [clouds](d
 
 ## New in 3.0
 
+**One line to install.** Paste it, and everything Lakerek needs comes with it, on Windows, Linux or a Mac. [Get it](#get-it)
+
 **Your own names always win.** Call a variable `line`, `start`, `end`, `red` or `list` and it's yours. A `total` that a function makes and gives back
 belongs to that function, so it can't change the `total` of your program by accident. [More](#your-own-names)
 ```lakerek
@@ -124,8 +126,8 @@ Does your program from 2.2 still work? Nearly always. [What changed](CHANGELOG.m
 ## Before that
 
 New in 2.2: [`saved best = 0`](#saved-still-there-next-time) keeps a value for the next time the program runs,
-[games get buttons on a phone](#games-on-a-phone) and work with a controller by themselves, [level maps](#level-maps), pictures and music,
-[tables, little messages](#tables), popups, dates and photos for pages, `lakerek new myshop shop`, [spreadsheets](#spreadsheets) in and out, `first_where` finds a thing in a list,
+[games get buttons on a phone](#game-window) and work with a controller by themselves, [level maps](#level-maps), pictures and music,
+[tables, little messages](#pages), popups, dates and photos for pages, `lakerek new myshop shop`, [spreadsheets](#spreadsheets) in and out, `first_where` finds a thing in a list,
 [JSON turns into your own things](#json-as-your-own-things) in one line, Lakerek asks to [fix your mistakes for you](#lakerek-fix) when
 it finds them, lists over
 many lines, checks in plain words like `if age is at least 18`, `wait 2 seconds`, `return` inside `try`, much faster text, and clearer mistakes. Everything new is in `tests/version_2_2.lak`.
