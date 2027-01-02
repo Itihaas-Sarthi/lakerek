@@ -26,7 +26,9 @@ bash tests/pages.sh | tee -a "$OUT/all.txt"
 bash tests/page_helpers.sh | tee -a "$OUT/all.txt"
 bash tests/ready_looks.sh | tee -a "$OUT/all.txt"
 bash tests/broken.sh 200 | tee -a "$OUT/all.txt"
-LAK="$(case "$LAK" in /*|?:*) echo "$LAK";; *) echo "$PWD/${LAK#./}";; esac)" bash tests/trust.sh | tee -a "$OUT/all.txt"
+# (a Mac's old bash can't read a  case  inside  $( ) )
+case "$LAK" in /*|?:*) FULL=$LAK;; *) FULL="$PWD/${LAK#./}";; esac
+LAK="$FULL" bash tests/trust.sh | tee -a "$OUT/all.txt"
 # the helper for code editors and the debugger need node
 if command -v node > /dev/null; then bash tests/editor/all.sh > "$OUT/e" 2>&1; other $? "help for code editors, and the debugger" "$OUT/e"; fi
 # programs from Python and JavaScript turned into Lakerek, and Lakerek libraries used from C# and Rust
