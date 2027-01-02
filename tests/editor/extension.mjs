@@ -110,6 +110,14 @@ try {
   type(bad, { text: '', range: new Range(0, 0, 1, 0) });
   await wait(100);
 
+  // colours
+  const rules = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../vscode/syntaxes/lakerek.tmLanguage.json'), 'utf8')).patterns;
+  const keyword = rules.filter(r => r.name === 'keyword.control.lakerek').map(r => r.match).join(' ');
+  check('the colours have rules for names, and your own table is not a keyword', rules.some(r => r.name === 'meta.word.name.lakerek') && /\bloop\b/.test(keyword) && !/\|table\b/.test(keyword.replace(/end\)[^)]*\)/, '')));
+
+  const has = (word, kind) => rules.find(r => /^support\.function\./.test(r.name || '') && new RegExp(r.match.replace('(?i)', ''), 'i').test(word + '("x")'))?.name === 'support.function.' + kind + '.lakerek';
+  check('each kind of function has its own colour', has('print', 'show') && has('ask', 'ask') && has('add', 'change') && has('upper', 'pick') && has('save', 'files') && has('circle', 'draw') && p.contributes.configurationDefaults['editor.tokenColorCustomizations'].textMateRules.every(r => [].concat(r.scope).every(s => s.endsWith('.lakerek'))));
+
   // making a new file
   const opened = []; let why;
   vscode.window.showTextDocument = async d => opened.push(d.fsPath);

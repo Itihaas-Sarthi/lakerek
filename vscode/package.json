@@ -4,7 +4,7 @@
   "description": "Lakerek language: colours, live mistake checking in plain English, proofs, suggestions, hover info, go to definition, find every use, rename, auto-format, a Run button, and a debugger with breakpoints.",
   "publisher": "lakerek",
   "license": "Apache-2.0 WITH LLVM-exception",
-  "version": "4.2.1",
+  "version": "4.2.3",
   "engines": {
     "vscode": "^1.60.0"
   },
@@ -202,6 +202,132 @@
           }
         ]
       }
-    ]
+    ],
+    "configurationDefaults": {
+      "editor.tokenColorCustomizations": {
+        "textMateRules": [
+          {
+            "scope": "support.function.show.lakerek",
+            "settings": {
+              "foreground": "#DCDCAA"
+            }
+          },
+          {
+            "scope": "support.function.ask.lakerek",
+            "settings": {
+              "foreground": "#4FC1FF"
+            }
+          },
+          {
+            "scope": "support.function.change.lakerek",
+            "settings": {
+              "foreground": "#E9B35F"
+            }
+          },
+          {
+            "scope": "support.function.make.lakerek",
+            "settings": {
+              "foreground": "#569CD6"
+            }
+          },
+          {
+            "scope": "support.function.pick.lakerek",
+            "settings": {
+              "foreground": "#A5B0FF"
+            }
+          },
+          {
+            "scope": "support.function.files.lakerek",
+            "settings": {
+              "foreground": "#F28B82"
+            }
+          },
+          {
+            "scope": "support.function.draw.lakerek",
+            "settings": {
+              "foreground": "#F5A3C7"
+            }
+          },
+          {
+            "scope": [
+              "entity.name.function.lakerek",
+              "entity.name.function.call.lakerek",
+              "entity.name.function.thing.lakerek"
+            ],
+            "settings": {
+              "foreground": "#C3E88D"
+            }
+          },
+          {
+            "scope": "support.type.key.lakerek",
+            "settings": {
+              "foreground": "#4EC9B0"
+            }
+          }
+        ],
+        "[*Light*]": {
+          "textMateRules": [
+            {
+              "scope": "support.function.show.lakerek",
+              "settings": {
+                "foreground": "#795E26"
+              }
+            },
+            {
+              "scope": "support.function.ask.lakerek",
+              "settings": {
+                "foreground": "#0070C1"
+              }
+            },
+            {
+              "scope": "support.function.change.lakerek",
+              "settings": {
+                "foreground": "#A65E00"
+              }
+            },
+            {
+              "scope": "support.function.make.lakerek",
+              "settings": {
+                "foreground": "#0000FF"
+              }
+            },
+            {
+              "scope": "support.function.pick.lakerek",
+              "settings": {
+                "foreground": "#4B57C4"
+              }
+            },
+            {
+              "scope": "support.function.files.lakerek",
+              "settings": {
+                "foreground": "#B3261E"
+              }
+            },
+            {
+              "scope": "support.function.draw.lakerek",
+              "settings": {
+                "foreground": "#B0307A"
+              }
+            },
+            {
+              "scope": [
+                "entity.name.function.lakerek",
+                "entity.name.function.call.lakerek",
+                "entity.name.function.thing.lakerek"
+              ],
+              "settings": {
+                "foreground": "#3F7D20"
+              }
+            },
+            {
+              "scope": "support.type.key.lakerek",
+              "settings": {
+                "foreground": "#267F99"
+              }
+            }
+          ]
+        }
+      }
+    }
   }
 }

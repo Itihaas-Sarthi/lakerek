@@ -7,6 +7,7 @@ The newest version is at the top. What's promised between versions is in [VERSIO
 - `dictionary(pizza = 200, burger = 150)` works. A name with a space needs quotes: `dictionary("ice cream" = 90)`. The way with commas, `dictionary("pizza", 200)`, still works too.
 - `menu = (pizza = 200, burger = 150)` now says that names with values go in a `dictionary`, and `lakerek fix` puts it right. Before, it said a `)` was missing.
 - `add 50 to bill` and `take 20 from bill` work on numbers, and `add "!" to greeting` on text. Before, `add` was only for lists.
+- Better colours in code editors: each kind of function has its own (showing, asking, changing, making, working out, files, drawing), and so do the names in a dictionary. Your own names stay plain.
 - In code editors, a mistake shows after the end of the line, never inside your code, and only 5 seconds after you left that line. And there is a **New Lakerek file** choice under File > New File.
 
 ## 4.2

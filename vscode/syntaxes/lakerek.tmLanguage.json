@@ -3,61 +3,277 @@
   "name": "Lakerek",
   "patterns": [
     {
-      "name": "constant.other.color.lakerek",
-      "match": "(?i)(?<=\\s)(red|green|blue|yellow|orange|purple|pink|white|black|gray|grey|cyan|brown|darkgreen|darkgray|darkgrey|sky|sand)\\s*$"
+      "include": "#notes"
     },
     {
-      "name": "comment.line.number-sign.lakerek",
-      "match": "#.*$"
+      "include": "#texts"
     },
     {
-      "name": "string.quoted.double.lakerek",
-      "begin": "\"",
-      "end": "\"|$"
+      "name": "meta.word.paint.lakerek",
+      "match": "(?i)(?<=[\\w)\\],]\\s)(red|green|blue|yellow|orange|purple|pink|white|black|gray|grey|cyan|brown|darkgreen|darkgray|darkgrey|sky|sand)\\s*(?=#|$)"
     },
     {
-      "name": "string.quoted.single.lakerek",
-      "begin": "'",
-      "end": "'|$"
-    },
-    {
-      "name": "constant.numeric.lakerek",
-      "match": "\\b(0[xX][0-9a-fA-F_]+|0[bB][01_]+|\\d[\\d_]*(\\.\\d+)?([eE][+-]?\\d+)?)\\b"
-    },
-    {
-      "name": "keyword.control.lakerek",
-      "match": "(?i)\\b(if|else|end|loop|loopend|return|import|as|add|remove|to|from|down|by|times|check|is|otherwise|try|fails|fixed|pause|start|test|expect|needs|interface|private|gives|exact decimals|all or nothing|promise|always|prove|shrinks|when|refuse|page|title|row|column|card|look|movement|typeface|button|checkbox|slider|choose|picture|link|gap|chart|table|progress|tabs|popup|textbox|fold|stars|rate|slides|countdown|video|pie_chart|line_chart|tracker|before_after|qr_code|photo|date|grid|model|theme|app|limit|give_cookie|while|until|in|skip|swap|then|every|unless|give|choices|remember|must|live|saved|leave)\\b"
-    },
-    {
-      "match": "(?i)\\b(function|thing)\\s+([A-Za-z_]\\w*)",
+      "match": "(?i)^\\s*(?:(private)\\s+)?(function)\\s+([A-Za-z_]\\w*(?:\\.[A-Za-z_]\\w*)?)([^#\\\"]*)",
       "captures": {
         "1": {
-          "name": "storage.type.function.lakerek"
+          "name": "keyword.control.make.lakerek"
         },
         "2": {
+          "name": "keyword.control.make.lakerek"
+        },
+        "3": {
           "name": "entity.name.function.lakerek"
+        },
+        "4": {
+          "patterns": [
+            {
+              "name": "meta.word.small.lakerek",
+              "match": "(?i)\\b(as|gives|or|of|and|has)\\b"
+            },
+            {
+              "name": "meta.word.kind.lakerek",
+              "match": "(?i)\\b(numbers?|texts?|lists?|dictionary|yesno)\\b"
+            },
+            {
+              "include": "#values"
+            },
+            {
+              "name": "meta.word.name.lakerek",
+              "match": "\\b[A-Za-z_]\\w*\\b"
+            },
+            {
+              "name": "meta.word.sign.lakerek",
+              "match": "="
+            }
+          ]
         }
       }
     },
     {
-      "name": "keyword.operator.word.lakerek",
-      "match": "(?i)\\b(and|or|not|has)\\b"
+      "match": "(?i)^\\s*(thing|interface)\\s+([A-Za-z_]\\w*)([^#\\\"]*)",
+      "captures": {
+        "1": {
+          "name": "keyword.control.make.lakerek"
+        },
+        "2": {
+          "name": "entity.name.function.thing.lakerek"
+        },
+        "3": {
+          "patterns": [
+            {
+              "name": "meta.word.kind.lakerek",
+              "match": "(?i)(?<=\\bas\\s)(number|text|list|dictionary|yesno)\\b"
+            },
+            {
+              "name": "meta.word.small.lakerek",
+              "match": "(?i)\\b(has|as|or|of|like)\\b"
+            },
+            {
+              "include": "#values"
+            },
+            {
+              "name": "meta.word.part.lakerek",
+              "match": "\\b[A-Za-z_]\\w*\\b"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "keyword.control.lakerek",
+      "match": "(?i)(?<![\\w.])(end)\\s+(if|loop|function|check|try|test|page|row|column|card|button|grid|tag|on|popup|fold|hero|section|menu|footer|when|every|look|movement|typeface|thing|interface|before|after|listen|needs)(?!\\w)"
+    },
+    {
+      "name": "keyword.control.lakerek",
+      "match": "(?i)(?<![\\w.])(if it fails|all or nothing|exact decimals|strict rules)(?!\\w)"
+    },
+    {
+      "begin": "(?i)^\\s*(page|title|tagline|row|column|card|look|movement|typeface|button|checkbox|slider|choose|picture|link|gap|chart|table|progress|tabs|popup|textbox|fold|stars|rate|slides|countdown|video|pie_chart|line_chart|tracker|before_after|qr_code|photo|grid|model|theme|app|hero|section|menu|footer|field|tag|head|robot_check)(?=\\s+[\\w\\\"']|\\s*$)(?!\\s+(is|has|in|and|or)\\b)",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.page.lakerek"
+        }
+      },
+      "end": "$",
+      "patterns": [
+        {
+          "name": "meta.word.look.lakerek",
+          "match": "(?i)(?<=[\\w\\\"]\\s)(huge|soft|main|badge|glass|outline|round|plain|shadow|glow|dots|lines|wide|lift|grow|shine|tilt|appear|from_left|from_right|zoom_in|float|pulse|spin|sway|big|small|bold|center|letters)(?=\\s|$)"
+        },
+        {
+          "name": "meta.word.small.lakerek",
+          "match": "(?i)\\b(goes to|when hovered)\\b"
+        },
+        {
+          "include": "$self"
+        }
+      ]
+    },
+    {
+      "begin": "(?i)(?<![\\w.])(dictionary)\\s*(\\()",
+      "beginCaptures": {
+        "1": {
+          "name": "support.function.make.lakerek"
+        }
+      },
+      "end": "\\)",
+      "patterns": [
+        {
+          "match": "(?:\\G|(?<=,)|^)\\s*([A-Za-z_]\\w*)(?=\\s*=(?!=))",
+          "captures": {
+            "1": {
+              "name": "support.type.key.lakerek"
+            }
+          }
+        },
+        {
+          "include": "$self"
+        }
+      ]
+    },
+    {
+      "begin": "\\(",
+      "end": "\\)",
+      "patterns": [
+        {
+          "include": "$self"
+        }
+      ]
+    },
+    {
+      "name": "keyword.control.lakerek",
+      "match": "(?<![\\w.])(?i:if|else|loop|loopend|return|import|check|otherwise|try|when|while|until|unless|then|every|skip|start|pause|refuse|expect|test|promise|prove|always|shrinks|swap|leave|give|limit|needs|allow|end|must)(?!\\w)(?!\\s*=(?!=))"
+    },
+    {
+      "name": "keyword.control.make.lakerek",
+      "match": "(?<![\\w.])(?i:fixed|live|saved|private)(?!\\w)(?!\\s*=(?!=))"
     },
     {
       "name": "constant.language.lakerek",
-      "match": "(?i)\\b(true|false|yes|no|nothing)\\b"
+      "match": "(?<![\\w.])(?i:true|false|yes|no|nothing|newline)(?!\\w)(?!\\s*=(?!=))"
     },
     {
-      "name": "support.function.lakerek",
-      "match": "(?i)\\b(triangle|camera_follow|camera_off|image|image_turned|image_frame|music|play_file|game_button|every_seconds|shake|float_text|draw_map|map_at|map_hit|map_places|map_change|share_it|print_page|print|ask|input|int\\.input|number|text|random|round|sqrt|abs|length|wait|list|pick|save|load|clear|beep|sound|red|green|blue|yellow|purple|cyan|window|color|circle|box|line|write|show|key|pressed|rightclick|floor|sin|cos|now|append|readlines|split|replace|safe|isnumber|camera|cube|listen|visitor|method|posted|reply|reply_file|notfound|mousex|mousey|click|dictionary|keys|part|sort|reverse|join|min|max|power|ceiling|upper|lower|trim|find|seconds|sum|average|biggest|smallest|unique|shuffle|starts|ends|ball|block|cone|tube|spin|light|fog|json|dig|dig_all|fetch|send|env|args|files|quit|sorted|flipped|exists|command|serve|share|header|html|visit|every|some|whole|clamp|mix|angle|clock|fill|roundbox|today|timenow|say|secret|hash|newline|bigscreen|screenwide|screentall|sharpness|wipe|see_through|letter_size|letters_from|textwide|sprite|stamp|tapped|typed|wheel|grab_mouse|free_mouse|grabbed|movedx|movedy|make_sound|play|gpu_\\w+|before|after|inside|repeat|pad|fit|middle|capital|titlecase|words|backwards|wrap|plural|commas|rupees|dollars|pounds|euros|percent|sign|iseven|isodd|isprime|factorial|between|distance|touching|approach|smooth|chance|dice|coin|binary|hex|frombinary|fromhex|yesno|menu|weekday|days_between|add_days|nicedate|only|each|take|insert|copy|tan|code|letter|people)\\b"
+      "name": "meta.word.small.lakerek",
+      "match": "(?<![\\w.])(?i:is not|isn't|is|does not|doesn't|has|in|of|to|from|down|by|up to|and|or|not|as|at least|at most|more than|less than|over|under|between|contains?|starts with|ends with|with|where|even|odd|empty|split|joined|replaced|sorted|each|times|goes)(?!\\w)(?!\\s*=(?!=))"
     },
     {
-      "name": "variable.language.lakerek",
-      "match": "(?i)\\b(count|item|problem|me)\\b"
+      "name": "meta.word.own.lakerek",
+      "match": "(?i)(?<![\\w.])(count|item|problem|me)(?!\\w)(?!\\s*\\()"
     },
     {
-      "name": "keyword.operator.lakerek",
-      "match": "<=|>=|!=|==|[<>=+\\-*/%]"
+      "name": "support.function.pick.lakerek",
+      "match": "(?i)(?<![\\w.])(words?|letters?|lines?|sum|average|biggest|smallest|first|last|length|count)(?=(\\s+\\w+){0,2}\\s+of\\b)"
+    },
+    {
+      "name": "support.function.show.lakerek",
+      "match": "(?i)(?<![\\w.])(print|say|show|write|alert|popup_text|print_page|clear)(?=\\(|\\s+[\\w\\\"'\\[({-])(?!\\s+(is|has|in|and|or|of|to|from|by|over|under)\\b)"
+    },
+    {
+      "name": "support.function.ask.lakerek",
+      "match": "(?i)(?<![\\w.])(ask|input|int\\.input|ask_yes|key|pressed|click|typed|tapped|listen)(?=\\(|\\s+[\\w\\\"'\\[({-])(?!\\s+(is|has|in|and|or|of|to|from|by|over|under)\\b)"
+    },
+    {
+      "name": "support.function.change.lakerek",
+      "match": "(?i)(?<![\\w.])(add|remove|take|sort|swap|insert|append|shuffle|reverse|forget|set|dig|dig_all|copy)(?=\\(|\\s+[\\w\\\"'\\[({-])(?!\\s+(is|has|in|and|or|of|to|from|by|over|under)\\b)"
+    },
+    {
+      "name": "support.function.make.lakerek",
+      "match": "(?i)(?<![\\w.])(dictionary|list|number|text|grid|sprite)(?=\\(|\\s+[\\w\\\"'\\[({-])(?!\\s+(is|has|in|and|or|of|to|from|by|over|under)\\b)"
+    },
+    {
+      "name": "support.function.pick.lakerek",
+      "match": "(?i)(?<![\\w.])(words?|letters?|lines|sum|average|biggest|smallest|first|last|length|min|max|round|floor|ceiling|abs|sqrt|power|random|pick|dice|coin|chance|upper|lower|capital|trim|split|join|replace|part|find|keys|sorted|unique|starts|ends|repeat|today|now|timenow|seconds|days_between|add_days|nicedate|rupees|dollars|commas|percent|hash|secret|range|every|some|any|all|only|each|json|isnumber)(?=\\(|\\s+[\\w\\\"'\\[({-])(?!\\s+(is|has|in|and|or|of|to|from|by|over|under)\\b)"
+    },
+    {
+      "name": "support.function.files.lakerek",
+      "match": "(?i)(?<![\\w.])(save|load|readlines|exists|files|remember|fetch|send|send_email|request|open_database|db_save|db_read|share|share_it|visit|serve|reply|reply_file|posted|give_cookie|command|env|args|quit|wait|run)(?=\\(|\\s+[\\w\\\"'\\[({-])(?!\\s+(is|has|in|and|or|of|to|from|by|over|under)\\b)"
+    },
+    {
+      "name": "support.function.draw.lakerek",
+      "match": "(?i)(?<![\\w.])(window|color|draw|circle|box|line|triangle|image|image_turned|block|ball|cone|tube|light|fog|camera|camera_follow|float_text|shake|music|play|play_file|beep|sound|make_sound|stamp|wipe|draw_map|roundbox|clock)(?=\\(|\\s+[\\w\\\"'\\[({-])(?!\\s+(is|has|in|and|or|of|to|from|by|over|under)\\b)"
+    },
+    {
+      "name": "entity.name.function.call.lakerek",
+      "match": "(?<!\\w)[A-Za-z_]\\w*(?=\\()"
+    },
+    {
+      "include": "#values"
+    },
+    {
+      "name": "meta.word.part.lakerek",
+      "match": "(?<=[\\w)\\]]\\.)[A-Za-z_]\\w*"
+    },
+    {
+      "name": "meta.word.sign.lakerek",
+      "match": "<=|>=|!=|==|\\+=|-=|\\*=|/=|[<>=+\\-*/%]"
+    },
+    {
+      "name": "meta.word.name.lakerek",
+      "match": "(?<!\\w)[A-Za-z_]\\w*"
     }
-  ]
+  ],
+  "repository": {
+    "notes": {
+      "name": "comment.line.number-sign.lakerek",
+      "match": "#.*$"
+    },
+    "values": {
+      "patterns": [
+        {
+          "include": "#texts"
+        },
+        {
+          "name": "constant.numeric.lakerek",
+          "match": "(?<!\\w)(0[xX][0-9a-fA-F_]+|0[bB][01_]+|\\d[\\d_]*(\\.\\d+)?([eE][+-]?\\d+)?)(?!\\w)"
+        }
+      ]
+    },
+    "braces": {
+      "begin": "\\{(?=[A-Za-z_(])(?=[^{}\\n]*\\})",
+      "end": "\\}",
+      "patterns": [
+        {
+          "name": "string.quoted.double.lakerek",
+          "match": "\"[^\"{}]*\""
+        },
+        {
+          "include": "$self"
+        }
+      ],
+      "name": "meta.template.expression.lakerek"
+    },
+    "texts": {
+      "patterns": [
+        {
+          "name": "string.quoted.triple.lakerek",
+          "begin": "\"\"\"",
+          "end": "\"\"\"",
+          "patterns": [
+            {
+              "include": "#braces"
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.double.lakerek",
+          "begin": "\"",
+          "end": "\"|$",
+          "patterns": [
+            {
+              "name": "constant.character.escape.lakerek",
+              "match": "\\\\."
+            },
+            {
+              "include": "#braces"
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.single.lakerek",
+          "begin": "(?<!\\w)'",
+          "end": "'|$"
+        }
+      ]
+    }
+  }
 }

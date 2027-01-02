@@ -48,6 +48,29 @@ More pages: [at work](docs-companies.md), [servers](docs-servers.md), [clouds](d
 [tests and safety](docs-tests-and-safety.md), [moving to Lakerek](docs-moving-to-lakerek.md), [editors](docs-editors.md),
 [every easy word](WORDS.md), [what changed](CHANGELOG.md), [what stays the same](VERSIONS.md) and [reporting a safety problem](SECURITY.md).
 
+## New in 4.2
+
+**Ready-made looks.** Put words like `lift`, `glow` and `appear` at the end of a line, and a page looks good without any CSS. [All of them](#ready-looks)
+```lakerek
+page "Shop"
+  title "Cubicraft" glow
+  button "See the shop" goes to "/shop.html" lift
+end page
+```
+
+**Names with values.** Write a menu or a price list the way you'd say it, and add numbers to a total in words.
+```lakerek
+menu = dictionary(pizza = 200, burger = 150)
+bill = 0
+loop food in words of "pizza burger"
+  if food is in menu, add menu food to bill
+end loop
+print "Your bill is {bill}"          # Your bill is 350
+```
+
+**Calmer editors.** A mistake shows after the end of the line, 5 seconds after you left it, so it's never in your way while you type. Each kind of
+function has its own colour, and File > New File has a **New Lakerek file** choice. [Editor help](#editor-help-vs-code)
+
 ## New in 4.0
 
 **Counting starts at 0**, like in Python, JavaScript, Rust and nearly every other language. The first thing in a list is `names[0]`, and `count` goes
@@ -268,7 +291,7 @@ It also knows a lot of Python and JavaScript, so a small program from another la
 | `elif x == 5:` &nbsp; `} else if (x === 5 && !done) {` | `else if x = 5` &nbsp; `else if x = 5 and not done` |
 | `names.append("Jo")` &nbsp; `names.includes("Jo")` | `add "Jo" to names` &nbsp; `names has "Jo"` |
 | `size = x > 3 ? "big" : "small"` | `size = if x > 3 then "big" else "small"` |
-| `ages = {"Sam": 16}` | `ages = dictionary("Sam", 16)` |
+| `ages = {"Sam": 16}` | `ages = dictionary(Sam = 16)` |
 | `big = [n * 2 for n in nums if n > 3]` | `big = each(only(nums, item > 3), item * 2)` |
 | `class Dog:` with `def __init__(self, name):` | `thing Dog has name`, and its functions |
 | `break` &nbsp; `continue` &nbsp; `except:` | `loopend` &nbsp; `skip` &nbsp; `if it fails` |
@@ -528,7 +551,7 @@ end loop
 
 board = grid(3, 3, "")             # 3 across, 3 down, all empty
 board[1][2] = "X"                  # the second row, the third place
-ages = dictionary("Sam", [4, 5])   # lists inside a dictionary
+ages = dictionary(Sam = [4, 5])     # lists inside a dictionary
 ```
 Words that look at a whole list. After the comma, `item` is each thing in turn:
 ```
@@ -1465,7 +1488,9 @@ Install `vscode/lakerek.vsix`. Then as you type you get:
 - Format Document (Shift+Alt+F) tidies the file: indenting, spaces after commas and around
   `=`. It never changes what the program does. Turn on "Format On Save" in Settings to do it
   every time you save. The same tidying is `lakerek format file.lak`.
-- mistakes in red, with one-click fixes, as before
+- mistakes in red, with one-click fixes. They show after the end of the line, 5 seconds after you left it, or when you save
+- a colour for each kind of function: showing, asking, changing, making, working out, files and drawing. Your own names stay plain
+- **New Lakerek file** under File > New File
 - what goes into a function while you write it, and Shift+F12 shows every place a name is used
 - F5 runs the program and stops at your breakpoints. No setup needed
 
