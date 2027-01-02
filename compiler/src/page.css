@@ -147,6 +147,113 @@ body.lak-page[data-theme=dark]{--bg:#171513;--card:#221f1c;--ink:#f3eee8;--soft:
 #page .ui-tabs button[aria-current]{box-shadow:inset 0 3px var(--go)}
 }
 
+/* ready-made parts: menu, hero, section, footer */
+#page:has(>.ui-hero,>.ui-section,>.ui-menu,>.ui-footer){--edge:max(20px,(100% - 1120px)/2);width:100%;margin:0;gap:0;overflow-x:clip}
+#page:has(>.ui-hero,>.ui-section,>.ui-menu,>.ui-footer)>:not(.ui-hero,.ui-section,.ui-menu,.ui-footer,.ui-popup,.ui-tabs){width:min(1120px,100% - 40px);box-sizing:border-box;margin:12px auto}
+#page .ui-hero{box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:22px;min-height:min(74vh,720px);padding:72px var(--edge);position:relative}
+#page .ui-hero h1{font-size:clamp(38px,7.2vw,82px);line-height:1.04;letter-spacing:-.03em;max-width:15ch}
+#page .ui-hero>.ui-text:not(.is-badge,.is-small,.is-big,.is-huge){font-size:clamp(17px,1.9vw,21px);max-width:56ch}
+#page .ui-hero.is-center{align-items:center;text-align:center}
+#page .ui-hero.is-center .ui-row{justify-content:center}
+#page .ui-hero.is-center button{align-self:center}
+#page .ui-section{box-sizing:border-box;padding:clamp(44px,7vw,84px) var(--edge)}
+#page .ui-section>h2{margin:0 0 28px;font-size:clamp(27px,3.6vw,42px);line-height:1.12;letter-spacing:-.02em;text-wrap:balance}
+#page .ui-section>div{display:flex;flex-direction:column;gap:16px}
+#page .ui-section.is-center>h2{text-align:center}
+#page .ui-section.is-center>div{align-items:center;text-align:center}
+#page :is(.ui-hero,.ui-section).is-center{align-self:stretch}
+#page .ui-section .ui-section{padding:24px 0}
+#page .ui-footer{box-sizing:border-box;padding:36px var(--edge);border-top:1px solid var(--line);color:var(--soft);display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
+#page .ui-footer a{color:inherit}
+#page .ui-menu{box-sizing:border-box;position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:8px 24px;min-height:64px;padding:8px var(--edge);background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+#page .ui-menu>.ui-name{color:var(--ink);font-weight:750;font-size:1.15em;letter-spacing:-.02em;text-decoration:none;margin-right:auto}
+#page .ui-menu>div{display:flex;align-items:center;gap:6px 22px}
+#page .ui-menu>div a:not(.is-button){color:var(--soft);text-decoration:none;padding:10px 0;transition:color .2s}
+#page .ui-menu>div a:not(.is-button):hover{color:var(--ink)}
+#page .ui-menu>.ui-open{display:none;width:44px;padding:0;background:none;color:var(--ink);flex-direction:column;align-items:center;justify-content:center;gap:7px}
+#page .ui-open i{width:22px;height:2px;background:currentColor;border-radius:2px;transition:transform .25s}
+#page [data-open]>.ui-open i:first-child{transform:translateY(4.5px) rotate(45deg)}
+#page [data-open]>.ui-open i:last-child{transform:translateY(-4.5px) rotate(-45deg)}
+#page .ui-grid[style*="--across"]{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(210px,100%/var(--across) - 16px)),1fr));gap:16px}
+#page .ui-grid[style*="--across"]>.ui-card{padding:20px}
+#page .ui-card h1{font-size:1.35em;letter-spacing:-.01em}
+/* ready-made looks */
+#page a.is-button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;padding:8px 20px;border-radius:10px;background:var(--go);color:var(--go-ink);font-weight:600;text-decoration:none;align-self:flex-start}
+#page .is-center>a.is-button,#page .ui-section.is-center>div>:is(a.is-button,button){align-self:center}
+#page a.is-button:hover{filter:brightness(1.08)}
+#page .is-big:is(button,a){font-size:1.15em;min-height:54px;padding:12px 28px}
+#page .is-huge{font-size:clamp(34px,6vw,68px);line-height:1.06;letter-spacing:-.03em}
+#page .is-soft{color:var(--soft)}
+#page .is-main{color:var(--go)}
+#page .ui-section{scroll-margin-top:60px}
+@media (prefers-reduced-motion:no-preference){html:has(>.lak-page){scroll-behavior:smooth}}
+#page .is-badge{align-self:flex-start;padding:5px 13px;border-radius:99px;font-size:.85em;font-weight:600;background:color-mix(in srgb,var(--tone,var(--go)) 16%,transparent);color:color-mix(in srgb,var(--tone,var(--go)) 72%,var(--ink))!important}
+#page .is-center>.is-badge{align-self:center}
+#page .is-wide{width:100%;align-self:stretch;box-sizing:border-box}
+#page .is-round{border-radius:26px}
+#page :is(button,a,img).is-round{border-radius:99px}
+#page .is-plain{background:none;border-color:transparent;box-shadow:none}
+#page .ui-card.is-plain,#page .ui-grid>.ui-card.is-plain{padding-inline:0}
+#page .is-outline,#page a.is-button.is-outline{background:none;border:1.5px solid var(--tone,var(--line));color:var(--ink)}
+#page .is-glass{background:color-mix(in srgb,var(--card) 55%,transparent);backdrop-filter:blur(18px) saturate(1.3);border:1px solid color-mix(in srgb,var(--ink) 14%,transparent)}
+#page .is-shadow{box-shadow:0 2px 6px #0000001a,0 18px 40px -14px #00000052}
+#page :is(.ui-text,.ui-title).is-shadow{box-shadow:none;text-shadow:0 .08em .3em #00000059}
+#page .is-glow{box-shadow:0 0 0 1px color-mix(in srgb,var(--tone,var(--go)) 34%,transparent),0 10px 34px -10px color-mix(in srgb,var(--tone,var(--go)) 42%,transparent)}
+#page .is-glow:hover{box-shadow:0 0 0 1px color-mix(in srgb,var(--tone,var(--go)) 75%,transparent),0 16px 52px -8px color-mix(in srgb,var(--tone,var(--go)) 62%,transparent)}
+#page :is(.ui-text,.ui-title).is-glow,#page :is(.ui-text,.ui-title).is-glow:hover{box-shadow:none;text-shadow:0 0 .7em color-mix(in srgb,var(--tone,var(--go)) 60%,transparent)}
+#page .is-dots{background-image:radial-gradient(color-mix(in srgb,var(--tone,var(--ink)) 20%,transparent) 1.2px,transparent 1.6px);background-size:26px 26px}
+#page .is-lines{background-image:linear-gradient(color-mix(in srgb,var(--tone,var(--ink)) 8%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--tone,var(--ink)) 8%,transparent) 1px,transparent 1px);background-size:52px 52px}
+#page :is(.is-lift,.is-grow,.is-tilt,.is-glow,.ui-menu a){transition:translate .28s cubic-bezier(.22,1,.36,1),scale .28s cubic-bezier(.22,1,.36,1),rotate .28s cubic-bezier(.22,1,.36,1),box-shadow .28s,border-color .28s,color .2s}
+@media (hover:hover){
+#page .is-lift:hover{translate:0 -6px}
+#page .is-grow:hover{scale:1.045}
+#page .is-tilt:hover{rotate:-1.6deg;scale:1.015}
+#page .is-shine:hover::after{translate:130% 0;transition:translate .7s}
+}
+#page .is-shine{position:relative;overflow:hidden}
+#page .is-shine::after{content:"";position:absolute;inset:0;translate:-130% 0;pointer-events:none;background:linear-gradient(105deg,transparent 35%,color-mix(in srgb,#fff 26%,transparent) 50%,transparent 65%)}
+/* ready-made movements. They never hide anything by themselves: a page without its script still shows it all */
+#page .is-letters .w{display:inline-block;white-space:nowrap}
+#page .is-letters .l{display:inline-block}
+@media (prefers-reduced-motion:no-preference){
+#page :is(.is-appear,.is-from_left,.is-from_right,.is-zoom_in,.is-blur_in,.is-float,.is-pulse,.is-spin,.is-sway){--come:none;--stay:none;animation:var(--come),var(--stay)}
+#page .is-appear{--come:ui-appear .75s cubic-bezier(.22,1,.36,1) var(--late,0s) backwards}
+#page .is-from_left{--come:ui-from-left .8s cubic-bezier(.22,1,.36,1) var(--late,0s) backwards}
+#page .is-from_right{--come:ui-from-right .8s cubic-bezier(.22,1,.36,1) var(--late,0s) backwards}
+#page .is-zoom_in{--come:ui-zoom-in .7s cubic-bezier(.22,1,.36,1) var(--late,0s) backwards}
+#page .is-blur_in{--come:ui-blur-in .9s ease-out var(--late,0s) backwards}
+#page .is-float{--stay:ui-float 5s ease-in-out infinite}
+#page .is-pulse{--stay:ui-pulse 2.2s ease-in-out infinite}
+#page .is-spin{--stay:ui-spin 9s linear infinite}
+#page .is-sway{--stay:ui-sway 4s ease-in-out infinite}
+#page .is-letters .l{animation:ui-letter .6s cubic-bezier(.22,1,.36,1) calc(var(--i)*26ms) backwards}
+#page [data-wait]{animation:none;opacity:0}
+#page [data-wait] .l{animation:none}
+#page :is(.ui-grid,.ui-row)>:nth-child(2){--late:.08s}
+#page :is(.ui-grid,.ui-row)>:nth-child(3){--late:.16s}
+#page :is(.ui-grid,.ui-row)>:nth-child(4){--late:.24s}
+#page :is(.ui-grid,.ui-row)>:nth-child(n+5){--late:.3s}
+}
+@media print{#page [data-wait]{opacity:1}}
+@keyframes ui-appear{from{opacity:0;translate:0 28px}}
+@keyframes ui-from-left{from{opacity:0;translate:-60px 0}}
+@keyframes ui-from-right{from{opacity:0;translate:60px 0}}
+@keyframes ui-zoom-in{from{opacity:0;scale:.86}}
+@keyframes ui-blur-in{from{opacity:0;filter:blur(14px)}}
+@keyframes ui-letter{from{opacity:0;transform:translateY(.55em) rotate(5deg)}}
+@keyframes ui-float{50%{transform:translateY(-12px)}}
+@keyframes ui-pulse{50%{transform:scale(1.045)}}
+@keyframes ui-sway{0%,100%{transform:rotate(-2.2deg)}50%{transform:rotate(2.2deg)}}
+@media (max-width:640px){
+#page .ui-hero{min-height:auto;padding-block:56px}
+#page .ui-grid[style*="--across"]{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+#page .ui-menu>.ui-open{display:flex}
+#page .ui-menu>div{display:none;position:absolute;inset:100% 0 auto;flex-direction:column;align-items:stretch;gap:0;padding:8px 20px 20px;background:var(--bg);border-bottom:1px solid var(--line)}
+#page .ui-menu[data-open]>div{display:flex}
+#page .ui-menu>div a:not(.is-button){padding:13px 0;font-size:1.1em}
+#page .ui-menu>div a.is-button{align-self:stretch;margin-top:8px}
+}
+
 body.lak-big{overflow:hidden;background:#000}
 .lak-big canvas{position:fixed;inset:0;width:100vw;height:100vh;margin:0;max-width:none}
 .lak-big #out{position:fixed;left:16px;bottom:16px;margin:0;max-height:60vh;overflow:auto;background:#000c;padding:12px 16px;border-radius:10px;z-index:5}

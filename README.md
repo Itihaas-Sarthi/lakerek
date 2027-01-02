@@ -875,7 +875,7 @@ There's nothing to update by hand: when a variable changes, the page redraws the
 | `tabs where ["Shop", "Cart"]` | buttons to switch between parts of the page. On a phone they sit at the bottom. It changes `where` |
 | `grid` ... `end grid` | as many side by side as fit |
 | `model "boat.glb" "A little boat" orange` | a 3D model you can turn with a finger, the mouse or the arrow keys. The colour can be left out. A list of numbers works too, 9 for each triangle |
-| `theme "dark" orange` | dark, light or auto, and the colour of the buttons |
+| `theme "dark" orange` | dark, light or auto, and the colour of the buttons. [More themes](#ready-looks) |
 | `app "My shop" "icon.png"` | people can put the page on their home screen, and it still opens without internet |
 | `row` `column` `card` ... `end` | side by side, underneath each other, in a box. `gap` leaves some space |
 
@@ -887,6 +887,92 @@ The boxes can change a part of something too: `checkbox job.done "Done"`, `input
 same server and use addresses like `fetch("/players")`.
 See `examples/easy_words.lak`, `examples/click_page.lak`, `examples/todo_page.lak` and `examples/little_shop.lak`: a shop with a cart
 and orders on WhatsApp. `lakerek new myshop shop` starts you with your own copy.
+
+### <a id="ready-looks"></a>Ready-made looks and movements
+Write them at the end of a line, as many as you like. You need no CSS for any of this.
+
+```
+theme "dark" "#ff6b00"
+
+page "My shop"
+  menu "My shop"
+    link "What we make" "#What we make"
+    button "Get a quote" goes to "/quote.html"
+  end menu
+
+  hero center dots
+    title "Your idea, printed for real" letters
+    text "Send a photo, a sketch or just a sentence." soft appear
+    button "Shop now" goes to "/shop.html" big glow
+  end hero
+
+  section "What we make"
+    grid 3
+      card lift glow appear
+        title "Desk gear"
+        text "from ₹199" bold main
+      end card
+      card lift glow appear
+        title "Gifts"
+        text "from ₹149" bold main
+      end card
+    end grid
+  end section
+
+  footer
+    text "Made in India"
+  end footer
+end page
+```
+
+| parts | what they are |
+|---|---|
+| `menu "My shop"` ... `end menu` | the menu at the top. On a phone it folds away behind a button |
+| `hero` ... `end hero` | the big part at the top |
+| `section "What we make"` ... `end section` | a part of the page with its own heading. A link to `"#What we make"` goes there |
+| `footer` ... `end footer` | the bottom of the page |
+| `grid 3` ... `end grid` | 3 side by side, and fewer on a small screen |
+| `button "Shop" goes to "/shop.html"` | a button that opens another page |
+
+| looks | |
+|---|---|
+| words | `big` `huge` `small` `bold` `soft` `main` `badge` `center` |
+| boxes | `glow` `shadow` `glass` `outline` `round` `plain` `wide`, and `dots` or `lines` behind it. `glow blue` picks the colour |
+| under the mouse | `lift` `grow` `tilt` `shine` |
+| when you reach it | `appear` `from_left` `from_right` `zoom_in` `blur_in` `letters` |
+| all the time | `float` `pulse` `sway` `spin` |
+
+Nothing moves for people who asked their computer for less movement.
+
+Themes: `dark` `light` `auto` `midnight` `charcoal` `ocean` `forest` `paper` `candy` `lavender`. After the theme you can
+put the main colour, and then the colour of the page: `theme "dark" "#ff6b00" "#08080c"`.
+
+To change all the cards at once, or all the buttons, use a `look` with their name:
+
+```
+look card
+  round corners 18
+  glow orange when hovered
+end look
+
+look button, lift when hovered
+
+page "My shop"
+  card
+    text "Hello"
+  end card
+end page
+```
+
+| in a `look` | |
+|---|---|
+| `glow orange` `soft shadow` `glass` `round corners 18` | how it looks |
+| `lift` `grow` `shrink` `tilt` | moves it a little |
+| `side by side` `stacked` `3 across` `centered` `in the middle` | where things go. A number after the first three is the space between |
+| `appear` `appear from left` `zoom in` `blur in` `float` `pulse` `sway` `spin` | movements. `float for 3 seconds` sets how long one takes, `appear when seen` waits until you get there |
+| `... when hovered` `... when pressed` `... when chosen` | any line at all, only then: `background orange when hovered` |
+
+See `examples/easy_site.lak` for a whole page, and `examples/all_looks.lak` for every look.
 
 ### Websites
 `lakerek run folder` opens the whole website on your own computer, and the page changes each time you save.

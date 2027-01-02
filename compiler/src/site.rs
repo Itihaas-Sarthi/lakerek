@@ -215,7 +215,8 @@ fn make(dir: &Path, ready: &Path) -> Result<bool, String> {
             css.push_str(&format!("<link rel=\"stylesheet\" href=\"/lak/{}.css?v={}\">\n", p.name, mark(&p.looks)));
         }
         // a page of easy blocks with no style of its own gets Lakerek's
-        let easy = p.styles.is_empty() && p.js.contains("$ui(\"") | p.js.contains("$open(\"") && ["title", "text", "row", "column", "card", "grid", "button", "input", "table", "chart", "tabs", "picture", "link", "popup", "textbox", "date", "photo", "stars", "rate", "slides", "countdown", "video", "fold", "pie_chart", "line_chart", "tracker", "before_after", "qr_code"].iter().any(|k| p.js.contains(&format!("$ui(\"{}\"", k)) || p.js.contains(&format!("$open(\"{}\"", k)));
+        let parts = ["hero", "section", "menu", "footer"].iter().any(|k| p.js.contains(&format!("$open(\"{}\"", k)));
+        let easy = parts || p.styles.is_empty() && p.js.contains("$ui(\"") | p.js.contains("$open(\"") && ["title", "text", "row", "column", "card", "grid", "button", "input", "table", "chart", "tabs", "picture", "link", "popup", "textbox", "date", "photo", "stars", "rate", "slides", "countdown", "video", "fold", "pie_chart", "line_chart", "tracker", "before_after", "qr_code"].iter().any(|k| p.js.contains(&format!("$ui(\"{}\"", k)) || p.js.contains(&format!("$open(\"{}\"", k)));
         if easy {
             let look = format!("body{{margin:0;min-height:100vh}}\n{}", crate::PAGE_CSS);
             std::fs::write(ready.join("lak/page.css"), &look).map_err(bad)?;

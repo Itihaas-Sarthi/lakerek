@@ -316,9 +316,15 @@ function $easyHtml(v, at) {
   if (v.kind === "slides") return "<div class=\"ui-slides\"><div>" + p.pics.map(u => "<img src=\"" + $esc(u) + "\" alt=\"" + $esc(p.text) + "\">").join("") + "</div></div>";
   if (v.kind === "popup") return "<div class=\"ui-popup\" hidden></div>";
   if (v.kind === "picture") return "<img" + at({ class: cls, src: p.url, alt: p.text }) + ">";
-  const o = { class: cls };
+  const o = { class: cls }, col = (p.look || []).find(x => !$LOOK[x]);
+  if (col && COLS[col]) o.style = "--tone:rgb(" + COLS[col].join(",") + ")" + (v.kind === "button" || (p.look || []).includes("button") ? ";background:var(--tone)" : v.kids ? "" : ";color:var(--tone)");
+  if (v.kind === "grid" && p.across) o.style = "--across:" + Math.max(1, Math.round(p.across));
+  if (v.kind === "section" && p.text) o.id = $placeId(p.text);
+  if (v.kind === "section") return "<section" + at(o) + "><h2" + (p.text ? "" : " hidden") + ">" + $esc(p.text) + "</h2><div>" + $html(v.kids || []) + "</div></section>";
+  if (v.kind === "menu") return "<nav" + at(o) + "><a class=\"ui-name\" href=\"/\"" + (p.text ? "" : " hidden") + ">" + $esc(p.text) + "</a><button type=\"button\" class=\"ui-open\" aria-label=\"Menu\"><i></i><i></i></button><div>" + $html(v.kids || []) + "</div></nav>";
+  if ((v.kind === "title" || v.kind === "text") && (p.look || []).includes("letters")) { o["aria-label"] = p.text; if (v.kind === "text") o.role = "group"; return "<" + tag + at(o) + ">" + $byLetter(p.text) + "</" + tag + ">"; }
   let inner = v.kids ? $html(v.kids) : "";
-  if (v.kind === "link") o.href = $okUrl(p.url) ? p.url : "#";
+  if (v.kind === "link") o.href = $okUrl(p.url) ? $placeLink(p.url) : "#";
   if (["text", "title", "button", "link", "stars", "countdown"].includes(v.kind)) inner = $esc(p.text);
   else if (v.kind === "tabs") inner = p.list.map((x, i) => "<button type=\"button\">" + $esc(show1(p.names && i < p.names.length ? p.names[i] : x)) + "</button>").join("");
   else if (["input", "checkbox", "slider", "choose", "textbox", "date", "photo", "progress"].includes(v.kind)) inner = "<span>" + $esc(p.text) + "</span>";

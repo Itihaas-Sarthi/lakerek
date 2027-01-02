@@ -1,0 +1,71 @@
+theme "dark" "#ff6b00" "#08080c"
+
+look card
+  round corners 18
+  glow when hovered
+end look
+
+page "CubiCraft" "3D printed things, made for you"
+  menu "CubiCraft"
+    link "Shop" "#What we make"
+    link "How it works" "#How it works"
+    button "Get a quote" goes to "/quote.html"
+  end menu
+
+  hero center dots
+    text "Made in India" badge appear
+    title "Your idea, printed for real" letters
+    text "Send a photo, a sketch or just a sentence. We turn it into something you can hold." soft appear
+    row
+      button "Shop now" goes to "#What we make" big glow
+      button "Get a quote" goes to "/quote.html" big outline
+    end row
+  end hero
+
+  section "What we make"
+    grid 3
+      card lift appear
+        title "Desk gear"
+        text "Stands, hooks and trays that fit your setup." soft
+        text "from ₹199" bold main
+      end card
+      card lift appear
+        title "Custom prints"
+        text "Your own model, in the colour you want." soft
+        text "from ₹99" bold main
+      end card
+      card lift appear
+        title "Gifts"
+        text "With a name on it, wrapped and ready to give." soft
+        text "from ₹149" bold main
+      end card
+    end grid
+  end section
+
+  section "How it works"
+    grid 3
+      card plain from_left
+        title "Send it"
+        text "Tell us what you want." soft
+      end card
+      card plain appear
+        title "We print it"
+        text "You see the price first." soft
+      end card
+      card plain from_right
+        title "It arrives"
+        text "At your door in a few days." soft
+      end card
+    end grid
+  end section
+
+  section "Ready?" center
+    text "It takes two minutes to ask." soft
+    button "Get a quote" goes to "/quote.html" big glow pulse
+  end section
+
+  footer
+    text "© 2027 CubiCraft"
+    link "Privacy" "/privacy.html"
+  end footer
+end page

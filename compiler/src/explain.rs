@@ -497,7 +497,7 @@ impl Ex<'_> {
             "rate" => format!("lets people give 1 to 5 stars, which goes in {}", to),
             "tabs" => format!("shows tabs for {}. The open one is kept in {}", s(0), to),
             "picture" => format!("shows the picture {}{}", s(0), if u.args.len() > 1 { format!(" ({})", s(1).trim_matches('"')) } else { String::new() }),
-            "link" => format!("shows a link {} that opens {}", s(0), s(1)),
+            "link" => format!("shows a {} {} that opens {}", if u.look.iter().any(|l| l == "button") { "button" } else { "link" }, s(0), s(1)),
             "table" => format!("shows {} as a table", s(0)),
             "chart" => format!("draws a chart of {}", s(0)),
             "pie_chart" | "line_chart" => format!("draws a {} chart of {}", u.kind.trim_end_matches("_chart"), s(0)),
@@ -605,11 +605,16 @@ impl Ex<'_> {
             }
             S::Ui(u, b) => {
                 let s = |i: usize| u.args.get(i).map_or(String::new(), |x| self.e(x));
+                let look = if u.look.is_empty() { String::new() } else { format!(", {}", u.look.join(" and ")) };
                 let head = match u.kind {
                     "page" => format!("the page {}:", s(0)),
                     "row" => "side by side:".into(),
                     "column" => "underneath each other:".into(),
-                    "card" => "in a box:".into(),
+                    "card" => format!("in a box{}:", look),
+                    "hero" => format!("the big part at the top{}:", look),
+                    "section" => format!("a part of the page{}{}:", if u.args.is_empty() { String::new() } else { format!(" called {}", s(0)) }, look),
+                    "menu" => "the menu at the top:".into(),
+                    "footer" => "the bottom of the page:".into(),
                     "grid" => "as many side by side as fit:".into(),
                     "button" => format!("shows a button {}. A press does this:", s(0)),
                     "popup" => format!("a window over the page{}, open while {} is yes:", if u.args.is_empty() { String::new() } else { format!(" called {}", s(u.args.len() - 1)) }, u.bind.clone().unwrap_or_default()),

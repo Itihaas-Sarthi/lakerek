@@ -2,6 +2,16 @@
 
 The newest version is at the top. What's promised between versions is in [VERSIONS.md](VERSIONS.md).
 
+## 4.2
+
+**Ready-made looks and movements, so a nice page needs no CSS.** Write them at the end of a line: `card lift glow appear`.
+
+- Parts of a page: `menu` (folds away on a phone), `hero`, `section`, `footer`, `grid 3`, and `button "Shop" goes to "/shop.html"`.
+- 31 looks: `glow`, `glass`, `outline`, `lift`, `grow`, `appear`, `letters`, `float` and more. Nothing moves for people who asked for less movement.
+- Seven more themes, and your own colours: `theme "dark" "#ff6b00"`. A theme can stand above the page too.
+- In a `look`: `look card` without quotes, `glow orange when hovered`, `round corners 18`, `3 across`, `appear when seen`.
+- `examples/easy_site.lak` is a whole page in 64 lines. The same page is about 240 lines of HTML, CSS and JavaScript.
+
 ## 4.1.1
 
 One mistake on web pages. Please update if you have 4.1 and make pages.

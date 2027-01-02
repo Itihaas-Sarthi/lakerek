@@ -62,7 +62,7 @@ fn keep_file() -> String {
     let n = PROGRAM.lock().unwrap_or_else(|e| e.into_inner()).clone();
     format!("{}_saved.json", if n.is_empty() { "program" } else { &n })
 }
-const VERSION: &str = "4.1.1";
+const VERSION: &str = "4.2.0";
 // `lakerek debug`: stop before every line
 // the playground's Watch button: note every line that runs, with what every variable holds
 static WATCH_MODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -362,9 +362,26 @@ fn game_word(n: &str) -> Option<&'static (&'static str, &'static str, char, &'st
     GAME.iter().find(|g| g.0 == n)
 }
 // what a page is made of. The first five go around other lines and need an `end`.
-const PAGE_BLOCKS: &[&str] = &["page", "row", "column", "card", "button", "grid", "tag", "on", "popup", "fold"];
+const PAGE_BLOCKS: &[&str] = &["page", "row", "column", "card", "button", "grid", "tag", "on", "popup", "fold", "hero", "section", "menu", "footer"];
 const PAGE_WORDS: &[&str] = &["title", "text", "input", "checkbox", "slider", "choose", "picture", "link", "gap", "chart", "progress", "tabs", "model", "theme", "app", "robot_check", "tagline", "set", "field", "head", "style", "drawing", "table", "textbox", "date", "photo", "stars", "rate", "slides", "countdown", "video", "pie_chart", "line_chart", "tracker", "before_after", "qr_code"];
 const LOOKS: &[&str] = &["big", "small", "bold", "center"];
+// ready-made looks and movements, at the end of a line of a page:   card lift glow appear
+const READY: &[(&str, &str)] = &[
+    ("huge", "very big words"), ("soft", "quieter words"), ("main", "in the main colour of the page"), ("badge", "a small label"),
+    ("glass", "see-through, like frosted glass"), ("outline", "only an edge, with nothing inside"), ("round", "very round corners"), ("plain", "no box around it"), ("shadow", "a soft shadow under it"), ("glow", "a soft light around it, in the colour you say"),
+    ("dots", "little dots behind it"), ("lines", "thin lines behind it"), ("wide", "as wide as it can be"),
+    ("lift", "moves up a little under the mouse"), ("grow", "gets a little bigger under the mouse"), ("shine", "a light runs over it under the mouse"), ("tilt", "leans a little under the mouse"),
+    ("appear", "comes up softly when you reach it"), ("from_left", "comes in from the left when you reach it"), ("from_right", "comes in from the right when you reach it"), ("zoom_in", "grows into its place when you reach it"), ("blur_in", "gets sharp when you reach it"), ("letters", "comes in letter by letter"),
+    ("float", "floats up and down"), ("pulse", "gets bigger and smaller, like a heart"), ("spin", "turns round and round"), ("sway", "swings from side to side"),
+];
+fn ready(w: &str) -> bool { READY.iter().any(|r| r.0 == w) }
+// these have nothing to say of their own, so every word after them is a look
+fn only_has_looks(kind: &str) -> bool { matches!(kind, "row" | "column" | "card" | "grid" | "hero") }
+// button "Shop" goes to "/shop"    the place of  goes
+fn goes_to(t: &[Tok]) -> Option<usize> {
+    if t.first()?.id() != Some("button") { return None }
+    (2..t.len().saturating_sub(1)).rev().find(|k| t[*k].id() == Some("goes") && t[*k + 1].id() == Some("to"))
+}
 fn page_like(w: &str) -> &'static str {
     match w {
         "page" => "page \"My page\"",
@@ -408,6 +425,10 @@ fn page_like(w: &str) -> &'static str {
         "style" => "style \"/look.css\"",
         "drawing" => "drawing \"icons/cart.svg\"",
         "grid" => "grid",
+        "hero" => "hero center",
+        "section" => "section \"What we make\"",
+        "menu" => "menu \"My shop\"",
+        "footer" => "footer",
         _ => "row",
     }
 }
@@ -2865,7 +2886,7 @@ impl P {
             }
         }
         if let Some(w) = self.page_word(t) {
-            let after = if w == "tag" { !tag_opens(t) } else { matches!(w.as_str(), "button" | "on") && t.iter().any(|x| x.is(",")) };
+            let after = if w == "tag" { !tag_opens(t) } else { matches!(w.as_str(), "button" | "on") && t.iter().any(|x| x.is(",")) || goes_to(t).is_some() };
             if PAGE_BLOCKS.contains(&w.as_str()) && !after {
                 return Err(dg(ln, format!("`{}` needs its own lines here, not one line after a comma.", w), format!("put it on the next line, and finish it with  end {}", w)).hl(&w));
             }
@@ -3264,7 +3285,7 @@ impl P {
 
     // text, button... at the start of a line, in a program with a page
     fn page_word(&self, t: &[Tok]) -> Option<String> {
-        let w = t[0].id().filter(|w| page_on() && (PAGE_BLOCKS.contains(w) || PAGE_WORDS.contains(w)) && !self.funcs.contains_key(*w))?;
+        let w = t[0].id().filter(|w| page_on() && (PAGE_BLOCKS.contains(w) || PAGE_WORDS.contains(w)) && (!self.funcs.contains_key(*w) || *w == "menu" && t.len() <= 2 && self.funcs["menu"] == 2))?;
         let own = t.get(1).map_or(false, |x| ["=", ".", "[i", "+", "-", "*", "/"].iter().any(|s| x.is(s)));
         // these are ordinary names too, so they only start a page line in front of a text
         let own = own || (["tag", "on", "set", "head", "style", "drawing"].contains(&w) && !matches!(t.get(1), Some(Tok::Str(_) | Tok::Tpl(_)))) || w == "tagline" || (w == "field" && t.len() < 3);
@@ -3273,7 +3294,20 @@ impl P {
     // one line of a page:  text "Score: {score}" big    button "Add one", score += 1
     fn page_part(&mut self, w: &str, t: &[Tok], ln: usize) -> R<S> {
         let kind = if w == "tag" && !tag_opens(t) { "tagline" } else { PAGE_BLOCKS.iter().chain(PAGE_WORDS).find(|k| **k == w).copied().unwrap() };
-        let like = || format!("like: {}", page_like(w));
+        // button "Shop" goes to "/shop"  is a link that looks like a button
+        let link = goes_to(t).filter(|_| kind == "button");
+        let without: Vec<Tok>;
+        let (kind, t) = match link {
+            Some(k) => {
+                // button "Shop" big goes to "/shop"    the looks can stand on either side
+                let a = (2..k).rev().take_while(|i| t[*i].id().map_or(false, |l| LOOKS.contains(&l) || ready(l) || COLOURS.contains(&l))).last().unwrap_or(k);
+                without = t[..a].iter().chain(&t[k + 2..]).chain(&t[a..k]).cloned().collect();
+                if k + 2 >= t.len() { return Err(dg(ln, "There's nothing after `goes to`.", "write where the button goes, like: button \"Shop now\" goes to \"/shop\"").hl("to")) }
+                ("link", &without[..])
+            }
+            None => (kind, t),
+        };
+        let like = || if link.is_some() { "like: button \"Shop now\" goes to \"/shop\"".to_string() } else { format!("like: {}", page_like(w)) };
         let bad = |m: String| Err(dg(ln, m, like()).hl(w));
         if kind == "page" && (self.depth > 0 || self.in_func) {
             return bad("`page` goes in the main program, not inside something else.".into()).map_err(|d: Diag| d.stop());
@@ -3295,15 +3329,35 @@ impl P {
             }
         }
         let mut look = Vec::new();
-        while rest.len() > 1 {
+        if link.is_some() { look.push("button".to_string()) }
+        let blank = matches!(kind, "section" | "menu" | "footer" | "gap");
+        // card lift, glow   is fine too
+        let no_commas: Vec<Tok>;
+        if only_has_looks(kind) || blank {
+            no_commas = rest.iter().filter(|x| !x.is(",")).cloned().collect();
+            rest = &no_commas[..];
+        }
+        while rest.len() > 1 || rest.len() == 1 && (only_has_looks(kind) || blank) {
             match rest.last().and_then(|x| x.id()) {
                 // after a finished value it can't be a variable:  text name big
                 Some(l) if (LOOKS.contains(&l) || COLOURS.contains(&l) || (l == "hidden" && kind == "input") || (l == "wires" && kind == "model"))
                     && (!self.known.contains(l) || (matches!(&rest[rest.len() - 2], Tok::Str(_) | Tok::Tpl(_) | Tok::Num(_)) || rest[rest.len() - 2].is(")") || rest[rest.len() - 2].is("]")) && !matches!(kind, "slider" | "choose")) => look.push(l.to_string()),
+                Some(l) if ready(l) && (only_has_looks(kind) || blank || !self.known.contains(l) && !self.funcs.contains_key(l)
+                    || matches!(rest.get(rest.len().wrapping_sub(2)), Some(Tok::Str(_) | Tok::Tpl(_) | Tok::Num(_)))) => look.push(l.to_string()),
+                Some(l) if only_has_looks(kind) && !self.known.contains(l) => {
+                    let d = dg(ln, format!("I don't know the look `{}`.", l), "").hl(l);
+                    return Err(match suggest(l, LOOKS.iter().copied().chain(READY.iter().map(|r| r.0)).chain(COLOURS.iter().copied())) {
+                        Some(s) => Diag { fix: format!("did you mean `{}`?", s), ..d }.swap(&s),
+                        None => Diag { fix: format!("after `{}` you can write looks, like: {} lift glow appear", w, w), ..d },
+                    });
+                }
                 _ => break,
             }
             rest = &rest[..rest.len() - 1];
         }
+        // the order they were written in
+        let first = link.is_some() as usize;
+        look[first..].reverse();
         let mut squares = None;
         if let Some(n) = rest.first().and_then(|x| x.id()).filter(|n| kind == "qr_code" && plain(n) == "qr_squares") {
             squares = Some(n.to_string());
@@ -3343,7 +3397,7 @@ impl P {
         let mut args = Vec::new();
         if !rest.is_empty() {
             let mut ep = EP { t: rest, p: 0, ln, funcs: &self.funcs, imports: &self.imports, juxt: 0, split: false, percent: 0, known: &self.known, line: false };
-            let side = ["slider", "choose", "picture", "link", "chart", "table", "stars", "slides", "countdown", "video", "pie_chart", "line_chart", "tracker", "before_after", "qr_code", "progress", "tabs", "model", "app", "page", "tagline", "tag", "set", "field"].contains(&kind);
+            let side = ["theme", "slider", "choose", "picture", "link", "chart", "table", "stars", "slides", "countdown", "video", "pie_chart", "line_chart", "tracker", "before_after", "qr_code", "progress", "tabs", "model", "app", "page", "tagline", "tag", "set", "field"].contains(&kind);
             while ep.p < rest.len() {
                 if side {
                     ep.juxt = 1;
@@ -3360,6 +3414,10 @@ impl P {
             }
             if ep.p < rest.len() {
                 let s = rest[ep.p].show();
+                // text "hi" apear
+                if let Some(l) = rest[ep.p].id().filter(|_| ep.p + 1 == rest.len()).and_then(|l| suggest(l, LOOKS.iter().copied().chain(READY.iter().map(|r| r.0)).chain(COLOURS.iter().copied()))) {
+                    return Err(dg(ln, format!("I don't know the look `{}`.", s), format!("did you mean `{}`?", l)).hl(&s).swap(&l));
+                }
                 return Err(dg(ln, format!("I didn't expect `{}` here.", s), like()).hl(&s));
             }
         }
@@ -3371,8 +3429,10 @@ impl P {
             "input" | "checkbox" | "textbox" | "date" | "photo" | "popup" | "rate" => (0, 1),
             "fold" => (1, 1),
             "stars" | "slides" | "countdown" | "video" => (1, 2),
-            "row" | "column" | "card" | "gap" | "grid" => (0, 0),
-            "button" | "title" | "theme" | "robot_check" => (1, 1),
+            "row" | "column" | "card" | "gap" | "hero" | "footer" => (0, 0),
+            "grid" | "section" | "menu" => (0, 1),
+            "button" | "title" | "robot_check" => (1, 1),
+            "theme" => (1, 3),
             "tabs" => (1, 2),
             "model" => (1, 4),
             "slider" => (2, 3),
@@ -6646,7 +6706,18 @@ impl C {
                 let from = self.num(vals.remove(0))?;
                 props.push(format!("from: {}, to: {}, whole: Number.isInteger({}) && Number.isInteger({}) && {} - {} > 1", from, to, from, to, to, from));
             }
-            "theme" => props.push(format!("how: {}", self.txt(vals.remove(0))?)),
+            "theme" => {
+                const THEMES: &[&str] = &["dark", "light", "auto", "midnight", "charcoal", "ocean", "forest", "paper", "candy", "lavender"];
+                if let Some(Expr::Str(n)) = u.args.first().filter(|a| matches!(a, Expr::Str(n) if !THEMES.contains(&n.to_lowercase().as_str()))) {
+                    let d = dg(ln, format!("I don't know the theme \"{}\".", n), format!("use one of: {}", THEMES.join(", "))).hl(n);
+                    return Err(match suggest(n, THEMES.iter().copied()) { Some(s) => Diag { fix: format!("did you mean \"{}\"?", s), ..d }.swap(&s), None => d });
+                }
+                props.push(format!("how: {}", self.txt(vals.remove(0))?));
+                for name in ["main", "back"] {
+                    if !vals.is_empty() { props.push(format!("{}: {}", name, self.txt(vals.remove(0))?)) }
+                }
+            }
+            "grid" if !vals.is_empty() => props.push(format!("across: {}", self.num(vals.remove(0))?)),
             "app" => {
                 let (Some(Expr::Str(name)), Some(Expr::Str(icon))) = (u.args.first(), u.args.get(1)) else {
                     return self.e("`app` needs its name and its icon written right here, in quotes.", "like: app \"My app\" \"icon.png\"");
@@ -6959,7 +7030,7 @@ impl C {
                 }
             }
             "popup" => format!("$open(\"popup\", {{ {} }});\nif ($popTop()) {{\n{}}}\n$close();", props.join(", "), inner),
-            "row" | "column" | "card" | "grid" | "fold" => format!("$open({:?}, {{ {} }});\n{}$close();", kind, props.join(", "), inner),
+            "row" | "column" | "card" | "grid" | "fold" | "hero" | "section" | "menu" | "footer" => format!("$open({:?}, {{ {} }});\n{}$close();", kind, props.join(", "), inner),
             _ => format!("$ui({:?}, {{ {} }});", kind, props.join(", ")),
         })
     }
@@ -10710,7 +10781,7 @@ fn format_program(src: &str) -> String {
         let opens = match first {
             _ if mid => false,
             "tag" if paged => lex(&tidy, i + 1).map_or(false, |t| tag_opens(&t)),
-            w if paged && PAGE_BLOCKS.contains(&w) && !["=", ".", "["].iter().any(|s| low[w.len()..].trim_start().starts_with(s)) => !(matches!(w, "button" | "on") && top_comma(&tidy)),
+            w if paged && PAGE_BLOCKS.contains(&w) && !["=", ".", "[", "+", "-", "*", "/"].iter().any(|s| low[w.len()..].trim_start().starts_with(s)) => !(matches!(w, "button" | "on") && top_comma(&tidy) || w == "button" && lex(&tidy, i + 1).map_or(false, |t| goes_to(&t).is_some())),
             "if" | "loop" | "unless" => {
                 // if a > 3 then print(a)      (the `then` of an  if a then b else c  inside it doesn't count)
                 let t = lex(&tidy, i + 1).unwrap_or_default();
@@ -10788,7 +10859,7 @@ fn read_src(file: &str) -> Result<(PathBuf, String), String> {
     Ok((p, src))
 }
 
-const USAGE: &str = "Lakerek 4.1.1
+const USAGE: &str = "Lakerek 4.2.0
 
   lakerek play              write and run programs in your browser, with lessons (or: lakerek play file.lak)
   lakerek run   file.lak    check, compile and run it (words after the file go to args())

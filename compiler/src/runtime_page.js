@@ -1,7 +1,27 @@
 // ---- page: the screen is worked out from your variables, and redrawn when they change ----
 let $page = null, $pageEl = null, $vs = null, $drawing = false, $again = false;
-const $LOOK = { big: 1, small: 1, bold: 1, center: 1, hidden: 1 };
+const $LOOK = { big: 1, small: 1, bold: 1, center: 1, hidden: 1, button: 1, huge: 1, soft: 1, main: 1, badge: 1, glass: 1, outline: 1, round: 1, plain: 1, shadow: 1, glow: 1, dots: 1, lines: 1, wide: 1, lift: 1, grow: 1, shine: 1, tilt: 1, appear: 1, from_left: 1, from_right: 1, zoom_in: 1, blur_in: 1, letters: 1, float: 1, pulse: 1, spin: 1, sway: 1 };
+const $COMES = { appear: 1, from_left: 1, from_right: 1, zoom_in: 1, blur_in: 1, letters: 1 };
+// the ones further down wait until you get to them. Without this they'd have moved before anyone looked
+let $comers = null;
+function $hold(el) {
+  if (!globalThis.IntersectionObserver) return;
+  $comers ||= new IntersectionObserver(l => { for (const x of l) if (x.isIntersecting) { x.target.removeAttribute("data-wait"); $comers.unobserve(x.target); } });
+  el.setAttribute("data-wait", "");
+  $comers.observe(el);
+}
+// section "What we make"  is at  #what-we-make , and a link to "#What we make" finds it
+const $placeId = t => t.toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, "-").replace(/^-|-$/g, "");
+const $placeLink = u => /^#.* /.test(u) ? "#" + $placeId(u.slice(1)) : u;
+// "Hello" letter by letter. A word never breaks in two, and screen readers get it whole
+function $byLetter(t) {
+  let i = 0;
+  return "<span aria-hidden=\"true\">" + t.split(/(\s+)/).map(w => /^\s*$/.test(w) ? w : "<span class=\"w\">" + [...w].map(c => "<span class=\"l\" style=\"--i:" + Math.min(i++, 60) + "\">" + $esc(c) + "</span>").join("") + "</span>").join("") + "</span>";
+}
+const $themeFirst = [];
 function $ui(kind, props) {
+  // a theme can stand above the page too
+  if (!$vs && kind === "theme") { $themeFirst[0] = { kind, props, kids: null }; return; }
   if (!$vs) die(props.line, "`" + kind + "` only works inside a page.", "put it between  page  and  end page, or in a function the page uses.");
   const v = { kind, props, kids: null };
   $vs[$vs.length - 1].push(v);
@@ -9,9 +29,9 @@ function $ui(kind, props) {
 }
 function $open(kind, props) { const v = $ui(kind, props); v.kids = []; $vs.push(v.kids); $tags.push(v); }
 function $close() { $vs.pop(); $tags.pop(); }
-const $TAG = { text: "p", title: "h1", button: "button", input: "label", checkbox: "label", slider: "label", choose: "label", textbox: "label", date: "label", photo: "label", popup: "div", fold: "details", stars: "p", rate: "fieldset", slides: "div", countdown: "p", video: "video", picture: "img", link: "a", row: "div", column: "div", card: "div", gap: "div", chart: "figure", pie_chart: "figure", line_chart: "figure", tracker: "ol", before_after: "div", qr_code: "figure", every: "span", progress: "div", grid: "div", table: "div", tabs: "nav", model: "div", theme: "div", app: "div", robot_check: "div" };
+const $TAG = { text: "p", title: "h1", button: "button", input: "label", checkbox: "label", slider: "label", choose: "label", textbox: "label", date: "label", photo: "label", popup: "div", fold: "details", stars: "p", rate: "fieldset", slides: "div", countdown: "p", video: "video", picture: "img", link: "a", row: "div", column: "div", card: "div", gap: "div", chart: "figure", pie_chart: "figure", line_chart: "figure", tracker: "ol", before_after: "div", qr_code: "figure", every: "span", progress: "div", grid: "div", table: "div", tabs: "nav", model: "div", theme: "div", hero: "header", section: "section", menu: "nav", footer: "footer", app: "div", robot_check: "div" };
 async function $makePage(title, fn, about) {
-  if (globalThis.$PRE) return $PRE.done(title, about, async () => { const root = []; $vs = [root]; $tags = []; await fn(); $vs = null; return root; });
+  if (globalThis.$PRE) return $PRE.done(title, about, async () => { const root = [...$themeFirst]; $vs = [root]; $tags = []; await fn(); $vs = null; return root; });
   if (title) document.title = title;
   if (about) $head("<meta name=\"description\" content=\"" + $esc(about) + "\">");
   $pageEl = document.getElementById("page");
@@ -32,7 +52,7 @@ async function $draw() {
     let n = 0;
     do {
       $again = false;
-      const root = [];
+      const root = [...$themeFirst];
       $vs = [root];
       $tags = [];
       const d = $cs.length;
@@ -54,7 +74,7 @@ function $patch(parent, list) {
       el = made;
     }
     $update(el, v);
-    if (v.kids) $patch(v.kind === "fold" ? el.lastChild : el, v.kids);
+    if (v.kids) $patch(v.kind === "fold" || v.kind === "section" || v.kind === "menu" ? el.lastChild : el, v.kids);
   });
   while (parent.childNodes.length > list.length) parent.removeChild(parent.childNodes[parent.childNodes.length - 1]);
 }
@@ -121,6 +141,17 @@ function $make(v) {
     b.addEventListener("change", () => { const f = b.files[0]; if (f) $do(async () => { const small = await x_photo_small(p().line, $takeFile(f), 1200); await p().set(small); }); });
   } else if (v.kind === "popup") $popMake(el);
   else if (v.kind === "fold") el.append(document.createElement("summary"), document.createElement("div"));
+  else if (v.kind === "section") el.append(document.createElement("h2"), document.createElement("div"));
+  else if (v.kind === "menu") {
+    const name = document.createElement("a"), b = Object.assign(document.createElement("button"), { type: "button", className: "ui-open" }), box = document.createElement("div");
+    const open = on => { el.toggleAttribute("data-open", on); b.setAttribute("aria-expanded", on); };
+    name.href = "/"; name.className = "ui-name"; b.setAttribute("aria-label", "Menu"); open(false);
+    b.append(document.createElement("i"), document.createElement("i"));
+    b.addEventListener("click", () => open(!el.hasAttribute("data-open")));
+    el.addEventListener("keydown", e => { if (e.key === "Escape") open(false); });
+    box.addEventListener("click", e => { if (e.target.closest("a")) open(false); });
+    el.append(name, b, box);
+  }
   else if (v.kind === "video") { el.controls = true; el.preload = "metadata"; el.playsInline = true; }
   else if (v.kind === "slides") {
     const box = document.createElement("div"), b = t => Object.assign(document.createElement("button"), { type: "button", textContent: t });
@@ -259,12 +290,38 @@ function $beforeAfter(p) {
   return "<img src=\"" + $esc(p.one) + "\" alt=\"" + $esc(p.text) + "\"><img src=\"" + $esc(p.two) + "\" alt=\"\"><i aria-hidden=\"true\"></i><input type=\"range\" min=\"0\" max=\"100\" value=\"50\" aria-label=\"" + $esc(p.text) + "\">";
 }
 // theme "dark" orange: light, dark or auto, and the colour of the buttons
-function $theme(p, col) {
-  const b = document.body, how = p.how.toLowerCase();
-  if (!["dark", "light", "auto"].includes(how)) die(p.line, "I don't know the theme \"" + p.how + "\".", "use dark, light or auto, like: theme \"dark\" orange");
-  if (how === "auto") delete b.dataset.theme; else b.dataset.theme = how;
+const $THEMES = {
+  midnight: ["dark", "#0b1020", "#151c33", "#eef1ff", "#9aa5cc", "#2a3557", "#7c9cff"],
+  charcoal: ["dark", "#0a0a0c", "#141418", "#f5f4f2", "#9d9ba3", "#2a2a31", "#ff7a1a"],
+  ocean: ["dark", "#06191f", "#0d272f", "#e8f7f8", "#8fb4ba", "#1d414b", "#3fd0c9"],
+  forest: ["dark", "#0f1710", "#19241a", "#eef5ea", "#a0b29b", "#2d3d2d", "#8fd16a"],
+  paper: ["light", "#f6f1e7", "#fffdf8", "#2a241c", "#6f6455", "#ddd2bf", "#a8401f"],
+  candy: ["light", "#fff3f7", "#ffffff", "#3a1626", "#85566a", "#f3cfdc", "#d6246e"],
+  lavender: ["light", "#f5f3fc", "#ffffff", "#221a3d", "#675e85", "#dbd5ee", "#6a45d6"]
+};
+const $brightOf = h => { const v = parseInt(h.slice(1), 16); return (v >> 16) * 0.299 + (v >> 8 & 255) * 0.587 + (v & 255) * 0.114; };
+// what a theme puts on the page: dark or light, and its colours
+function $themeOf(p, col) {
+  let how = p.how.toLowerCase(), out = {};
+  const t = $THEMES[how];
+  if (!t && !["dark", "light", "auto"].includes(how)) die(p.line, "I don't know the theme \"" + p.how + "\".", "use dark, light, auto, " + Object.keys($THEMES).join(", ") + ", like: theme \"dark\" orange");
+  for (const x of [p.main, p.back]) if (x !== undefined && !/^#[0-9a-f]{6}$/i.test(x)) die(p.line, "\"" + x + "\" isn't a colour I can use here.", "write it as a colour code with 6 letters and numbers, like: theme \"dark\" \"#ff6b00\"");
+  if (t) { how = t[0]; ["bg", "card", "ink", "soft", "line", "go"].forEach((n, i) => out["--" + n] = t[i + 1]); }
+  if (p.back) {
+    const ink = $brightOf(p.back) > 140 ? "#1a1714" : "#f5f3f0", mix = n => "color-mix(in srgb," + ink + " " + n + "%," + p.back + ")";
+    how = ink === "#f5f3f0" ? "dark" : "light";
+    Object.assign(out, { "--bg": p.back, "--card": how === "dark" ? mix(6) : "color-mix(in srgb,#fff 70%," + p.back + ")", "--ink": ink, "--soft": mix(66), "--line": mix(16) });
+  }
   const c = COLS[col];
-  if (c) { b.style.setProperty("--go", "rgb(" + c.join(",") + ")"); b.style.setProperty("--go-ink", c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114 > 125 ? "#17110c" : "#fff"); }
+  if (c) out["--go"] = "#" + c.map(x => x.toString(16).padStart(2, "0")).join("");
+  if (p.main) out["--go"] = p.main;
+  if (out["--go"]) out["--go-ink"] = $brightOf(out["--go"]) > 125 ? "#17110c" : "#fff";
+  return { how, out };
+}
+function $theme(p, col) {
+  const b = document.body, t = $themeOf(p, col);
+  if (t.how === "auto") delete b.dataset.theme; else b.dataset.theme = t.how;
+  for (const n of ["bg", "card", "ink", "soft", "line", "go", "go-ink"]) { const x = t.out["--" + n]; x ? b.style.setProperty("--" + n, x) : b.style.removeProperty("--" + n); }
 }
 const $set = (o, k, x) => { if (o[k] !== x) o[k] = x; };
 // Cloudflare's robot check. Its answer works once, so setting the variable back to "" asks for a new one
@@ -304,9 +361,14 @@ function $update(el, v) {
   }
   const look = p.look || [];
   $set(el, "className", ["ui-" + v.kind, ...look.filter(x => $LOOK[x]).map(x => "is-" + x)].join(" "));
-  const col = look.find(x => !$LOOK[x]);
-  $set(el.style, "color", col && v.kind !== "button" && !$BARS[v.kind] && COLS[col] ? "rgb(" + COLS[col].join(",") + ")" : "");
-  if (v.kind === "button") {
+  if (!el.$came && look.some(x => $COMES[x])) { el.$came = true; $hold(el); }
+  const col = look.find(x => !$LOOK[x]), pill = v.kind === "button" || look.includes("button"), box = v.kids && v.kind !== "popup" && v.kind !== "fold";
+  if (col && COLS[col]) el.style.setProperty("--tone", "rgb(" + COLS[col].join(",") + ")"); else if (el.style.getPropertyValue("--tone")) el.style.removeProperty("--tone");
+  if (v.kind === "grid") p.across ? el.style.setProperty("--across", Math.max(1, Math.round(p.across))) : el.style.removeProperty("--across");
+  if (v.kind === "section" || v.kind === "menu") { $set(el.firstChild, "textContent", p.text); el.firstChild.hidden = !p.text; if (v.kind === "section" && p.text) $set(el, "id", $placeId(p.text)); }
+  $set(el.style, "color", col && !pill && !box && v.kind !== "button" && !$BARS[v.kind] && COLS[col] ? "rgb(" + COLS[col].join(",") + ")" : "");
+  if (pill && look.includes("outline")) { $set(el.style, "background", ""); $set(el.style, "color", ""); }
+  else if (pill) {
     const c = col && COLS[col];
     $set(el.style, "background", c ? "rgb(" + c.join(",") + ")" : "");
     $set(el.style, "color", c ? (c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114 > 140 ? "#111" : "#fff") : "");
@@ -365,11 +427,14 @@ function $update(el, v) {
     $set(bar.firstChild.style, "width", (part * 100).toFixed(2) + "%");
     bar.setAttribute("aria-valuemax", p.full); bar.setAttribute("aria-valuenow", p.now);
     bar.setAttribute("aria-label", p.text || "progress");
-  } else if (v.kind === "text" || v.kind === "title" || v.kind === "button") $set(el, "textContent", p.text);
+  } else if (v.kind === "text" || v.kind === "title" || v.kind === "button") {
+    if (!look.includes("letters") || v.kind === "button") { if (el.$said !== undefined) { el.$said = undefined; el.removeAttribute("aria-label"); el.removeAttribute("role"); } $set(el, "textContent", p.text); }
+    else if (el.$said !== p.text) { el.$said = p.text; if (v.kind === "text") el.setAttribute("role", "group"); el.setAttribute("aria-label", p.text); el.innerHTML = $byLetter(p.text); }
+  }
   else if (v.kind === "link") {
     $set(el, "textContent", p.text);
     const ok = /^(https?:|mailto:|tel:)/i.test(p.url) || !/^[\s\u0000-\u001f]*[a-z][a-z0-9+.\-\s]*:/i.test(p.url);
-    const url = ok ? p.url : "#";
+    const url = ok ? $placeLink(p.url) : "#";
     if (el.getAttribute("href") !== url) el.setAttribute("href", url);
   } else if (v.kind === "picture") {
     if (el.getAttribute("src") !== p.url) el.setAttribute("src", p.url);

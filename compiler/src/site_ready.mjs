@@ -39,10 +39,13 @@ async function one(name) {
     if (!got || !got.root || wrong.length) throw new Error(wrong[0] || "it took too long");
     box.$ROOT = got.root;
     const body = vm.runInContext("$html($ROOT)", box);
+    // the page opens in its own colours, not in the plain ones first
+    const look = vm.runInContext("(() => { const t = $ROOT.find(v => v.kind === 'theme'); if (!t || typeof $themeOf === 'undefined') return null; const r = $themeOf(t.props, (t.props.look || []).find(x => !$LOOK[x])); return { how: r.how, css: Object.entries(r.out).map(x => x.join(':')).join(';') }; })()", box);
     let top = "<title>" + esc(got.title || name) + "</title>\n" + (got.about ? "<meta name=\"description\" content=\"" + esc(got.about) + "\">\n" : "");
     top += head.join("\n");
     let html = fs.readFileSync(file, "utf8");
     html = html.replace("<!--HEAD-->", () => top).replace("<div id=\"page\"></div>", () => "<div id=\"page\">" + body + "</div>");
+    if (look) html = html.replace("<body class=\"lak-page\"", m => m + (look.how === "auto" ? "" : " data-theme=\"" + look.how + "\"") + (look.css ? " style=\"" + look.css + "\"" : ""));
     fs.writeFileSync(file, html);
     return body.length;
   } catch (e) { bad++; console.log("  " + name + ".html couldn't be filled in: " + String(e && e.message || e).split("\n").slice(0, 3).join(" ")); return 0; }

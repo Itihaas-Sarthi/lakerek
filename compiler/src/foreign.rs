@@ -1012,7 +1012,7 @@ pub fn nearly(t: &str, own: &dyn Fn(&str) -> bool, msg: &str, hl: &str) -> Optio
         }
     }
     // button "Add" count += 1
-    if word == "button" && after.starts_with('"') && !own("button") {
+    if word == "button" && after.starts_with('"') && !own("button") && !low.ends_with("goes to") && !low.contains(" goes to ") {
         if let Some((name, act)) = after[1..].split_once('"').map(|(n, a)| (n, a.trim())).filter(|(_, a)| !a.is_empty() && !a.starts_with(',')) {
             return said("A one-line `button` has a comma before what to do.", "like: button \"Add\", count += 1", format!("button \"{}\", {}", name, act));
         }

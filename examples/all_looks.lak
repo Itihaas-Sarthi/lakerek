@@ -1,0 +1,74 @@
+theme "paper"
+look card
+  glass
+end look
+look ".mine"
+  background #222
+  text color white
+  padding 20
+  round corners 12
+  appear when seen
+  grow when hovered
+  background #a8401f when hovered
+  shrink when pressed
+end look
+look button, lift when hovered
+n = 0
+across = 3
+
+page "All the looks"
+  menu
+    link "One" "#All of them"
+  end menu
+  hero lines
+    title "Every look" letters
+    text "All of them, on one page." soft blur_in
+  end hero
+  section "All of them"
+    grid across
+      loop ["lift", "grow", "shine", "tilt"]
+        card shadow
+          text item bold
+        end card
+      end loop
+      card lift, glow
+      end card
+    end grid
+    grid 4
+      card float
+        text "float"
+      end card
+      card pulse
+        text "pulse"
+      end card
+      card spin
+        text "spin"
+      end card
+      card sway
+        text "sway"
+      end card
+      card glow blue
+        text "glow blue"
+      end card
+      card shine zoom_in
+        text "shine" shadow
+      end card
+      card glass round
+        text "glass round"
+      end card
+      card outline red tilt
+        text "outline red" glow
+      end card
+    end grid
+    tag "div.mine" "My own look"
+    text "Number {n}" huge letters
+    row center
+      button "Add one" glow green, n += 1
+      button "Plain link" outline goes to "#All of them"
+    end row
+    if n > 2, button "Big" goes to "/x.html" round
+  end section
+  section dots wide
+    text "No heading here" center
+  end section
+end page

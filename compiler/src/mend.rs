@@ -271,7 +271,7 @@ fn opens(l: &str) -> Option<&'static str> {
         "try" if b.len() == 1 => "try",
         "test" => "test",
         "when" => "when",
-        w if page_on() => PAGE_BLOCKS.iter().copied().find(|p| *p == w && (*p != "button" || !comma) && !["tag", "on"].contains(p))?,
+        w if page_on() => PAGE_BLOCKS.iter().copied().find(|p| *p == w && (*p != "button" || !comma && !code.contains(" goes to ")) && !["tag", "on"].contains(p))?,
         _ => return None,
     })
 }
@@ -869,7 +869,7 @@ fn line_tries(rows: &[Row], k: usize, d: &Diag, w: &Words, more: f64, out: &mut 
             if opening && r.map_or(false, |r| r.is_alphanumeric()) && pre.ends_with('(') && code[p..].split('"').next().map_or(false, |t| !t.is_empty() && t.chars().all(|c| c.is_alphanumeric())) {
                 ate -= 0.4;
             }
-            let looks = !opening && post.is_empty() && pre.rsplit(' ').next().map_or(false, |n| LOOKS.contains(&n) || ["red", "green", "blue", "yellow", "orange", "purple", "pink", "white", "black", "gray", "hidden"].contains(&n));
+            let looks = !opening && post.is_empty() && pre.rsplit(' ').next().map_or(false, |n| LOOKS.contains(&n) || ready(n) || ["red", "green", "blue", "yellow", "orange", "purple", "pink", "white", "black", "gray", "hidden"].contains(&n));
             let cost = k + ate + if cramped { 0.2 } else { 0.0 } + if looks { 0.6 } else { 0.0 };
             // prnt("hello)    the word in front of the text is misspelled too
             if let Some((a, z, now, far)) = lead.as_ref().filter(|x| x.1 <= p) {

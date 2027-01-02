@@ -141,7 +141,7 @@ fn line_of(t: &str) -> Result<(String, String), (String, String)> {
         return Ok((p.clone(), value(&p, &v, false)));
     }
     let first = w.first().copied().unwrap_or("");
-    let all = KNOWN.split_whitespace().map(|k| k.replace('-', " ")).chain(EASY.iter().map(|e| e.0.to_string()));
+    let all = KNOWN.split_whitespace().map(|k| k.replace('-', " ")).chain(EASY.iter().map(|e| e.0.to_string())).chain(LINES.iter().map(|l| l.trim_end_matches(" orange").to_string()));
     let near = all.filter_map(|k| {
         let n = k.split(' ').count();
         (w.len() >= n).then(|| (far(&w[..n].join(" ").to_lowercase(), &k), k))
@@ -204,6 +204,102 @@ fn when(t: &str) -> Option<String> {
     if out.is_empty() { None } else { Some(format!("@media {}", out.join(" and "))) }
 }
 
+// ---- ready-made lines: one line in simple English, for what takes a few in CSS ----
+const LINES: &[&str] = &["glow orange", "lift", "grow", "shrink", "tilt", "glass", "soft shadow", "round corners", "side by side", "stacked", "centered", "in the middle", "appear", "zoom in", "blur in", "float", "pulse", "spin", "sway"];
+// the movements they use
+const MOVES: &[(&str, &str)] = &[
+    ("lak-appear", "from{opacity:0;translate:0 28px}"), ("lak-from-left", "from{opacity:0;translate:-60px 0}"), ("lak-from-right", "from{opacity:0;translate:60px 0}"), ("lak-from-above", "from{opacity:0;translate:0 -40px}"),
+    ("lak-zoom-in", "from{opacity:0;scale:.86}"), ("lak-blur-in", "from{opacity:0;filter:blur(14px)}"),
+    ("lak-float", "50%{transform:translateY(-12px)}"), ("lak-pulse", "50%{transform:scale(1.045)}"), ("lak-spin", "to{transform:rotate(1turn)}"), ("lak-sway", "0%,100%{transform:rotate(-2.2deg)}50%{transform:rotate(2.2deg)}"),
+];
+fn ready_line(t: &str) -> Option<Vec<Part>> {
+    let low = t.to_lowercase();
+    let one = |p: &str, v: String| Part::Line(p.into(), v);
+    let all = |l: &[(&str, &str)]| Some(l.iter().map(|x| Part::Line(x.0.into(), x.1.into())).collect::<Vec<_>>());
+    let px = |x: &str| if bare(x) || x == "0" { Some(format!("{}px", x)) } else { None };
+    if low == "glow" || low.starts_with("glow ") {
+        let c = if t.len() > 5 { fill(t[5..].trim()) } else { "var(--go, currentColor)".into() };
+        return Some(vec![one("box-shadow", format!("0 0 0 1px color-mix(in srgb, {} 55%, transparent), 0 14px 46px -8px color-mix(in srgb, {} 55%, transparent)", c, c))]);
+    }
+    if let Some(x) = low.strip_prefix("round corners") {
+        let x = x.trim();
+        return Some(vec![one("border-radius", if x.is_empty() { "16px".into() } else { px(x)? })]);
+    }
+    for (w, d) in [("side by side", "row"), ("stacked", "column")] {
+        if let Some(x) = low.strip_prefix(w) {
+            let gap = if x.trim().is_empty() { "16px".into() } else { px(x.trim())? };
+            let mut p = vec![one("display", "flex".into()), one("flex-direction", d.into()), one("gap", gap)];
+            if d == "row" { p.extend([one("flex-wrap", "wrap".into()), one("align-items", "center".into())]) }
+            return Some(p);
+        }
+    }
+    // 3 across     3 across 24     as many as fit, and never more than 3
+    if let Some((n, x)) = low.split_once(" across") {
+        let n: u32 = n.parse().ok().filter(|n| (1..=12).contains(n))?;
+        let gap = if x.trim().is_empty() { "16px".into() } else { px(x.trim())? };
+        return Some(vec![one("display", "grid".into()), one("gap", gap.clone()), one("grid-template-columns", format!("repeat(auto-fit, minmax(min(100%, max(200px, 100% / {} - {})), 1fr))", n, gap))]);
+    }
+    match low.as_str() {
+        "lift" => return all(&[("translate", "0 -6px")]),
+        "grow" => return all(&[("scale", "1.045")]),
+        "shrink" => return all(&[("scale", ".96")]),
+        "tilt" => return all(&[("rotate", "-1.6deg")]),
+        "glass" => return all(&[("background", "color-mix(in srgb, currentColor 7%, transparent)"), ("-webkit-backdrop-filter", "blur(18px) saturate(1.3)"), ("backdrop-filter", "blur(18px) saturate(1.3)"), ("border", "1px solid color-mix(in srgb, currentColor 14%, transparent)")]),
+        "soft shadow" => return all(&[("box-shadow", "0 2px 6px #0000001a, 0 18px 40px -14px #00000052")]),
+        "centered" => return all(&[("display", "grid"), ("place-items", "center"), ("text-align", "center")]),
+        "in the middle" => return all(&[("margin-left", "auto"), ("margin-right", "auto")]),
+        _ => {}
+    }
+    // appear     appear from left     appear when seen     float for 3 seconds
+    let (low, seen) = match low.strip_suffix(" when seen") { Some(x) => (x.to_string(), true), None => (low, false) };
+    let (what, secs) = match low.split_once(" for ") {
+        Some((a, b)) => (a.to_string(), Some(b.strip_suffix(" seconds").or_else(|| b.strip_suffix(" second"))?.trim().parse::<f64>().ok().filter(|n| *n > 0.0)?)),
+        None => (low.clone(), None),
+    };
+    let (name, time, ever) = match what.as_str() {
+        "appear" | "appear from below" => ("lak-appear", 0.75, false), "appear from left" => ("lak-from-left", 0.8, false), "appear from right" => ("lak-from-right", 0.8, false), "appear from above" => ("lak-from-above", 0.8, false),
+        "zoom in" => ("lak-zoom-in", 0.7, false), "blur in" => ("lak-blur-in", 0.9, false),
+        "float" => ("lak-float", 5.0, true), "pulse" => ("lak-pulse", 2.2, true), "spin" => ("lak-spin", 9.0, true), "sway" => ("lak-sway", 4.0, true),
+        _ => return None,
+    };
+    if seen && ever { return None }
+    let line = one("animation", format!("{} {}s {}", name, secs.unwrap_or(time), if ever && name == "lak-spin" { "linear infinite" } else if ever { "ease-in-out infinite" } else { "cubic-bezier(.22,1,.36,1) backwards" }));
+    let mut moves = vec![line];
+    // browsers that can't do this play it when the page opens
+    if seen { moves.push(Part::When("@supports (animation-timeline: view())".into(), vec![one("animation", format!("{} linear both", name)), one("animation-timeline", "view()".into()), one("animation-range", "entry 0% entry 70%".into())])) }
+    Some(vec![Part::When("@media (prefers-reduced-motion: no-preference)".into(), moves)])
+}
+// one line of a look.  lift when hovered   background orange when pressed
+fn easy_line(t: &str) -> Result<Vec<Part>, (String, String)> {
+    for (w, s) in [(" when hovered", "&:hover"), (" when pressed", "&:active"), (" when chosen", "&:focus-visible")] {
+        let Some(x) = t.strip_suffix(w) else { continue };
+        let inside = easy_line(x.trim())?;
+        // it goes there softly, and back
+        let soft = Part::Line("transition".into(), ["translate", "scale", "rotate", "box-shadow", "background-color", "border-color", "color", "opacity"].map(|p| format!("{} .28s cubic-bezier(.22,1,.36,1)", p)).join(","));
+        return Ok(vec![soft, Part::Look(s.into(), inside)]);
+    }
+    match ready_line(t) { Some(p) => Ok(p), None => line_of(t).map(|(p, v)| vec![Part::Line(p, v)]) }
+}
+fn add(out: &mut Vec<Part>, new: Vec<Part>) {
+    let hover = matches!(new.get(1), Some(Part::Look(s, _)) if s.starts_with("&:"));
+    for (i, p) in new.into_iter().enumerate() {
+        // the soft change goes first, once, so a  transition  of your own wins
+        if hover && i == 0 { if !out.iter().any(|x| matches!(x, Part::Line(n, _) if n == "transition")) { out.insert(0, p) } } else { out.push(p) }
+    }
+}
+// look card      the parts of a page by their own names, without quotes.   Gives the selector, and what's after the name
+const PARTS: &[&str] = &["page", "title", "text", "button", "link", "picture", "card", "row", "column", "grid", "hero", "section", "heading", "menu", "footer", "input", "textbox", "table", "popup", "fold", "chart", "progress", "tabs", "badge"];
+fn who(rest: &str) -> Option<(String, &str)> {
+    if let Some((a, b)) = quoted(rest) { return Some((a.to_string(), b)) }
+    let n = rest.chars().take_while(|c| c.is_ascii_alphabetic()).count();
+    let (w, after) = rest.split_at(n);
+    if !PARTS.contains(&w) || !(after.is_empty() || after.starts_with(',')) { return None }
+    Some((match w { "page" => "body.lak-page".into(), "heading" => "#page#page .ui-section>h2".into(), "badge" => "#page#page .is-badge".into(), "button" => "#page#page .ui-button, #page#page a.is-button".into(), w => format!("#page#page .ui-{}", w) }, after))
+}
+fn names_part(l: &str) -> bool { l.strip_prefix("look ").map_or(false, |r| !r.starts_with(['"', '\'']) && who(plain_line(r).trim()).is_some()) }
+// look ".card", round 12     all in one line
+fn one_line(l: &str) -> bool { plain_line(l).strip_prefix("look ").and_then(|r| who(r.trim())).map_or(false, |q| q.1.starts_with(',')) }
+
 // a mistake in one line, with the right words when they're known
 fn wrong(ln: usize, t: &str, (msg, fix): (String, String)) -> Diag {
     let better = fix.strip_prefix("did you mean  ").and_then(|x| x.strip_suffix("  ?")).map(String::from);
@@ -256,12 +352,13 @@ impl Reader<'_> {
             }
             let rest = t[first.len()..].trim();
             match first {
-                "look" if rest.starts_with(['"', '\'']) => {
-                    let Some((sel, after)) = quoted(rest) else { return Err(dg(ln, "The quote after `look` never ends.", "like: look \".card\"")) };
+                "look" if rest.starts_with(['"', '\'']) || who(rest).is_some() => {
+                    let Some((sel, after)) = who(rest) else { return Err(dg(ln, "The quote after `look` never ends.", "like: look \".card\"")) };
                     if sel.trim().is_empty() { return Err(dg(ln, "`look` needs to know which parts of the page it's for.", "like: look \".card\"   or   look \"h1\"")) }
                     let inside = if let Some(one) = after.strip_prefix(',') {
-                        let (p, v) = line_of(one.trim()).map_err(|e| wrong(ln, one.trim(), e))?;
-                        vec![Part::Line(p, v)]
+                        let mut all = vec![];
+                        add(&mut all, easy_line(one.trim()).map_err(|e| wrong(ln, one.trim(), e))?);
+                        all
                     } else if after.is_empty() {
                         self.block("look", ln)?
                     } else {
@@ -305,9 +402,13 @@ impl Reader<'_> {
                     out.push(Part::Move(rest.to_string(), steps));
                 }
                 _ => {
-                    let (p, v) = line_of(t).map_err(|e| wrong(ln, t, e))?;
-                    if kind.is_empty() && !p.starts_with("--") { return Err(dg(ln, format!("`{}` isn't inside a look, so I don't know what should get it.", t), "put it in one:  look \".card\"  above it and  end look  below it.")) }
-                    out.push(Part::Line(p, v));
+                    if let Some(w) = t.strip_prefix("look ").filter(|w| !w.contains(' ')) {
+                        let near = PARTS.iter().map(|p| (far(w, p), *p)).min_by_key(|x| x.0).filter(|x| x.0 <= 2);
+                        return Err(wrong(ln, t, (format!("I don't know `{}` as a part of a page.", w), match near { Some((_, p)) => format!("did you mean  look {}  ?", p), None => "use a name like  look card  or  look button , or put your own in quotes:  look \".card\"".into() })));
+                    }
+                    let new = easy_line(t).map_err(|e| wrong(ln, t, e))?;
+                    if kind.is_empty() && !matches!(&new[..], [Part::Line(p, _)] if p.starts_with("--")) { return Err(dg(ln, format!("`{}` isn't inside a look, so I don't know what should get it.", t), "put it in one:  look \".card\"  above it and  end look  below it.")) }
+                    add(&mut out, new);
                 }
             }
         }
@@ -394,10 +495,13 @@ pub fn to_css(src: &str) -> Result<String, Diag> {
     let parts = Reader { rows: src.lines().collect(), at: 0 }.block("", 0)?;
     let mut out = String::new();
     put(&parts, None, &mut out);
+    for (n, steps) in MOVES {
+        if out.contains(&format!("animation:{} ", n)) { out.push_str(&format!("@keyframes {}{{{}}}\n", n, steps)) }
+    }
     Ok(out)
 }
 fn opens(l: &str) -> bool {
-    l.starts_with("look \"") || l.starts_with("look '") || l == "typeface" || l.starts_with("movement ") && name_ok(l[9..].trim()) || l.strip_prefix("when ").map_or(false, |w| when(plain_line(w)).is_some()) || l.starts_with("rule \"@")
+    l.starts_with("look \"") || l.starts_with("look '") || names_part(l) || l == "typeface" || l.starts_with("movement ") && name_ok(l[9..].trim()) || l.strip_prefix("when ").map_or(false, |w| when(plain_line(w)).is_some()) || l.starts_with("rule \"@")
 }
 // a file with only looks in it, for   style "looks/card.lak"
 pub fn only_looks(src: &str) -> bool {
@@ -417,14 +521,17 @@ pub fn only_looks(src: &str) -> bool {
 }
 // looks written in a page itself: they're taken out (the lines stay, empty), and come back as CSS
 pub fn lift(src: &str) -> Result<(String, String), Diag> {
-    if !src.lines().any(|l| l.starts_with("look \"") || l.starts_with("look '") || l.starts_with("movement ")) {
+    let paged = src.lines().any(|l| l.starts_with("page ") || l.trim_end() == "page");
+    if !src.lines().any(|l| l.starts_with("look \"") || l.starts_with("look '") || l.starts_with("movement ") || paged && l.starts_with("look ")) {
         return Ok((src.to_string(), String::new()));
     }
     let rows: Vec<&str> = src.lines().collect();
     let (mut left, mut css) = (String::new(), String::new());
     let mut i = 0;
     while i < rows.len() {
-        if !opens(rows[i].trim_end()) {
+        // look crad   ...   end look     is a look too, with a mistake in it
+        let odd = paged && rows[i].strip_prefix("look ").map_or(false, |w| !w.contains([' ', '=', '(', '.']) && !w.starts_with(['"', '\'']) && rows[i..].iter().any(|r| r.trim_end() == "end look"));
+        if !odd && (!opens(rows[i].trim_end()) || !paged && names_part(rows[i])) {
             left.push_str(rows[i]);
             left.push('\n');
             i += 1;
@@ -432,7 +539,7 @@ pub fn lift(src: &str) -> Result<(String, String), Diag> {
         }
         // one at a time, so the words of the program around it are never read as a look
         let word = rows[i].split(' ').next().unwrap().trim_end();
-        let one = word == "look" && quoted(plain_line(rows[i])[4..].trim()).map_or(false, |q| q.1.starts_with(','));
+        let one = word == "look" && one_line(rows[i]);
         let end = format!("end {}", word);
         let z = if one { i } else { match (i + 1..rows.len()).find(|k| rows[*k].trim_end() == end) { Some(z) => z, None => return Err(dg(i + 1, format!("This `{}` never ends.", word), format!("write  {}  after it, at the start of a line.", end))) } };
         css.push_str(&to_css(&rows[i..=z].join("\n")).map_err(|mut d| { d.line += i; d })?);
@@ -689,7 +796,7 @@ pub fn neat(src: &str) -> String {
         out.push_str(t);
         out.push('\n');
         if at { step = places_and_line(&p[3..]).1.is_none() }
-        let one = p.starts_with("look ") && quoted(p[4..].trim()).map_or(false, |q| q.1.starts_with(','));
+        let one = one_line(p);
         if opens(p) && !one { deep += 1 }
     }
     while out.ends_with("\n\n") { out.pop(); }
@@ -704,7 +811,7 @@ pub fn neat_around(src: &str, tidy: impl Fn(&str) -> String) -> String {
         let l = rows[i].trim_end();
         let word = l.split(' ').next().unwrap_or("");
         if matches!(word, "look" | "movement" | "typeface" | "rule") && opens(l) {
-            let one = word == "look" && quoted(plain_line(l)[4..].trim()).map_or(false, |q| q.1.starts_with(','));
+            let one = word == "look" && one_line(l);
             if let Some(z) = if one { Some(i) } else { (i + 1..rows.len()).find(|k| rows[*k].trim_end() == format!("end {}", word)) } {
                 left.push_str(&format!("# lakerek look number {} #\n", kept.len()));
                 kept.push(neat(&rows[i..=z].join("\n")));
