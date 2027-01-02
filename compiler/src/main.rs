@@ -62,7 +62,7 @@ fn keep_file() -> String {
     let n = PROGRAM.lock().unwrap_or_else(|e| e.into_inner()).clone();
     format!("{}_saved.json", if n.is_empty() { "program" } else { &n })
 }
-const VERSION: &str = "4.1.0";
+const VERSION: &str = "4.1.1";
 // `lakerek debug`: stop before every line
 // the playground's Watch button: note every line that runs, with what every variable holds
 static WATCH_MODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -101,6 +101,8 @@ fn used_only(run: &str, pages: &[&str]) -> String {
             };
             // two on one line:  const a = 1; const b = 2;   or something done after it
             let more = !names.is_empty() && f.is_none() && l.trim_end_matches(';').contains("; ") && !l.contains("=>");
+            // const ceiling = a => ..., seconds = () => ...   makes more than one name: the line stays when any of them is used
+            let names = if names.is_empty() || f.is_some() { names } else { names.into_iter().chain(names_after(l)).collect() };
             parts.push((if more { Vec::new() } else { names }, String::new()));
         }
         let part = &mut parts.last_mut().unwrap().1;
@@ -122,6 +124,39 @@ fn used_only(run: &str, pages: &[&str]) -> String {
         }
     }
     parts.iter().zip(&keep).filter(|p| *p.1).map(|p| p.0 .1.as_str()).collect()
+}
+// the names after the first in  const a = 1, b = 2, c = 3;
+fn names_after(l: &str) -> Vec<String> {
+    let c: Vec<char> = l.chars().collect();
+    let (mut out, mut deep, mut i) = (Vec::new(), 0i32, 0);
+    while i < c.len() {
+        // a text, or a  /pattern/  where a value starts
+        let pattern = c[i] == '/' && c[..i].iter().rev().find(|x| !x.is_whitespace()).map_or(false, |x| "(=,:[!&|?{};>".contains(*x));
+        if pattern || matches!(c[i], '"' | '\'' | '`') {
+            let (q, mut set) = (c[i], false);
+            i += 1;
+            while i < c.len() && (c[i] != q || set) {
+                if pattern && c[i] == '[' { set = true } else if pattern && c[i] == ']' { set = false }
+                i += if c[i] == '\\' { 2 } else { 1 };
+            }
+        } else {
+            match c[i] {
+                '(' | '[' | '{' => deep += 1,
+                ')' | ']' | '}' => deep -= 1,
+                ';' if deep == 0 => break,
+                ',' if deep == 0 => {
+                    let rest: String = c[i + 1..].iter().collect();
+                    if let Some((n, _)) = rest.split_once(" = ") {
+                        let n = n.trim();
+                        if !n.is_empty() && n.chars().all(|x| x.is_ascii_alphanumeric() || matches!(x, '_' | '$')) { out.push(n.to_string()); }
+                    }
+                }
+                _ => {}
+            }
+        }
+        i += 1;
+    }
+    out
 }
 const RUNTIME_JS: &str = concat!(include_str!("runtime.js"), "\n", include_str!("runtime_gl.js"), "\n", include_str!("runtime_page.js"), "\n", include_str!("runtime_site.js"), "\n", include_str!("runtime_move.js"), "\n", include_str!("runtime_model.js"), "\n", include_str!("runtime_game.js"), "\n", include_str!("runtime_live.js"));
 // keeps a browser page awake during long loops
@@ -10753,7 +10788,7 @@ fn read_src(file: &str) -> Result<(PathBuf, String), String> {
     Ok((p, src))
 }
 
-const USAGE: &str = "Lakerek 4.1.0
+const USAGE: &str = "Lakerek 4.1.1
 
   lakerek play              write and run programs in your browser, with lessons (or: lakerek play file.lak)
   lakerek run   file.lak    check, compile and run it (words after the file go to args())

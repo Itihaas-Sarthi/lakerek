@@ -23,8 +23,9 @@ for f in tests/programs/*.lak; do for plain in "" 1; do n="$f${plain:+, the plai
   tr -d '\r' < "$OUT/r" | diff "${f%.lak}.txt" - > "$OUT/d" 2>&1; other $? "$n" "$OUT/d"; done; done
 # every piece of Lakerek in the pages
 bash tests/pages.sh | tee -a "$OUT/all.txt"
+bash tests/page_helpers.sh | tee -a "$OUT/all.txt"
 bash tests/broken.sh 200 | tee -a "$OUT/all.txt"
-LAK="$PWD/${LAK#./}" bash tests/trust.sh | tee -a "$OUT/all.txt"
+LAK="$(case "$LAK" in /*|?:*) echo "$LAK";; *) echo "$PWD/${LAK#./}";; esac)" bash tests/trust.sh | tee -a "$OUT/all.txt"
 # the helper for code editors and the debugger need node
 if command -v node > /dev/null; then bash tests/editor/all.sh > "$OUT/e" 2>&1; other $? "help for code editors, and the debugger" "$OUT/e"; fi
 # programs from Python and JavaScript turned into Lakerek, and Lakerek libraries used from C# and Rust

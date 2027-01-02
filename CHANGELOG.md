@@ -2,6 +2,13 @@
 
 The newest version is at the top. What's promised between versions is in [VERSIONS.md](VERSIONS.md).
 
+## 4.1.1
+
+One mistake on web pages. Please update if you have 4.1 and make pages.
+
+- A page that used `lower`, `trim`, `max`, `mix`, `seconds` or `letter_from` could stop with "is not defined". It happened when the page didn't also use the word that shares a
+  line with it inside Lakerek, like `min` for `max`. `examples/shapes3d.lak` was one of them. Programs that aren't pages never had it.
+
 ## 4.1
 
 **About as quick as tuned Rust.** There are 21 small programs in [`tests/speed`](tests/speed), each one in Lakerek and in Rust that was written to be quick, and [the speed page](docs-speed.md) has all the numbers, also where Lakerek loses. You don't have to change anything in your programs:
