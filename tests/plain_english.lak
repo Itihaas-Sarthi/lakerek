@@ -175,3 +175,37 @@ test "contains( ), and sorting by a part"
   prices = {"a": 3, "b": 1}
   expect "{sort prices by value}" = "{b: 1, a: 3}"
 end test
+thing runner has name, score
+money = 10
+function earn n =
+  add n to money
+end function
+test "add to a number, and take from it"
+  bill = 0
+  add 50 to bill
+  add 100 + 50 to bill
+  take 20 from bill
+  remove 30 from bill
+  expect bill = 150
+  hero = runner("Sam", 5)
+  add 10 to hero.score
+  take 1 from hero.score
+  expect hero.score = 14
+  nums = [1, 2, 3]
+  add 10 to nums[1]
+  add 4 to nums
+  take 3 from nums
+  expect nums = [1, 12, 4]
+  prices = dictionary(pizza = 200)
+  add 5 to prices["pizza"]
+  expect prices["pizza"] = 205
+  said = "hi"
+  add "!" to said
+  expect said = "hi!"
+  first = take(nums, 0)
+  expect first = 1 and length(nums) = 2
+end test
+test "add to a number from inside a function"
+  earn(5)
+  expect money = 15
+end test

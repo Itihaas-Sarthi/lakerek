@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import Module from 'node:module';
 import { join, dirname } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { check, exe, finish, folder, wait } from './talk.mjs';
 
 const text = 'thing player has name, health\nhero = player("Sam", 10)\nfunction twice n =\n  return n * 2\nend function\nprint(twice(3))\nprnt(hero.name)\n';
@@ -66,6 +66,7 @@ try {
   check('shows the mistakes when a file is opened', await until(() => found.get(key)?.length === 1), found.get(key));
   const d = found.get(key)[0];
   check('with what to do, painted red at the end of the line', d.message.includes('What to do') && d.severity === 0 && painted[0]?.renderOptions.after.contentText.includes('write: print(hero.name)'), d);
+  check('the words come after the end of the line, never inside your code', painted[0].range.start.character === 'prnt(hero.name)'.length, painted);
   const h = await had.registerHoverProvider.provideHover(doc, new Position(1, 1));
   check('hover', h.contents.value.includes('hero: a player'), h);
   let c = await had.registerCompletionItemProvider.provideCompletionItems(doc, new Position(6, 10));
@@ -94,6 +95,35 @@ try {
   await wait(2000);
   check('it waits 5 seconds after that', found.get(key).length === 0, found.get(key));
   check('and then shows it', await until(() => found.get(key).length === 1, 8000), found.get(key));
+
+  // an old mistake may not come back before the line is checked again
+  const bad = doc.now;
+  type(bad + 'x', { text: 'x', range: new Range(6, 15, 6, 15) });
+  type(bad + 'x\n', { text: '\n', range: new Range(6, 16, 6, 16) });
+  type(bad + 'x\np', { text: 'p', range: new Range(7, 0, 7, 0) });
+  check('on the next line, the old mistake does not jump back', found.get(key).length === 0, found.get(key));
+  await wait(4000);
+  check('it is still quiet 4 seconds later', found.get(key).length === 0, found.get(key));
+  check('and it comes after 5', await until(() => found.get(key).some(e => e.range.start.line === 6), 8000), found.get(key));
+  type('\n' + doc.now, { text: '\n', range: new Range(0, 0, 0, 0) });
+  check('mistakes move along with their lines', found.get(key).some(e => e.range.start.line === 7), found.get(key));
+  type(bad, { text: '', range: new Range(0, 0, 1, 0) });
+  await wait(100);
+
+  // making a new file
+  const opened = []; let why;
+  vscode.window.showTextDocument = async d => opened.push(d.fsPath);
+  vscode.workspace.openTextDocument = async u => u;
+  vscode.window.showInputBox = async o => { why = o.validateInput; return 'shop'; };
+  await commands['lakerek.newFile']();
+  check('New Lakerek file makes one and opens it', readFileSync(join(dir, 'shop.lak'), 'utf8') === 'print("Hello")\n' && opened[0].toLowerCase() === join(dir, 'shop.lak').toLowerCase(), opened);
+  check('it never takes the name of a file you have', why('game').includes('already there') && why('game.lak').includes('already there') && why('a/b') && why(' ') && why('new one') === null);
+  mkdirSync(join(dir, 'inside'));
+  await commands['lakerek.newFile'](Uri.file(join(dir, 'inside')));
+  check('a right click on a folder puts it in that folder', existsSync(join(dir, 'inside', 'shop.lak')));
+  vscode.window.showInputBox = async () => undefined;
+  await commands['lakerek.newFile']();
+  check('Esc makes nothing', opened.length === 2, opened);
 
   // running
   await commands['lakerek.run']();

@@ -2,6 +2,7 @@
 // The work is done by `lakerek editor` (server.js talks to it) and `lakerek debugger` (debugger.js).
 const vscode = require('vscode');
 const fs = require('fs');
+const path = require('path');
 const { Server } = require('./server');
 const { debugging } = require('./debugger');
 
@@ -14,6 +15,29 @@ function exe() {
   return p && (!/[\\/]/.test(p) || fs.existsSync(p)) ? p : 'lakerek';
 }
 
+// File > New File > New Lakerek file, or a right click on a folder: asks for a name, makes the file and opens it
+async function newFile(at) {
+  const open = (vscode.workspace.workspaceFolders || [])[0];
+  let file;
+  const dir = at && at.fsPath ? at.fsPath : open && open.uri.fsPath;
+  if (dir) {
+    const named = n => (/\.lak$/i.test(n.trim()) ? n.trim() : n.trim() + '.lak');
+    const name = await vscode.window.showInputBox({
+      title: 'New Lakerek file', prompt: 'What should it be called? It goes in ' + dir, value: 'hello', ignoreFocusOut: true,
+      validateInput: n => (!n.trim() ? 'Give it a name' : /[\\/:*?"<>|]/.test(n) ? 'A name can\'t have \\ / : * ? " < > |' : fs.existsSync(path.join(dir, named(n))) ? named(n) + ' is already there. Pick another name' : null),
+    });
+    if (!name) return;
+    file = path.join(dir, named(name));
+  } else {
+    const picked = await vscode.window.showSaveDialog({ title: 'New Lakerek file', saveLabel: 'Make it', filters: { 'Lakerek program': ['lak'] } });
+    if (!picked) return;
+    file = picked.fsPath;
+  }
+  // never write over a program that has something in it
+  if (!fs.existsSync(file) || !fs.statSync(file).size) fs.writeFileSync(file, 'print("Hello")\n');
+  await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(vscode.Uri.file(file)));
+}
+
 function activate(ctx) {
   const diags = vscode.languages.createDiagnosticCollection('lakerek');
   const red = vscode.window.createTextEditorDecorationType({
@@ -22,6 +46,7 @@ function activate(ctx) {
     overviewRulerColor: 'red',
     overviewRulerLane: vscode.OverviewRulerLane.Right,
   });
+  const words = vscode.window.createTextEditorDecorationType({}); // what's wrong, in words, after the end of the line
   const timers = new Map();
   const raw = new Map();     // file -> every mistake from the last check
   const said = new Map();    // file -> what the server said last, and about which version of the text
@@ -32,16 +57,22 @@ function activate(ctx) {
   function paint(editor) {
     if (!editor || editor.document.languageId !== 'lakerek') return;
     const list = latest.get(editor.document.uri.toString()) || [];
-    editor.setDecorations(red, list.filter(e => !e.note).map(e => ({
-      range: new vscode.Range(e.line - 1, e.start, e.line - 1, e.end),
-      renderOptions: {
-        after: {
-          contentText: '   ✖ ' + e.message + (e.instead ? '   →  write: ' + e.instead : (e.fix ? '   →  ' + e.fix : '')),
-          color: '#ff5555',
-          fontStyle: 'italic',
+    const wrong = list.filter(e => !e.note && e.line <= editor.document.lineCount);
+    editor.setDecorations(red, wrong.map(e => ({ range: new vscode.Range(e.line - 1, e.start, e.line - 1, e.end) })));
+    // never in the middle of your code, and one for each line
+    editor.setDecorations(words, wrong.filter((e, i) => wrong.findIndex(x => x.line === e.line) === i).map(e => {
+      const end = editor.document.lineAt(e.line - 1).range.end;
+      return {
+        range: new vscode.Range(end, end),
+        renderOptions: {
+          after: {
+            contentText: '   ✖ ' + e.message + (e.instead ? '   →  write: ' + e.instead : (e.fix ? '   →  ' + e.fix : '')),
+            color: '#ff5555',
+            fontStyle: 'italic',
+          },
         },
-      },
-    })));
+      };
+    }));
   }
 
   // take what the server says about the text as it is now. If it's still looking, take it when it's ready
@@ -105,6 +136,16 @@ function activate(ctx) {
     return true;
   }
 
+  // a line you change has no old mistakes any more: they only come back when it's checked again. The ones below it move along
+  function forget(k, changes) {
+    let list = raw.get(k) || [];
+    for (const c of changes) {
+      const top = c.range.start.line, end = c.range.end.line, more = c.text.split('\n').length - 1 - (end - top);
+      list = list.filter(e => e.line - 1 < top || e.line - 1 > end).map(e => (e.line - 1 > end ? { ...e, line: e.line + more } : e));
+    }
+    raw.set(k, list);
+  }
+
   const WAIT = 5000; // how long to wait after a finished line before checking
   function soon(doc) {
     const k = doc.uri.toString();
@@ -128,8 +169,9 @@ function activate(ctx) {
       if (doc.languageId !== 'lakerek' || !ev.contentChanges.length) return;
       server.change(doc);
       const k = doc.uri.toString();
+      forget(k, ev.contentChanges);
       // Enter, or adding/removing whole lines, finishes a line
-      if (ev.contentChanges.some(c => c.text.includes('\n') || c.range.start.line !== c.range.end.line)) return finished(doc);
+      if (ev.contentChanges.some(c => c.text.includes('\n') || c.range.start.line !== c.range.end.line)) { finished(doc); return show(doc); }
       // typing inside a line: hide that line's mistake right away and don't check yet
       const busy = editing.get(k) || new Set();
       for (const c of ev.contentChanges) busy.add(c.range.start.line);
@@ -149,6 +191,7 @@ function activate(ctx) {
     }),
     vscode.workspace.onDidCloseTextDocument(doc => { const k = doc.uri.toString(); server.close(doc); said.delete(k); wanted.delete(k); diags.delete(doc.uri); latest.delete(k); raw.delete(k); editing.delete(k); clearTimeout(timers.get(k)); timers.delete(k); }),
     vscode.window.onDidChangeActiveTextEditor(paint),
+    vscode.commands.registerCommand('lakerek.newFile', newFile),
     ...['run', 'prove', 'fix'].map(what => vscode.commands.registerCommand('lakerek.' + what, async () => {
       const ed = vscode.window.activeTextEditor;
       if (!ed) return;

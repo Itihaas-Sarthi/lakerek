@@ -1197,6 +1197,12 @@ impl Pv {
                 };
                 return Ok(vec![(s, Flow::Ret(v, line))]);
             }
+            // add 50 to bill  is  bill = bill + 50
+            S::Add(e, n) | S::Remove(e, n) if s.env.get(n).map_or(false, |v| !matches!(v, Val::List(_))) => {
+                let op = if matches!(st.s, S::Add(..)) { "+" } else { "-" };
+                let sum = Expr::Bin(op, Box::new(Expr::Var(n.clone())), Box::new(e.clone()));
+                return self.exec1(&St { line, s: S::Assign(n.clone(), sum) }, s);
+            }
             S::Add(e, n) => {
                 let v = self.ev(e, &mut s, true, false)?;
                 let Some(Val::List(l)) = s.env.get(n).cloned() else { return self.hard(format!("I can't follow the list `{}` here", n), "give it to the function as an input.") };

@@ -398,6 +398,7 @@ In words: `x is 5`, `x is not 5`, `x isn't 5`, `x is over 5`, `x is under 5`, `x
 ### Maths
 `+`  `-`  `*`  `/`  `%` (remainder). `+` on text joins it: `"score: " + 5`.
 `score += 1` is short for `score = score + 1`. `-=`, `*=` and `/=` work too.
+In words: `add 50 to bill` and `take 20 from bill`.
 
 ### Built-in words
 | word | what it does |
@@ -1251,7 +1252,7 @@ Text in 'single quotes' stays exactly as it is, so JSON like `'{"ok": true}'` is
 ### Dictionaries
 Like Python: look things up by a text key.
 ```
-ages = dictionary("Sam", 16, "Alex", 15)
+ages = dictionary(Sam = 16, Alex = 15)     # a name with a space needs quotes: "ice cream" = 90
 ages "Jo" = 17                 # add or change
 print(ages "Sam")              # 16
 if ages has "Jo", print("yes")

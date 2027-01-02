@@ -222,3 +222,29 @@ test "sorting by value down keeps the order of equal ones"
   up_first = sort counts by value
   expect join(keys(up_first), " ") = "bird cat dog and the"
 end test
+
+test "a dictionary with names and ="
+  pizza = 7
+  menu = dictionary(pizza = 200, "ice cream" = 90, "tea", 20)
+  expect menu["pizza"] = 200 and menu["ice cream"] = 90 and menu["tea"] = 20 and length(keys(menu)) = 3
+  odd = dictionary(count = 3, table = 4, seconds = 5, total = pizza + 1, open = 6)
+  expect odd["count"] = 3 and odd["table"] = 4 and odd["seconds"] = 5 and odd["total"] = 8 and odd["open"] = 6
+  deep = dictionary(
+    first = dictionary(x = 5, y = 6),
+    same = dictionary(x = pizza = 7)
+  )
+  expect deep["first"]["y"] = 6 and pizza = 7
+  # these are also words for games and pages, but here they are only names
+  drinks = dictionary(shake = 100, music = 2, play = 3, Sam = 4, loop = 5, button = 6)
+  order = "shake"
+  bill = drinks[order]
+  expect bill = 100 and drinks["music"] = 2 and drinks["play"] = 3 and drinks["Sam"] = 4 and drinks["loop"] = 5 and drinks["button"] = 6
+  many = dictionary(
+    shake = 1,    # a note, with a comma
+    music = 2,
+    Jo = 3, if = 4,
+    "x", pizza = 7
+  )
+  expect many["Jo"] = 3 and many["if"] = 4 and many["x"] = yes
+  expect many["shake"] + many["music"] = 3
+end test

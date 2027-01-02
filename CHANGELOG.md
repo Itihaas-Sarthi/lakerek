@@ -2,6 +2,13 @@
 
 The newest version is at the top. What's promised between versions is in [VERSIONS.md](VERSIONS.md).
 
+## 4.2.1
+
+- `dictionary(pizza = 200, burger = 150)` works. A name with a space needs quotes: `dictionary("ice cream" = 90)`. The way with commas, `dictionary("pizza", 200)`, still works too.
+- `menu = (pizza = 200, burger = 150)` now says that names with values go in a `dictionary`, and `lakerek fix` puts it right. Before, it said a `)` was missing.
+- `add 50 to bill` and `take 20 from bill` work on numbers, and `add "!" to greeting` on text. Before, `add` was only for lists.
+- In code editors, a mistake shows after the end of the line, never inside your code, and only 5 seconds after you left that line. And there is a **New Lakerek file** choice under File > New File.
+
 ## 4.2
 
 **Ready-made looks and movements, so a nice page needs no CSS.** Write them at the end of a line: `card lift glow appear`.

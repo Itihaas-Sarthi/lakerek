@@ -391,6 +391,11 @@ impl<'a> Run<'a> {
                 }
             }
             S::Return(e) => return Ok(Fl::Ret(match e { Some(e) => self.ev(e, s)?, None => V::U })),
+            S::Add(e, n) | S::Remove(e, n) if s.vars.get(n).map_or(false, |v| !matches!(v, V::L(_))) => {
+                let op = if matches!(st.s, S::Add(..)) { "+" } else { "-" };
+                let v = self.ev(&Expr::Bin(op, Box::new(Expr::Var(n.clone())), Box::new(e.clone())), s)?;
+                s.vars.insert(n.clone(), v);
+            }
             S::Add(e, n) => {
                 let v = self.ev(e, s)?;
                 self.list(n, s)?.borrow_mut().push(v);

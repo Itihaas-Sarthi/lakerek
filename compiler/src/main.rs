@@ -62,7 +62,7 @@ fn keep_file() -> String {
     let n = PROGRAM.lock().unwrap_or_else(|e| e.into_inner()).clone();
     format!("{}_saved.json", if n.is_empty() { "program" } else { &n })
 }
-const VERSION: &str = "4.2.0";
+const VERSION: &str = "4.2.1";
 // `lakerek debug`: stop before every line
 // the playground's Watch button: note every line that runs, with what every variable holds
 static WATCH_MODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -595,8 +595,38 @@ fn long_texts(raw: &[String]) -> R<Vec<String>> {
     Ok(out)
 }
 
+// dictionary(shake = 100)  becomes  dictionary("shake" = 100)  before anything else looks at it, so a name that is
+// also a Lakerek word (shake, music, count...) is only a name there
+fn names_in_dictionary(t: &mut [Tok]) {
+    for i in 0..t.len() {
+        if !t[i].id().map_or(false, |w| w.eq_ignore_ascii_case("dictionary")) || !t.get(i + 1).map_or(false, |x| x.is("(")) || i > 0 && t[i - 1].id() == Some("function") {
+            continue;
+        }
+        let (mut deep, mut n, mut first, mut k) = (0, 0, true, i + 2);
+        while k < t.len() {
+            if first && n % 2 == 0 && t.get(k + 1).map_or(false, |x| x.is("=")) {
+                let name = t[k].id().map(|w| w.to_string());
+                n += (name.is_some() || matches!(t[k], Tok::Str(_))) as i32;
+                if let Some(w) = name { t[k] = Tok::Str(w); }
+            }
+            first = false;
+            if t[k].is("(") || t[k].is("[") || t[k].is("[i") || t[k].is("{") {
+                deep += 1;
+            } else if t[k].is(")") || t[k].is("]") || t[k].is("}") {
+                deep -= 1;
+                if deep < 0 { break; }
+            } else if deep == 0 && t[k].is(",") {
+                n += 1;
+                first = true;
+            }
+            k += 1;
+        }
+    }
+}
+
 fn lex(src: &str, ln: usize) -> R<Vec<Tok>> {
     let mut t = lex_raw(src, ln)?;
+    names_in_dictionary(&mut t);
     plain::said(&mut t);
     easy::phrases(&mut t);
     for x in t.iter_mut() {
@@ -2132,7 +2162,24 @@ impl<'a> EP<'a> {
         if self.sym(")") {
             return Ok(args);
         }
+        let words = n == "dictionary" && !self.funcs.contains_key(n);
         loop {
+            // dictionary(pizza = 200, "ice cream" = 90)  is the same as  dictionary("pizza", 200, "ice cream", 90)
+            if words && args.len() % 2 == 0 && self.t.get(self.p + 1).map_or(false, |q| q.is("=")) {
+                if let Some(Tok::Id(k) | Tok::Str(k)) = self.peek().cloned() {
+                    args.push(Expr::Str(k));
+                    self.p += 2;
+                }
+            }
+            // dictionary("pizza" = 200, "burger = 150")   the quote mark is in the wrong place
+            if let (true, Some(Tok::Str(k))) = (words && args.len() % 2 == 0 && self.t.get(self.p + 1).map_or(true, |q| q.is(",") || q.is(")")), self.peek()) {
+                let bad = k.split_once('=').map(|(a, v)| (a.trim(), v.trim())).filter(|(a, v)| !a.is_empty() && !v.is_empty() && !v.starts_with('='));
+                let pairs = self.t.get(self.p + 1).map_or(true, |q| q.is(")")) || self.t.get(self.p + 3).map_or(false, |q| q.is("="));
+                if let Some((a, v)) = bad.filter(|_| pairs) {
+                    let right = format!("\"{}\" = {}", a, v);
+                    return Err(dg(self.ln, format!("The second quote mark goes after `{}`, before the `=`.", a), format!("write it like this:  {}", right)).hl(&format!("\"{}\"", k)).swap(&right));
+                }
+            }
             // greet("Sam", times = 3)
             let name = match (self.peek(), self.t.get(self.p + 1)) {
                 (Some(Tok::Id(p)), Some(q)) if q.is("=") => {
@@ -3196,8 +3243,9 @@ impl P {
                 }
             }
         }
-        // add "Jo" to names  /  remove "Jo" from names
-        if matches!(t[0].id(), Some("add") | Some("remove")) && t.len() > 1 {
+        // add "Jo" to names  /  remove "Jo" from names  /  add 50 to bill  /  take 50 from bill
+        let takes = t[0].id() == Some("take") && t.len() > 3 && !t[1].is("=") && !t[1].is(".") && t.iter().rposition(|x| x.id() == Some("from")).map_or(false, |k| k > 1 && k + 1 < t.len());
+        if matches!(t[0].id(), Some("add") | Some("remove")) && t.len() > 1 || takes {
             let (word, joint) = if t[0].id() == Some("add") { ("add", "to") } else { ("remove", "from") };
             // remove me from players when i leave
             let leaves = t.len() > 5 && ["when", "i", "leave"].iter().zip(&t[t.len() - 3..]).all(|(w, x)| x.id().map_or(false, |x| x.eq_ignore_ascii_case(w)));
@@ -7126,6 +7174,12 @@ impl C {
         let Some((t, lc)) = self.need(pv)? else { return Ok(String::new()) };
         let name = place_name(place);
         let first = name.split(['[', '.']).next().unwrap_or("").to_string();
+        // add 50 to bill  is  bill = bill + 50      add "!" to greeting
+        if t == Ty::Num || t == Ty::Text && add {
+            let sum = Expr::Bin(if add { "+" } else { "-" }, b(place.clone()), b(e.clone()));
+            let s = if let Expr::Var(n) = place { S::Assign(n.clone(), sum) } else { S::Put(place.clone(), sum) };
+            return self.st(&St { line: self.ln, s });
+        }
         match t {
             Ty::Dict(_) if add => Err(dg(self.ln, format!("`{}` is a dictionary: things go in with a key.", name), format!("like:  {} \"Sam\" = 16", name)).hl("add")),
             Ty::Dict(_) => {
@@ -8131,12 +8185,15 @@ fn own_vars(lines: &mut [(usize, Vec<Tok>)]) {
 }
 // ages = {"Sam": 16, "Jo": 9}   is   dictionary("Sam", 16, "Jo", 9)   and it can go over many lines
 fn dict_marks(lines: Vec<String>) -> Vec<String> {
-    if !lines.iter().any(|l| split_comment(l).0.contains('{')) {
+    if !lines.iter().any(|l| { let c = split_comment(l).0; c.contains('{') || c.to_lowercase().contains("dictionary(") }) {
         return lines;
     }
     let all: Vec<Vec<char>> = lines.iter().map(|l| split_comment(l).0.chars().collect()).collect();
     let mut out: Vec<String> = Vec::with_capacity(lines.len());
     let mut open: Vec<char> = Vec::new(); // what's open:  {  (  [
+    // dictionary(Sam = 16, "Jo", 9):  for each one that's open, is a name next, and did this one have a  =  ?
+    let mut turn: Vec<(bool, bool)> = Vec::new();
+    let equals = |c: &[char], i: usize| { let k = (i..c.len()).find(|k| !c[*k].is_whitespace()); k.map_or(false, |k| c[k] == '=' && c.get(k + 1) != Some(&'=')) };
     let mut last = '='; // the last mark before this place, over the lines
     let word = |c: &[char], mut i: usize| { while i < c.len() && (c[i].is_alphanumeric() || c[i] == '_') { i += 1; } i };
     // is there a key and a  :  here?
@@ -8156,6 +8213,7 @@ fn dict_marks(lines: Vec<String>) -> Vec<String> {
                 let z = text_end(c, i + 1, &[ch]).min(c.len());
                 let z = (z + 1).min(c.len());
                 o.extend(&c[i..z]);
+                if let (Some('d'), true, true, Some(t)) = (open.last(), matches!(last, 'd' | ','), equals(c, z), turn.last_mut()) { t.1 = t.0; }
                 i = z;
                 last = '"';
                 continue;
@@ -8166,6 +8224,9 @@ fn dict_marks(lines: Vec<String>) -> Vec<String> {
                 // {name: "Sam"}   the key is the text  name
                 if open.last() == Some(&'{') && matches!(last, '{' | ',') && key(c, i) {
                     o.push_str(&format!("\"{}\"", w));
+                } else if open.last() == Some(&'d') && matches!(last, 'd' | ',') && turn.last().map_or(false, |t| t.0) && equals(c, z) {
+                    o.push_str(&format!("\"{}\"", w));
+                    turn.last_mut().unwrap().1 = true;
                 } else {
                     o.push_str(&w);
                 }
@@ -8198,8 +8259,17 @@ fn dict_marks(lines: Vec<String>) -> Vec<String> {
                 }
             }
             match ch {
+                '(' if { let b = o.to_lowercase(); b.ends_with("dictionary") && !b[..b.len() - 10].ends_with(|x: char| x.is_alphanumeric() || x == '_' || x == '.') && !b.trim_start().starts_with("function dictionary") } => {
+                    open.push('d');
+                    turn.push((true, false));
+                    o.push('(');
+                    last = 'd';
+                    i += 1;
+                    continue;
+                }
                 '(' | '[' => open.push(ch),
-                ')' | ']' => { open.pop(); }
+                ')' | ']' => { if open.pop() == Some('d') { turn.pop(); } }
+                ',' if open.last() == Some(&'d') => if let Some(t) = turn.last_mut() { *t = (t.1 || !t.0, false); },
                 ':' if open.last() == Some(&'{') => {
                     o.push(',');
                     last = ':';
@@ -8305,6 +8375,8 @@ fn compile_in(src: &str, js: bool) -> R<(String, bool)> {
         lines.push((i + 1, lex(l, i + 1)?));
     }
     easy::join(&mut lines);
+    // one that goes over many lines
+    for (_, t) in lines.iter_mut() { names_in_dictionary(t); }
     DECIMALS.with(|d| d.set(false));
     for (_, t) in lines.iter_mut() {
         if t.len() == 2 && t[0].id() == Some("exact") && t[1].id() == Some("decimals") {
@@ -9311,6 +9383,25 @@ fn better(mut d: Diag, lines: &[String], ends: &HashMap<usize, &'static str>, ow
     // 5 = x
     if let Some((a, z)) = code.split_once('=').map(|(a, z)| (a.trim(), z.trim())).filter(|(a, z)| a.parse::<f64>().is_ok() && !z.is_empty() && z.chars().all(|c| c.is_alphanumeric() || c == '_')) {
         return Diag { line: d.line, msg: "The name goes on the left of the `=`, and its value on the right.".into(), fix: "swap them round.".into(), hl: Some(a.to_string()), instead: Some(line(format!("{} = {}", z, a))), ..Default::default() };
+    }
+    // menu = (pizza = 200, burger = 150)    menu = (pizza: 200, burger: 150)
+    if d.msg.starts_with("A `(` is missing its closing") || d.msg.starts_with("Lakerek doesn't use `:`") {
+        let menu = code.split_once('(').filter(|(a, _)| a.trim_end().ends_with('=')).and_then(|(a, z)| {
+            let bits = plain::commas(z.trim_end().strip_suffix(')')?);
+            let all: Option<Vec<String>> = bits.iter().map(|b| {
+                let (k, mut v) = b.split_once(|c| c == '=' || c == ':')?;
+                // pizza:price=200
+                if let Some((w, x)) = v.split_once('=').filter(|(w, _)| w.trim().chars().all(|c| c.is_alphanumeric() || c == '_')) { if !w.is_empty() { v = x; } }
+                let (k, v) = (k.trim(), v.trim());
+                let bare = k.trim_matches(|c| c == '"' || c == '\'');
+                if v.is_empty() || v.starts_with('=') || !bare.starts_with(char::is_alphabetic) || !bare.chars().all(|c| c.is_alphanumeric() || c == '_' || c == ' ') { return None; }
+                Some(if k.contains([' ', '"', '\'']) { format!("\"{}\" = {}", bare, v) } else { format!("{} = {}", k, v) })
+            }).collect();
+            all.filter(|x| x.len() > 1).map(|x| format!("{} dictionary({})", a.trim_end(), x.join(", ")))
+        });
+        if let Some(m) = menu {
+            return Diag { line: d.line, msg: "Names with values go in a `dictionary`.".into(), fix: "put the word dictionary before the `(`.".into(), hl: Some("(".into()), instead: Some(line(m)), ..Default::default() };
+        }
     }
     // {"Sam": 16, "Jo": 9}
     if let (true, Some(s), Some(e)) = (hl == "{" && code.contains(':'), code.find('{'), code.rfind('}').filter(|e| *e + 1 == code.trim_end_matches(')').len())) {
@@ -10859,7 +10950,7 @@ fn read_src(file: &str) -> Result<(PathBuf, String), String> {
     Ok((p, src))
 }
 
-const USAGE: &str = "Lakerek 4.2.0
+const USAGE: &str = "Lakerek 4.2.1
 
   lakerek play              write and run programs in your browser, with lessons (or: lakerek play file.lak)
   lakerek run   file.lak    check, compile and run it (words after the file go to args())

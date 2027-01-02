@@ -198,7 +198,7 @@ Places count from 0, so the first one is `names[0]` and the last one is `names[-
 A dictionary looks things up by a name, like a phone book.
 
 ```
-ages = dictionary("Sam", 16, "Alex", 15)
+ages = dictionary(Sam = 16, Alex = 15)
 ages "Jo" = 17
 print(ages "Sam")
 if ages has "Jo", print("Jo is here")

@@ -200,7 +200,7 @@ fn pieces(l: &str) -> Vec<(bool, usize, usize)> {
     out.retain(|x| x.1 < x.2);
     out
 }
-fn commas(s: &str) -> Vec<String> {
+pub fn commas(s: &str) -> Vec<String> {
     let mask = mask(s);
     let (mut d, mut out, mut from) = (0, vec![], 0);
     for (i, c) in mask.char_indices() {
