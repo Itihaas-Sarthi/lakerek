@@ -1488,7 +1488,7 @@ Install `vscode/lakerek.vsix`. Then as you type you get:
 - Format Document (Shift+Alt+F) tidies the file: indenting, spaces after commas and around
   `=`. It never changes what the program does. Turn on "Format On Save" in Settings to do it
   every time you save. The same tidying is `lakerek format file.lak`.
-- mistakes in red, with one-click fixes. They show after the end of the line, 5 seconds after you left it, or when you save
+- mistakes in red, with one-click fixes. They show after the end of the line, 5 seconds after you left it
 - a colour for each kind of function: showing, asking, changing, making, working out, files and drawing. Your own names stay plain
 - **New Lakerek file** under File > New File
 - what goes into a function while you write it, and Shift+F12 shows every place a name is used
